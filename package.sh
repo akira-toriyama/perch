@@ -47,6 +47,19 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$PLIST" "$APP/Contents/Info.plist"
 cp "$BUILD_DIR/perch" "$APP/Contents/MacOS/perch"   # = CFBundleExecutable
 
+# SwiftPM resource bundles. perch links no target with resources today,
+# so the build produces none and this loop copies nothing; it is here for
+# when a sill product that carries them (ThemeKit's SVG icons) gets
+# linked. Without the bundle in the app, the first lookup ends in the
+# fatalError of SwiftPM's generated Bundle.module accessor. sill looks in
+# the sealed Contents/Resources first; the app root is no option —
+# codesign rejects unsealed contents there. Must precede codesign so the
+# seal covers the bundle. `(N)`: without it zsh aborts the script when
+# nothing matches.
+for b in "$BUILD_DIR"/*.bundle(N); do
+  ditto "$b" "$APP/Contents/Resources/${b:t}"
+done
+
 # Stamp the bundle's marketing version: the committed Info.plist value is
 # only a fallback for a tag-less tarball build, and it said 1.0.0 while
 # the tags stood at v4.0.0 — measured 2026-09-25, the v4.0.1 draft's
