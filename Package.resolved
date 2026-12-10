@@ -1,13 +1,13 @@
 {
-  "originHash" : "1d50924b40885223d098a62c3d4ac6a1b3ac650b17bbe402703165c160714824",
+  "originHash" : "838c8cc41964198f89c1c3b65247c66b85ace4ac16cc814a64d2e33278770d10",
   "pins" : [
     {
       "identity" : "sill",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/akira-toriyama/sill.git",
       "state" : {
-        "revision" : "bdecf6fb14ba7326fd1607b1755280896cb2d869",
-        "version" : "8.9.1"
+        "revision" : "d5c0439bb0ff1112e850c39b51ac276d235d5b5f",
+        "version" : "9.0.0"
       }
     },
     {
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/swhitty/SwiftDraw.git",
       "state" : {
-        "revision" : "82699f4bdf2f075793cfa0d392eb27c59b41a3fe",
-        "version" : "0.29.0"
+        "revision" : "dbb4ef98824053ead8c83fa866c2c6054fb41809",
+        "version" : "0.24.0"
       }
     }
   ],
