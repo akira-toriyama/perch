@@ -62,10 +62,10 @@ facet / ws-tabs.
   (CoreGraphics OK, NO AppKit / NO AX / NO Carbon). Today that
   includes `Config` (the typed view of `~/.config/perch/config.toml`),
   `Theme` (the sill theme **bridge** — `perchThemeSpec` /
-  `perchCanonicalThemeName` + perch's translucency / themed-miss
-  overlays — plus `PillShape` / AppearEffect / MatchEffect /
+  `perchCanonicalThemeName` + perch's pill translucency and its own
+  dark-pill `system` spec — plus `PillShape` / AppearEffect / MatchEffect /
   UnmatchEffect / BorderEffect / EffectIntensity / ModifierBadgeStyle),
-  `Labeler`, `TOML`, `Models`, `UIElementSource`, `SearchFilter`,
+  `Labeler`, `Models`, `UIElementSource`, `SearchFilter`,
   `EmojiTable`, `Log`. `PerchAdapterMacOS` wraps the OS (AX
   enumeration, Carbon RegisterEventHotKey, NSPanel overlay,
   AXPress, NSSound) and is the *only* place those types appear.
@@ -77,13 +77,15 @@ facet / ws-tabs.
   depends on sill's pure, AppKit-free `Palette` module (`ThemeSpec` /
   `paletteFor` / `FontKind` / `canonicalThemeNames`) — perch is the
   family's "pure twin", proving that module is reusable outside
-  facet's View. perch does NOT link `PaletteKit`: the adapter resolves
-  the spec to `NSColor`s itself (`HintPainter.resolvePalette`) because
-  perch keeps its own `[overlay].accent` override + pill-surface
-  treatment (translucency / themed miss / dark-pill `system`). Third-
-  party SwiftPM deps stay at zero; the sill dep is first-party and
-  pinned (url + `.upToNextMinor`, lockfile committed). To edit sill +
-  perch atomically, swap `Package.swift`'s url dep for
+  facet's View. `PerchAdapterMacOS` links sill's AppKit-side
+  `PaletteKit`: `HintPainter.resolvePalette` hands the chosen spec to
+  `PaletteKit.resolve`, which returns the role colors as `NSColor`s.
+  perch adds only what sill doesn't model: the `[overlay].accent`
+  override and the pill fill. The adapter takes the pill fill from the
+  spec's background color and pill translucency, not from `PaletteKit`.
+  Third-party SwiftPM deps stay at zero; the sill dep is first-party
+  and pinned (url + `.upToNextMinor`, lockfile committed). To edit
+  sill + perch atomically, swap `Package.swift`'s url dep for
   `.package(path: "../sill")`.
 - **`UIElementSource` is the seam**:
   [Sources/PerchCore/UIElementSource.swift](Sources/PerchCore/UIElementSource.swift)
@@ -1025,8 +1027,9 @@ module → target wiring is canonical in [Package.swift](Package.swift).
 
 - **[sill](https://github.com/akira-toriyama/sill)** — shared theming / CLI
   foundation. Design → [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md).
-  perch uses: `Palette` (theme catalog) / `CLIKit` (CLI tokenizer) /
-  `ConfigSchema` (taplo schema).
+  perch uses: `Palette` (theme catalog) / `PaletteKit` (spec →
+  `NSColor` resolver) / `Effects` (border cycle) / `CLIKit` (CLI
+  tokenizer) / `ConfigSchema` (taplo schema).
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** —
   the family's only TOML implementation (`Toml` module, a Swift port of
   toml_edit). perch uses it to parse config.toml.

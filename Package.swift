@@ -51,13 +51,13 @@ let package = Package(
         // `Toml.parseFlat` (the flat, lenient skin); the multi-line
         // `[behavior].roles` array that the old single-line parser
         // silently skipped now parses correctly. The adapter resolves the
-        // spec to NSColors itself (perch keeps its own `[overlay].accent`
-        // override + pill-surface treatment), so it does NOT link
-        // PaletteKit. Since 1.10.0 the adapter DOES link `Effects` — sill's
-        // shared dynamic-theming atom — so the overlay's animated neon
-        // border stops re-implementing facet's `[border]` hue table and
-        // shares ONE border vocabulary with the family (see the
-        // PerchAdapterMacOS target dep below). Pinned to a SemVer tag for
+        // spec to NSColors through `PaletteKit` and adds only perch's
+        // `[overlay].accent` override + pill fill on top. Since 1.10.0 the
+        // adapter also links `Effects` — sill's shared dynamic-theming
+        // atom — so the overlay's animated neon border stops
+        // re-implementing facet's `[border]` hue table and shares ONE
+        // border vocabulary with the family (see the PerchAdapterMacOS
+        // target deps below). Pinned to a SemVer tag for
         // release/CI reproducibility; `.upToNextMinor` keeps it on a single
         // minor (a sill minor can still break, so don't auto-jump). Floor
         // 3.5.0 = the release whose `ConfigSchema` ships DynamicValue leaf
