@@ -697,8 +697,8 @@ final class HintPainter: NSView {
     /// Resolution order:
     /// 1. User-defined `[overlay.themes.<name>]` matching `theme = <name>`
     ///    (a full sill `ThemeSpec` parsed from config).
-    /// 2. sill's canonical palette via `perchThemeSpec(name)` (sill
-    ///    `paletteFor` + perch's translucency / themed-miss overlays).
+    /// 2. `perchThemeSpec(name)`: sill's canonical palette (`paletteFor`)
+    ///    plus perch's pill translucency, or perch's own `system` spec.
     /// The chosen spec is then handed to sill's `PaletteKit.resolve`, which
     /// materialises the role colours (and the system-primary sentinel);
     /// perch layers its accent override on top.
