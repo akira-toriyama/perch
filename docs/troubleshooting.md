@@ -7,9 +7,9 @@ from green.
 ## `perch daemon --quit` succeeds but a daemon is still running
 
 There's probably a **second daemon left over from an earlier
-debug session**. `./stop.sh` greps for both `Contents/MacOS/perch`
-and `.build/.*/perch` patterns — run it. Verify with
-`pgrep -lf perch`.
+debug session**. Run `./stop.sh`. It stops that daemon whether
+the daemon runs from the bundle (`Contents/MacOS/perch`) or from
+a SwiftPM build (`.build/…/perch`). Verify with `pgrep -lf perch`.
 
 Two daemons fighting over the same DNC channel was the cause of
 the "duplicate IPC" traces we hit early in M1 (every `--activate`
