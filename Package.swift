@@ -80,8 +80,11 @@ let package = Package(
         // swift-toml-edit 3.x, sill <= 8.0.x requires 2.x — so the two lines
         // move TOGETHER or `swift package resolve` fails. Dependabot ignores
         // akira-toriyama/*, so nothing else will warn about this.
+        // Floor 9.1.0 = the release that ships `FileWatch` (sill#244), the
+        // family's config-file watcher PerchApp hot-reloads through; its
+        // `LogKit` (sill#210) is PerchCore's `log`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "9.0.0")),
+                 .upToNextMinor(from: "9.1.0")),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module PerchCore reads config with
         // (`Toml.parseFlat`); the module name is unchanged so `import Toml`
@@ -106,6 +109,11 @@ let package = Package(
                 // config.toml decode and the JSON Schema emitted for taplo
                 // completion (`perch config --emit-schema`) — so the two never drift.
                 .product(name: "ConfigSchema", package: "sill"),
+                // LogKit: the family's two-level logger. `Logging.swift`
+                // declares the process-wide `log` (/tmp/perch.log, switched
+                // by PERCH_DEBUG) here, so every layer reaches it without
+                // crossing the layer rules.
+                .product(name: "LogKit", package: "sill"),
             ]),
         .target(
             name: "PerchAdapterMacOS",
@@ -152,12 +160,19 @@ let package = Package(
                 // ConfigSchema: shared schema engine. `config --validate`
                 // surfaces ValidationError from PerchConfig.validate (t-0029).
                 .product(name: "ConfigSchema", package: "sill"),
+                // FileWatch: the family's config-file watcher. The daemon
+                // hot-reloads ~/.config/perch/config.toml through it (it
+                // follows the path through atomic saves and waits for a
+                // missing file or directory).
+                .product(name: "FileWatch", package: "sill"),
             ]),
         .testTarget(
             name: "PerchCoreTests",
             dependencies: [
                 "PerchCore",
                 .product(name: "Palette", package: "sill"),
+                // LoggingTests reads the process logger's LogKit fields.
+                .product(name: "LogKit", package: "sill"),
             ]),
         // Drives the synthetic UIElementSource end-to-end through Core's
         // label assignment + match resolution — the real consumer of

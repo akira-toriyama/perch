@@ -73,10 +73,10 @@ public final class SoundPlayer {
         if expanded.hasPrefix("/"),
            FileManager.default.fileExists(atPath: expanded) {
             if let snd = NSSound(contentsOfFile: expanded, byReference: true) {
-                Log.line("sound: loaded \(role) ← \(expanded)")
+                log.line("sound: loaded \(role) ← \(expanded)")
                 return snd
             }
-            Log.line("sound: \(role) file at \(expanded) failed to load — silenced")
+            log.line("sound: \(role) file at \(expanded) failed to load — silenced")
             return nil
         }
 
@@ -84,11 +84,11 @@ public final class SoundPlayer {
         // `/System/Library/Sounds/<Name>.aiff` — the same list
         // shown in System Settings → Sound → Sound Effects).
         if let named = NSSound(named: NSSound.Name(s)) {
-            Log.line("sound: loaded \(role) ← system \"\(s)\"")
+            log.line("sound: loaded \(role) ← system \"\(s)\"")
             return named
         }
 
-        Log.line("sound: \(role) unresolved \"\(s)\" — silenced")
+        log.line("sound: \(role) unresolved \"\(s)\" — silenced")
         return nil
     }
 }

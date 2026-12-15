@@ -184,7 +184,7 @@ public final class OverlayWindow {
         canvas.frame = NSRect(origin: .zero, size: union.size)
         canvas.unionFrame = union
         canvas.primaryHeight = primaryH
-        Log.line("overlay: union=\(OverlayCoords.rectString(union)) "
+        log.line("overlay: union=\(OverlayCoords.rectString(union)) "
                  + "primaryH=\(Int(primaryH)) "
                  + "screens=\(NSScreen.screens.count)")
 
@@ -228,7 +228,7 @@ public final class OverlayWindow {
             }
         )
         guard tap.install() else {
-            Log.line("overlay: keytap install failed — "
+            log.line("overlay: keytap install failed — "
                      + "cancelling activation")
             panel.orderOut(nil)
             let cb = onCancel
@@ -409,7 +409,7 @@ public final class OverlayWindow {
         // (so the matched/glow border lights up). The other pills
         // vanish so the user's eye is locked to the pick.
         canvas.present(hints: [hint], typed: hint.keys)
-        Log.line("overlay: chord wait → \(hint.keys)")
+        log.line("overlay: chord wait → \(hint.keys)")
         scheduleChordTimeout()
     }
 
@@ -490,7 +490,7 @@ public final class OverlayWindow {
         pendingResolve = nil
         chordPhase = .none
         let action = chordAction ?? base
-        Log.line("overlay: chord finalize \(action.rawValue) "
+        log.line("overlay: chord finalize \(action.rawValue) "
                  + "→ \(hint.keys)")
         sound?.playMatch()
         let cb = onResolve
@@ -517,7 +517,7 @@ public final class OverlayWindow {
         cancelChordTimer()
         pendingResolve = nil
         chordPhase = .none
-        Log.line("overlay: chord aborted")
+        log.line("overlay: chord aborted")
         let cb = onCancel
         hide()
         cb?()
@@ -607,7 +607,7 @@ public final class OverlayWindow {
         if let kc = HotkeyMonitor.keyCode(for: name) {
             return CGKeyCode(kc)
         }
-        Log.line("overlay: unknown cancel key \"\(name)\" — using esc")
+        log.line("overlay: unknown cancel key \"\(name)\" — using esc")
         return 53        // kVK_Escape
     }
 
@@ -622,7 +622,7 @@ public final class OverlayWindow {
         if let kc = HotkeyMonitor.keyCode(for: trimmed) {
             return CGKeyCode(kc)
         }
-        Log.line("overlay: unknown peek key \"\(name)\" — disabled")
+        log.line("overlay: unknown peek key \"\(name)\" — disabled")
         return nil
     }
 

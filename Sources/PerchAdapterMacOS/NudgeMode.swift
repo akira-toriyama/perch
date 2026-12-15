@@ -68,19 +68,19 @@ public final class NudgeMode {
             }
         }
         guard tap.install() else {
-            Log.line("nudge: keytap install failed — bailing")
+            log.line("nudge: keytap install failed — bailing")
             onExit()
             return false
         }
         keyTap = tap
-        Log.line("nudge: mode entered")
+        log.line("nudge: mode entered")
         return true
     }
 
     public func stop() {
         keyTap?.uninstall()
         keyTap = nil
-        Log.line("nudge: mode exited")
+        log.line("nudge: mode exited")
     }
 
     private func handle(
@@ -150,7 +150,7 @@ public final class NudgeMode {
         let from = currentCursor()
         let target = CGPoint(x: from.x + dx, y: from.y + dy)
         warpAndHover(target: target)
-        Log.line("nudge: (\(Int(from.x)),\(Int(from.y))) → "
+        log.line("nudge: (\(Int(from.x)),\(Int(from.y))) → "
                  + "(\(Int(target.x)),\(Int(target.y)))")
     }
 
@@ -180,12 +180,12 @@ public final class NudgeMode {
                 mouseCursorPosition: at,
                 mouseButton: kind.button)
         else {
-            Log.line("nudge: click CGEvent create failed")
+            log.line("nudge: click CGEvent create failed")
             return
         }
         down.post(tap: .cghidEventTap)
         up.post(tap: .cghidEventTap)
-        Log.line("nudge: \(kind.button) click @ "
+        log.line("nudge: \(kind.button) click @ "
                  + "(\(Int(at.x)),\(Int(at.y)))")
     }
 
@@ -197,7 +197,7 @@ public final class NudgeMode {
     private func warpAndHover(target: CGPoint) {
         let warpErr = CGWarpMouseCursorPosition(target)
         if warpErr != .success {
-            Log.line("nudge: warp failed (\(warpErr.rawValue))")
+            log.line("nudge: warp failed (\(warpErr.rawValue))")
         }
         guard let src = CGEventSource(stateID: .hidSystemState),
               let move = CGEvent(

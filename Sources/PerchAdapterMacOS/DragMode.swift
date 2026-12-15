@@ -77,13 +77,13 @@ public final class DragMode {
             }
         }
         guard tap.install() else {
-            Log.line("drag: keytap install failed — bailing")
+            log.line("drag: keytap install failed — bailing")
             onExit()
             return false
         }
         keyTap = tap
         phase = .positioning
-        Log.line("drag: mode entered (.positioning — `d` to grab)")
+        log.line("drag: mode entered (.positioning — `d` to grab)")
         return true
     }
 
@@ -98,7 +98,7 @@ public final class DragMode {
         keyTap?.uninstall()
         keyTap = nil
         phase = .positioning
-        Log.line("drag: mode exited")
+        log.line("drag: mode exited")
     }
 
     private func handle(
@@ -170,12 +170,12 @@ public final class DragMode {
                 mouseCursorPosition: point,
                 mouseButton: .left)
         else {
-            Log.line("drag: mouseDown CGEvent create failed")
+            log.line("drag: mouseDown CGEvent create failed")
             return
         }
         down.post(tap: .cghidEventTap)
         phase = .dragging
-        Log.line("drag: grabbed at "
+        log.line("drag: grabbed at "
                  + "(\(Int(point.x)),\(Int(point.y))) — "
                  + "`d` / space / Enter to release")
     }
@@ -193,14 +193,14 @@ public final class DragMode {
                 mouseCursorPosition: point,
                 mouseButton: .left)
         else {
-            Log.line("drag: mouseUp CGEvent create failed — "
+            log.line("drag: mouseUp CGEvent create failed — "
                      + "system may be left in held state")
             phase = .positioning
             return
         }
         up.post(tap: .cghidEventTap)
         phase = .positioning
-        Log.line("drag: released at "
+        log.line("drag: released at "
                  + "(\(Int(point.x)),\(Int(point.y)))")
     }
 
@@ -223,7 +223,7 @@ public final class DragMode {
             mouseButton: .left) {
             evt.post(tap: .cghidEventTap)
         }
-        Log.debug("drag: \(phase) "
+        log.debug("drag: \(phase) "
                   + "(\(Int(from.x)),\(Int(from.y))) → "
                   + "(\(Int(target.x)),\(Int(target.y)))")
     }

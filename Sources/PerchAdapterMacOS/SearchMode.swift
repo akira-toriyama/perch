@@ -146,13 +146,13 @@ public final class SearchMode {
             }
         }
         guard tap.install() else {
-            Log.line("search: keytap install failed — bailing")
+            log.line("search: keytap install failed — bailing")
             panel.orderOut(nil)
             onExit()
             return false
         }
         keyTap = tap
-        Log.line("search: mode entered (\(elements.count) elements)")
+        log.line("search: mode entered (\(elements.count) elements)")
         return true
     }
 
@@ -163,7 +163,7 @@ public final class SearchMode {
         elements.removeAll(keepingCapacity: true)
         matches.removeAll(keepingCapacity: true)
         query = ""
-        Log.line("search: mode exited")
+        log.line("search: mode exited")
     }
 
     private func handle(

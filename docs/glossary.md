@@ -299,12 +299,14 @@ tilde-expanded).
 - Config: `[overlay.sound]`
 - **Don't call it:** audio feedback, sound effects manager
 
-### ConfigWatcher
-The `DispatchSourceFileSystemObject`-based watcher that detects a save of
-`~/.config/perch/config.toml` and fires `Controller.reload(cause: "fs")`.
-150ms debounce + fd reopen to survive editor renames.
-- Location: [`Sources/PerchApp/ConfigWatcher.swift`](../Sources/PerchApp/ConfigWatcher.swift)
-- **Don't call it:** auto-reloader, file monitor
+### config watch
+The hot reload of `~/.config/perch/config.toml`: sill FileWatch's
+`FileWatcher`, armed before the first load, calls
+`Controller.reload(cause: "fs")` once per save (150 ms trailing debounce).
+It follows the path through atomic saves and waits for a missing file or
+directory. Its transitions log as `config-watch: …`.
+- Location: `PerchApp.runServer` ([`Sources/PerchApp/Main.swift`](../Sources/PerchApp/Main.swift))
+- **Don't call it:** ConfigWatcher, auto-reloader, file monitor
 
 ### PillPlacement
 The enum switching `OverlayCanvas`'s pill anchor position —
@@ -345,7 +347,7 @@ snapshot dynamically only while the override is active.
 ### AX 5-stage filter chain
 The five-stage filter of AX enumeration. Each stage exists to kill one
 **concrete failure mode** of web-shell apps. The diagnostic logs
-`ax: bounds … → filter=…` / `ax: de-dup M → N` are `Log.line` (always on).
+`ax: bounds … → filter=…` / `ax: de-dup M → N` are `log.line` (always on).
 1. visible-children walk
 2. role allow-list
 3. `supportsPress`
@@ -612,8 +614,9 @@ no `--debug` flag (unified with the facet / chord / wand / glance family).
 - **Don't call it:** --debug, --verbose, log mode
 
 ### `/tmp/perch.log`
-The verbose-trace destination. With `PERCH_DEBUG=1` it is also mirrored to
-stderr.
+The file the process logger `log` (sill LogKit, `Sources/PerchCore/Logging.swift`)
+appends to: `log.line` always, `log.debug` only with `PERCH_DEBUG` set. With
+`PERCH_DEBUG` set, both levels are also mirrored to stderr.
 - **Don't call it:** debug log, trace file
 
 ### `perch config --doctor`

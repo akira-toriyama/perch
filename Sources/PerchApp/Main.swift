@@ -31,6 +31,7 @@ import AppKit
 import Foundation
 import CLIKit
 import ConfigSchema
+import FileWatch
 import PerchCore
 import PerchAdapterMacOS
 
@@ -149,15 +150,6 @@ enum PerchApp {
 
     static func main() {
         let argv = Array(CommandLine.arguments.dropFirst())
-
-        // Debug logging is triggered by the PERCH_DEBUG env var (set by
-        // run.sh on the dev bundle), NOT a CLI flag — run.sh and a
-        // brew / raw launch start the same artifact, so the signal is
-        // injected at launch time. A normal launch sets nothing and
-        // stays quiet.
-        if ProcessInfo.processInfo.environment["PERCH_DEBUG"] != nil {
-            debugMode = true
-        }
 
         // Bare `perch` = server mode (the LSUIElement launch path). Every
         // other invocation is a yabai-style `perch <domain> --<verb>`
@@ -364,17 +356,34 @@ enum PerchApp {
     private static func runServer() -> Never {
         // Refresh the taplo schema sidecar next to the user config so
         // editor completion/validation just works (idempotent; writes
-        // only on change, and the ConfigWatcher tracks config.toml — not
-        // this sibling — so the write can't trigger a hot-reload).
+        // only on change, and the config watcher reloads on config.toml
+        // alone — a sibling written into its directory is not a change —
+        // so the write can't trigger a hot-reload).
         // Best-effort: a failure is non-fatal, so it never blocks start.
         PerchConfig.installSchema()
+
+        // Hot reload (sill FileWatch), armed BEFORE the first load: its
+        // baseline is config.toml as it is now, so a save that lands
+        // between this load and the Controller's start is a reload instead
+        // of being lost. It follows the path through an editor's atomic
+        // save and waits for a missing file or ~/.config/perch/ without
+        // creating either. The Controller is built from the loaded config,
+        // so the watcher reaches it through this weak reference, set once
+        // it exists; a change can only be delivered from the run loop,
+        // after that.
+        weak var controller: Controller?
+        let watcher = FileWatcher(
+            path: PerchConfig.path,
+            trace: { log.line("config-watch: \($0)") },
+            onChange: { controller?.reload(cause: "fs") })
+        watcher.start()
 
         // A1: validate-then-warn on the load path — surface the schema
         // violations the lenient load() silently clamps/ignores, but DO NOT
         // reject; the daemon keeps loading with clamped defaults.
         let source = (try? String(contentsOfFile: PerchConfig.path,
                                   encoding: .utf8)) ?? ""
-        for w in PerchConfig.loadWarnings(source) { Log.line(w) }
+        for w in PerchConfig.loadWarnings(source) { log.line(w) }
 
         let cfg = PerchConfig.load()
 
@@ -382,11 +391,15 @@ enum PerchApp {
         app.setActivationPolicy(.accessory)            // LSUIElement: no Dock icon
         AXTrust.ensureTrusted()
 
-        let controller = Controller(config: cfg)
-        controller.start()
+        let running = Controller(config: cfg, configWatcher: watcher)
+        controller = running
+        running.start()
 
-        Log.line("perch: server running, hotkey=\(human(cfg.hotkey.active))")
-        app.run()
+        log.line("perch: server running, hotkey=\(human(cfg.hotkey.active))")
+        // The Controller (and the watcher it holds) must outlive the run
+        // loop by contract, not by the optimizer's choice of where a
+        // local's last use is.
+        withExtendedLifetime(running) { app.run() }
         exit(0)
     }
 
@@ -472,7 +485,7 @@ enum PerchApp {
         }
 
         // Log file — exists / size + a hint for where to look.
-        let logPath = Log.path
+        let logPath = log.path
         if let attrs = try? FileManager.default
                 .attributesOfItem(atPath: logPath),
            let size = attrs[.size] as? Int {
