@@ -4,16 +4,23 @@ Catalogue of bug signatures we've actually hit + the fix. If you're
 seeing one of these, you're probably one PR / config change away
 from green.
 
-## `perch daemon --quit` succeeds but a daemon is still running
+## A second `perch` exits 1: "another daemon is already running"
 
-There's probably a **second daemon left over from an earlier
-debug session**. Run `./stop.sh`. It stops that daemon whether
-the daemon runs from the bundle (`Contents/MacOS/perch`) or from
-a SwiftPM build (`.build/…/perch`). Verify with `pgrep -lf perch`.
+Only one daemon runs at a time: it locks `/tmp/perch.lock` for its
+whole life, and a second one exits 1 naming the pid that holds the
+lock (`perch: another daemon is already running (pid 4954, lock
+/tmp/perch.lock)`). Two daemons fighting over the same DNC channel
+was the cause of the "duplicate IPC" traces we hit early in M1
+(every `--activate` appearing twice in the log). To replace the
+running daemon, stop it first: `perch daemon --quit`, or `./stop.sh`,
+which stops it whether it runs from the bundle, a SwiftPM build or
+a brew symlink.
 
-Two daemons fighting over the same DNC channel was the cause of
-the "duplicate IPC" traces we hit early in M1 (every `--activate`
-appearing twice in the log).
+## Every `perch` command says "no daemon running" right after an upgrade
+
+A daemon started from a release before the lock (5.0.0 and older)
+holds no `/tmp/perch.lock`, so a newer CLI cannot see it. Restart
+the daemon once (`./stop.sh`, then start perch again).
 
 ## Hint pills appear in empty areas of the screen / outside the focused window
 

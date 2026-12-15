@@ -1,6 +1,7 @@
 import AppKit
 import CLIKit
 import ConfigSchema
+import DaemonKit
 import Foundation
 import PerchAdapterMacOS
 import PerchCore
@@ -159,9 +160,9 @@ enum PerchCLI {
     /// daemon reads as "clear".
     @MainActor
     static func overlay(_ mode: ControlCommand?, _ inv: CLIKit.Invocation) -> CLIKit.Outcome {
-        guard DaemonLink.isServerRunning() else { return noDaemon }
-        if let name = inv.value("--theme") { DaemonLink.post(ControlCommand.theme(name)) }
-        if let mode { DaemonLink.post(mode.rawValue) }
+        if let refused = PerchApp.link.requireRunning() { return refused }
+        if let name = inv.value("--theme") { PerchApp.link.post(ControlCommand.theme(name)) }
+        if let mode { PerchApp.link.post(mode.rawValue) }
         return .ok()
     }
 
@@ -169,25 +170,16 @@ enum PerchCLI {
 
     @MainActor
     static func send(_ command: ControlCommand) -> CLIKit.Outcome {
-        guard DaemonLink.isServerRunning() else { return noDaemon }
-        DaemonLink.post(command.rawValue)
-        return .ok()
+        PerchApp.link.send(command.rawValue)
     }
 
     /// `daemon --show`: the status file the daemon rewrites on start,
-    /// reload and every activation (DNC cannot reply).
+    /// reload and every activation (DNC cannot reply), read only while a
+    /// daemon holds the lock — the file outlives the daemon.
     @MainActor
     static func showStatus(_: CLIKit.Invocation) -> CLIKit.Outcome {
-        guard DaemonLink.isServerRunning() else { return noDaemon }
-        guard let status = try? String(contentsOfFile: statusPath, encoding: .utf8) else {
-            return .ok("perch: running (status file not written yet)")
-        }
-        return .ok(status)
+        PerchApp.link.showStatus()
     }
-
-    static let noDaemon = CLIKit.Outcome.fail(
-        CLIKit.ExitCode.daemonNotRunning,
-        "perch: no daemon running — start it with `perch` (or `PERCH_DEBUG=1 perch`) first")
 
     // MARK: - config domain (standalone)
 
@@ -303,42 +295,4 @@ enum PerchCLI {
         1,
         "perch: Accessibility not granted — grant it to perch (or to the bundled Perch.app) "
             + "in System Settings → Privacy & Security → Accessibility, then re-run.")
-}
-
-/// Talking to the running daemon: liveness and the DNC post. Kept apart
-/// from the grammar because it is the half a shared sill product is
-/// planned to replace.
-enum DaemonLink {
-
-    /// Post one command string over DistributedNotificationCenter.
-    static func post(_ wire: String) {
-        DistributedNotificationCenter.default().postNotificationName(
-            .init(controlNotificationName), object: wire, userInfo: nil,
-            deliverImmediately: true)
-    }
-
-    /// `true` when another perch server process is running. Uses `pgrep`
-    /// (part of macOS); this process's own pid is excluded so a client
-    /// does not see itself.
-    static func isServerRunning() -> Bool {
-        let myPid = ProcessInfo.processInfo.processIdentifier
-        let patterns = ["/Contents/MacOS/perch", "\\.build/.*/perch"]
-        for pattern in patterns {
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
-            p.arguments = ["-f", pattern]
-            let pipe = Pipe()
-            p.standardOutput = pipe
-            p.standardError = FileHandle.nullDevice
-            do { try p.run() } catch {
-                return true     // can't tell — assume alive
-            }
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            p.waitUntilExit()
-            guard let text = String(data: data, encoding: .utf8) else { continue }
-            let pids = text.split(separator: "\n").compactMap { Int32($0) }
-            if pids.contains(where: { $0 != myPid }) { return true }
-        }
-        return false
-    }
 }

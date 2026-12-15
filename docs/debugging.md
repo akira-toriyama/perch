@@ -144,7 +144,9 @@ control.
 ### `perch daemon --show`
 
 Reads `/tmp/perch.status` (the file the daemon writes on every
-hotkey / activation / reload). Exit 3 if no daemon is running.
+hotkey / activation / reload). Exit 3 if no daemon is running — no
+process holds `/tmp/perch.lock` — even when an old status file is
+still there.
 
 ## The log file
 

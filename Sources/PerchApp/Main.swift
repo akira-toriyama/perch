@@ -10,6 +10,7 @@
 
 import AppKit
 import CLIKit
+import DaemonKit
 import FileWatch
 import Foundation
 import PerchAdapterMacOS
@@ -38,6 +39,19 @@ enum PerchApp {
 
     @MainActor
     private static func runServer() -> Never {
+        // Become THE daemon before anything a second one would fight over
+        // (the hotkey, the key taps, the status file): hold
+        // /tmp/perch.lock for the life of the process (sill DaemonKit).
+        // While another perch daemon holds it, this one exits 1 and says
+        // which pid has it.
+        do {
+            try link.claim(trace: { log.line("daemon-link: \($0)") })
+        } catch {
+            log.line("perch: \(error) — exiting")
+            FileHandle.standardError.write(Data("perch: \(error)\n".utf8))
+            exit(1)
+        }
+
         // Refresh the taplo schema sidecar next to the user config so
         // editor completion/validation just works (idempotent; writes
         // only on change, and the config watcher reloads on config.toml

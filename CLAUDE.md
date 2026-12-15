@@ -760,7 +760,8 @@ Persistent fix: run `./setup-signing-cert.sh` once;
 `./package.sh` (called by `./run.sh` and `./run.sh --dev`) signs
 Perch.app / Perch-dev.app with that identity, so TCC keys the
 grant to the stable cert and survives subsequent rebuilds. Use
-`pgrep -lf perch` to see what's running and `./stop.sh` to clear
+`perch config --doctor` (its Daemon line names the pid holding
+`/tmp/perch.lock`) to see what's running and `./stop.sh` to clear
 stray instances before relaunching.
 
 ### Bundle / signing
@@ -851,17 +852,27 @@ stray instances before relaunching.
   first so the single session-level KeyTap installs cleanly.
   Don't tee these through a second IPC mechanism —
   `installControlObserver` is the single observer.
+- **The daemon and its CLI meet through `PerchApp.link`**, a sill
+  `DaemonKit.DaemonLink`
+  ([Sources/PerchApp/Control.swift](Sources/PerchApp/Control.swift),
+  sill `docs/daemon-link.md`). Liveness is a lock, never a process
+  search: `runServer` claims `/tmp/perch.lock` (`flock`, held until the
+  process ends, however it ends) before anything else, and a second
+  daemon exits `1` naming the pid that holds it. Every `overlay` /
+  `daemon` verb asks the lock first (`requireRunning`) and exits `3` with
+  the family's message when nobody holds it — the answer does not depend
+  on how the daemon was started (a brew symlink, the bundle, a SwiftPM
+  build). Don't bring back `pgrep`.
 - **`daemon --reload` / `daemon --quit` talk to the running daemon over
-  Distributed Notification Center** (`com.perch.app.control`,
-  see
-  [Sources/PerchApp/Control.swift](Sources/PerchApp/Control.swift)
-  + `Controller.installControlObserver`) — same pattern as
-  stroke / facet. Don't invent a different IPC. They exit `3`
-  if no daemon is running.
+  Distributed Notification Center** (`com.perch.app.control`, frozen)
+  through the link's `post`, and `Controller.installControlObserver` is
+  the link's one `observe` — same pattern as stroke / facet. Don't
+  invent a different IPC.
 - **`daemon --show` is one-way the other direction**: DNC can't reply,
-  so the daemon rewrites a small status file (`statusPath` =
-  `/tmp/perch.status`) on start / reload / each hint press, and
-  `daemon --show` just reads it.
+  so the daemon rewrites a small status file (`/tmp/perch.status`,
+  the link's `statusPath`) on start / reload / each hint press, and
+  `daemon --show` prints it — only while a daemon holds the lock,
+  because the file outlives the daemon.
 - **CLI surface conventions when adding new flags** — same shape
   as the Configuration rules (memory `user-collaboration-style`):
   - **Prefer the dominant style.** The surface is `perch <domain>
@@ -1052,7 +1063,8 @@ module → target wiring is canonical in [Package.swift](Package.swift).
   perch uses: `Palette` (theme catalog) / `PaletteKit` (spec →
   `NSColor` resolver) / `Effects` (border cycle) / `CLIKit` (the
   command-line grammar) / `ConfigSchema` (taplo schema) / `LogKit` (the `log`
-  logger) / `FileWatch` (config hot reload).
+  logger) / `FileWatch` (config hot reload) / `DaemonKit` (the daemon's
+  link to its CLI: the lock, the DNC post, the status file).
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** —
   the family's only TOML implementation (`Toml` module, a Swift port of
   toml_edit). perch uses it to parse config.toml.

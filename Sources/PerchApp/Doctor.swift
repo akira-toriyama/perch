@@ -1,5 +1,6 @@
 import AppKit
 import CLIKit
+import DaemonKit
 import Foundation
 import PerchAdapterMacOS
 import PerchCore
@@ -18,8 +19,9 @@ import PerchCore
 /// without it — and a config.toml that does not parse or breaks the schema
 /// (the daemon clamps or ignores those keys, so the file is not doing what
 /// it says). Everything else is a fact: a missing config.toml (the
-/// built-in defaults apply), whether the daemon runs, the hotkey,
-/// alphabet, screens, frontmost app and log file.
+/// built-in defaults apply), whether the daemon runs (unless its lock file
+/// cannot be read, which fails), the hotkey, alphabet, screens, frontmost
+/// app and log file.
 enum Doctor {
 
     struct Facts: Sendable, Equatable {
@@ -28,7 +30,10 @@ enum Doctor {
         var configPath: String
         /// config.toml's text; nil when there is no file.
         var configSource: String?
-        var daemonRunning: Bool
+        /// The daemon's line, as sill DaemonKit reads the lock: running
+        /// (with its pid) or not is a fact; a lock file that cannot be read
+        /// fails the report.
+        var daemon: CLIKit.DoctorReport.Check
         /// One entry per screen: `x,y w×h`, `(main)` appended to the main one.
         var screens: [String]
         /// `bundle-id (pid N)` of the frontmost app; nil when there is none.
@@ -50,7 +55,7 @@ enum Doctor {
                 configSource: fm.fileExists(atPath: PerchConfig.path)
                     ? (try? String(contentsOfFile: PerchConfig.path, encoding: .utf8)) ?? ""
                     : nil,
-                daemonRunning: DaemonLink.isServerRunning(),
+                daemon: PerchApp.link.doctorCheck(),
                 screens: NSScreen.screens.map { s in
                     "\(Int(s.frame.minX)),\(Int(s.frame.minY)) "
                         + "\(Int(s.frame.width))×\(Int(s.frame.height))"
@@ -91,7 +96,7 @@ enum Doctor {
                                     + "(curl the template, see the README)"))
         }
 
-        checks.append(.info("Daemon", f.daemonRunning ? "running" : "not running — start it with `perch`"))
+        checks.append(f.daemon)
 
         // What the daemon would load: the lenient decode of the same text.
         let cfg = PerchConfig.parse(f.configSource ?? "")
