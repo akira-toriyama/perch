@@ -66,7 +66,7 @@ facet / ws-tabs.
   dark-pill `system` spec — plus `PillShape` / AppearEffect / MatchEffect /
   UnmatchEffect / BorderEffect / EffectIntensity / ModifierBadgeStyle),
   `Labeler`, `Models`, `UIElementSource`, `SearchFilter`,
-  `EmojiTable`, `Log`. `PerchAdapterMacOS` wraps the OS (AX
+  `EmojiTable`, and the process logger `log`. `PerchAdapterMacOS` wraps the OS (AX
   enumeration, Carbon RegisterEventHotKey, NSPanel overlay,
   AXPress, NSSound) and is the *only* place those types appear.
   `PerchAdapterTest` is the synthetic counterpart for end-to-end
@@ -197,7 +197,7 @@ frontmost app's focused window**. The seam is captured at
   Bool → string enum (PR #92/#96), `[overlay.theme.<name>]` →
   `[overlay.themes.<name>]` plural (PR #95). The typo-tolerance
   policy above protects against silent breakage on the OLD key —
-  the renamed key falls back to the default + a `Log.line` warning
+  the renamed key falls back to the default + a `log.line` warning
   pointing at the new name, instead of erroring out. Land breaking
   renames with the warning path in the same PR.
 - **`PerchConfig` is grouped into 11 sub-structs** (PR #89):
@@ -209,13 +209,18 @@ frontmost app's focused window**. The seam is captured at
   synthesized memberwise-init kept tripping argument-order bugs at
   40+ fields. Each sub-struct has an explicit `public init` so
   field order is no longer load-bearing.
-- **`~/.config/perch/config.toml` is watched live** via
-  `DispatchSourceFileSystemObject` in
-  [`Sources/PerchApp/ConfigWatcher.swift`](Sources/PerchApp/ConfigWatcher.swift)
-  (PR #86). Edits to the file fire `Controller.reload(cause: "fs")`
-  with a 150ms debounce + atomic-rename re-open. `perch daemon --reload`
-  IPC still works as the explicit path. Don't bypass the watcher
-  for "convenience" — `daemon --reload` is the manual override.
+- **`~/.config/perch/config.toml` is watched live** through sill's
+  `FileWatch` (`FileWatcher`, armed in `PerchApp.runServer`). A save
+  fires `Controller.reload(cause: "fs")` once, after a 150 ms trailing
+  debounce. The watcher follows the path through an editor's atomic
+  save, waits for a missing file or `~/.config/perch/` without creating
+  either, and ignores siblings written into the directory (the
+  `config.schema.json` sidecar). It is armed **before** the first
+  config load, so a save landing in between is a reload, not lost —
+  keep that order. Its transitions log as `config-watch: …`.
+  `perch daemon --reload` IPC still works as the explicit path. Don't
+  bypass the watcher for "convenience" — `daemon --reload` is the
+  manual override.
 
 ### TOML parser
 
@@ -516,7 +521,7 @@ frontmost app's focused window**. The seam is captured at
   failure mode reported on web-shell apps; don't remove a stage
   without checking the corresponding bug. Diagnostic
   `ax: bounds … → filter=…` + `ax: de-dup M → N` lines are
-  Log.line (always on) so users can attach `/tmp/perch.log` to
+  `log.line` (always on) so users can attach `/tmp/perch.log` to
   bug reports without re-running with `PERCH_DEBUG=1`.
 
 ### Scroll mode + search mode + regional mode + menu mode + window switcher + emoji picker + grid mode + vision hints
@@ -665,17 +670,21 @@ frontmost app's focused window**. The seam is captured at
 
 ### Logging
 
-- **`Log` lives in `PerchCore`** so both the Adapter and App
-  modules can call it without crossing layer rules. Two
-  functions: `Log.line` (always on) and `Log.debug` (gated by
-  `debugMode`, set from the `PERCH_DEBUG` env var at startup —
-  the launcher sets it; a brew/raw launch stays quiet).
+- **`log` is sill LogKit's logger**, declared once in
+  [`Sources/PerchCore/Logging.swift`](Sources/PerchCore/Logging.swift)
+  (`public let log = Log(app: "perch")`), so both the Adapter and
+  App modules reach it without crossing layer rules. Two levels:
+  `log.line` (always on) and `log.debug` (only while the
+  `PERCH_DEBUG` env var is set at launch — the launcher sets it; a
+  brew/raw launch stays quiet). Don't add a second logger or a
+  `--debug` flag.
 - **Both write to `/tmp/perch.log`**; `PERCH_DEBUG` also mirrors to
-  stderr so foreground users see events live.
-- **Use `Log.debug` liberally** in AX walk hot paths. It costs
-  one bool check when disabled. Skip per-recursion logging on
-  AX walks of deep windows — the cost adds up even with the
-  gate.
+  stderr so foreground users see events live. Lines are
+  `<ISO-8601 time> message`, debug lines `<time> DEBUG message`.
+- **Use `log.debug` liberally** in AX walk hot paths. The message
+  is an autoclosure, so a disabled call costs one bool check and
+  never builds the string. Skip per-recursion logging on AX walks
+  of deep windows — the cost adds up even with the gate.
 
 ### Debugging — how Claude Code observes a running daemon
 
@@ -1029,7 +1038,8 @@ module → target wiring is canonical in [Package.swift](Package.swift).
   foundation. Design → [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md).
   perch uses: `Palette` (theme catalog) / `PaletteKit` (spec →
   `NSColor` resolver) / `Effects` (border cycle) / `CLIKit` (CLI
-  tokenizer) / `ConfigSchema` (taplo schema).
+  tokenizer) / `ConfigSchema` (taplo schema) / `LogKit` (the `log`
+  logger) / `FileWatch` (config hot reload).
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** —
   the family's only TOML implementation (`Toml` module, a Swift port of
   toml_edit). perch uses it to parse config.toml.

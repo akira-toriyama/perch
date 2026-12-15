@@ -20,6 +20,7 @@
 
 import AppKit
 import CoreGraphics
+import FileWatch
 import Foundation
 import PerchCore
 import PerchAdapterMacOS
@@ -81,12 +82,13 @@ final class Controller {
     /// avoid stranding the mouseDown. Mutually exclusive.
     private var drag: DragMode?
 
-    /// File-system watcher on `~/.config/perch/config.toml`. Fires
-    /// `reload(cause: "fs")` on save so users don't need to invoke
-    /// `perch daemon --reload` after every edit. Created in `start()` so
-    /// the callback can capture `self` after stored-property init
-    /// completes (same lifecycle as `hotkey`).
-    private var configWatcher: ConfigWatcher?
+    /// The sill FileWatch watcher on `~/.config/perch/config.toml`,
+    /// which calls `reload(cause: "fs")` once per save so users don't
+    /// need `perch daemon --reload` after every edit. `runServer` arms
+    /// it before the first config load (so no save is lost in between)
+    /// and hands it over here; the Controller only keeps it alive for
+    /// as long as the daemon runs.
+    private let configWatcher: FileWatcher
 
     /// `perch overlay --theme <name>` session override. When non-nil,
     /// `effectiveConfig()` swaps in this theme (built-in or custom
@@ -95,8 +97,9 @@ final class Controller {
     /// user's expectation of "reload = clean slate" holds.
     private var themeOverride: String?
 
-    init(config: PerchConfig) {
+    init(config: PerchConfig, configWatcher: FileWatcher) {
         self.config = config
+        self.configWatcher = configWatcher
         self.source = AXUIElementSource(config: config)
         self.sound = SoundPlayer(config: config)
         self.overlay = OverlayWindow(config: config, sound: sound)
@@ -114,18 +117,6 @@ final class Controller {
         self.hotkey = monitor
         installControlObserver()
         installAppActivationObserver()
-        // Hot-reload: watch the user's config file so saves take
-        // effect without a `perch daemon --reload` IPC round-trip. The
-        // watcher is a no-op when the file doesn't exist (the
-        // built-in defaults are already loaded; user can `perch
-        // daemon --reload` after creating it).
-        let watcher = ConfigWatcher { [weak self] in
-            Task { @MainActor [weak self] in
-                self?.reload(cause: "fs")
-            }
-        }
-        _ = watcher.start()
-        self.configWatcher = watcher
         // Catch the case where perch starts WHILE a Chromium app is
         // already frontmost — the activation notification only fires
         // on subsequent switches, so we'd miss the very first one.
@@ -134,16 +125,16 @@ final class Controller {
             source.prewarm(pid: front.processIdentifier, bundleID: bid)
         }
         writeStatus(reason: "start")
-        Log.line("controller: started")
+        log.line("controller: started")
     }
 
     func reload(cause: String) {
-        Log.line("config: reloading (\(cause))")
+        log.line("config: reloading (\(cause))")
         // Local name avoids shadowing the `source: AXUIElementSource`
         // stored property used later in this method.
         let configSource = (try? String(contentsOfFile: PerchConfig.path,
                                         encoding: .utf8)) ?? ""
-        for w in PerchConfig.loadWarnings(configSource) { Log.line(w) }
+        for w in PerchConfig.loadWarnings(configSource) { log.line(w) }
         let new = PerchConfig.load()
         let hotkeyChanged = new.hotkey.active != config.hotkey.active
         config = new
@@ -200,7 +191,7 @@ final class Controller {
         let hint = perchRetiredThemeNote(override).map { " (\($0))" }
             ?? perchThemeNameSuggestion(override).map { " Did you mean \"\($0)\"?" }
             ?? ""
-        Log.line("controller: --theme=\"\(override)\" — no matching "
+        log.line("controller: --theme=\"\(override)\" — no matching "
                  + "built-in or [overlay.themes.\(override)] palette; "
                  + "ignoring." + hint)
         return config
@@ -337,7 +328,7 @@ final class Controller {
         let f = hint.element.frame
         let threshold = CGFloat(config.grid.nestMinSize)
         if f.width < threshold || f.height < threshold {
-            Log.line("controller: nestedGrid → too small "
+            log.line("controller: nestedGrid → too small "
                      + "(\(Int(f.width))×\(Int(f.height))) "
                      + "→ AXPress fallback")
             _ = source.act(id: hint.element.id, as: .press)
@@ -624,7 +615,7 @@ final class Controller {
         reenter: @escaping () -> Void
     ) {
         guard !elements.isEmpty else {
-            Log.line("\(modeLabel): no labelable elements — dismissing")
+            log.line("\(modeLabel): no labelable elements — dismissing")
             return
         }
         let screen = NSScreen.main?.frame.size ?? .zero
@@ -634,7 +625,7 @@ final class Controller {
             prioritiseCenter: config.labels.prioritiseCenter,
             screenSize: screen)
         activeMode = mode
-        Log.line("\(modeLabel): \(hints.count) hint(s)")
+        log.line("\(modeLabel): \(hints.count) hint(s)")
         // Pass through the bundle id that `enumerate()` just resolved
         // (per `AXUIElementSource.lastEnumeratedBundleID`), NOT a
         // freshly-re-resolved `NSWorkspace.frontmostApplication`. The
@@ -676,7 +667,7 @@ final class Controller {
             },
             onCancel: { [weak self] in
                 self?.activeMode = nil
-                Log.debug("overlay: cancelled")
+                log.debug("overlay: cancelled")
             })
     }
 
@@ -728,47 +719,47 @@ final class Controller {
                     // Same entry point the hotkey trampoline calls.
                     // Symmetric: a second --activate while overlay is
                     // up cancels (matches Carbon hotkey behaviour).
-                    Log.line("controller: --activate received")
+                    log.line("controller: --activate received")
                     self.activate()
                 case "cancel":
                     // Tear down the overlay if it's up; no-op otherwise.
-                    Log.line("controller: --cancel received")
+                    log.line("controller: --cancel received")
                     self.cancel()
                 case "scroll":
-                    Log.line("controller: --scroll received")
+                    log.line("controller: --scroll received")
                     self.enterScrollMode()
                 case "search":
-                    Log.line("controller: --search received")
+                    log.line("controller: --search received")
                     self.enterSearchMode()
                 case "regional":
-                    Log.line("controller: --regional received")
+                    log.line("controller: --regional received")
                     self.enterRegionalMode()
                 case "menu":
-                    Log.line("controller: --menu received")
+                    log.line("controller: --menu received")
                     self.enterMenuMode()
                 case "windows":
-                    Log.line("controller: --windows received")
+                    log.line("controller: --windows received")
                     self.enterWindowMode()
                 case "emoji":
-                    Log.line("controller: --emoji received")
+                    log.line("controller: --emoji received")
                     self.enterEmojiMode()
                 case "grid":
-                    Log.line("controller: --grid received")
+                    log.line("controller: --grid received")
                     self.enterGridMode()
                 case "rgrid":
-                    Log.line("controller: --rgrid received")
+                    log.line("controller: --rgrid received")
                     self.enterRecursiveGridMode()
                 case "nudge":
-                    Log.line("controller: --nudge received")
+                    log.line("controller: --nudge received")
                     self.enterNudgeMode()
                 case "drag":
-                    Log.line("controller: --drag received")
+                    log.line("controller: --drag received")
                     self.enterDragMode()
                 case "vision":
-                    Log.line("controller: --vision received")
+                    log.line("controller: --vision received")
                     self.enterVisionMode()
                 case "quit":
-                    Log.line("controller: --quit received, exiting")
+                    log.line("controller: --quit received, exiting")
                     // Reverse the renderer-AX wake on every
                     // Chromium / Electron app we touched, so
                     // perch doesn't leak `AXEnhancedUserInterface
@@ -777,10 +768,10 @@ final class Controller {
                     exit(0)
                 case let s where s.hasPrefix("theme:"):
                     let name = String(s.dropFirst("theme:".count))
-                    Log.line("controller: --theme=\(name) received")
+                    log.line("controller: --theme=\(name) received")
                     self.applyThemeOverride(name)
                 default:
-                    Log.line("controller: unknown ipc command \"\(cmd)\"")
+                    log.line("controller: unknown ipc command \"\(cmd)\"")
                 }
             }
         }

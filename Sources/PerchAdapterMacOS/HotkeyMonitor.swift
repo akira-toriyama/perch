@@ -41,7 +41,7 @@ public final class HotkeyMonitor: @unchecked Sendable {
 
         // Translate combo → Carbon (keyCode, modifierFlags).
         guard let keyCode = Self.keyCode(for: combo.key) else {
-            Log.line("hotkey: unknown key \"\(combo.key)\" — not bound")
+            log.line("hotkey: unknown key \"\(combo.key)\" — not bound")
             return
         }
         var carbonMods: UInt32 = 0
@@ -89,9 +89,9 @@ public final class HotkeyMonitor: @unchecked Sendable {
             GetApplicationEventTarget(), 0, &newRef)
         if err == noErr {
             ref = newRef
-            Log.line("hotkey: bound \(human(combo))")
+            log.line("hotkey: bound \(human(combo))")
         } else {
-            Log.line("hotkey: RegisterEventHotKey failed err=\(err) for \(human(combo))")
+            log.line("hotkey: RegisterEventHotKey failed err=\(err) for \(human(combo))")
         }
     }
 

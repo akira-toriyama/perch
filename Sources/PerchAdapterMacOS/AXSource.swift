@@ -221,7 +221,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
                 "AXEnhancedUserInterface" as CFString,
                 kCFBooleanFalse)
         }
-        Log.line("ax: cleared renderer-wake on \(pids.count) pid(s)")
+        log.line("ax: cleared renderer-wake on \(pids.count) pid(s)")
     }
 
     /// Wake the renderer-accessibility tree of a Chromium / Electron
@@ -286,7 +286,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             _ = AXUIElementCopyAttributeValue(
                 window, kAXChildrenAttribute as CFString, &kidsRef)
         }
-        Log.line("ax: prewarm → \(bundleID) "
+        log.line("ax: prewarm → \(bundleID) "
                  + "manual=\(errM.rawValue) enhanced=\(errE.rawValue)")
     }
 
@@ -301,7 +301,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         let effMinSize = CGFloat(
             config.behavior.effectiveMinSize(for: root.bundleID))
         if config.behavior.perApp[root.bundleID] != nil {
-            Log.debug("ax: per-app override \(root.bundleID) "
+            log.debug("ax: per-app override \(root.bundleID) "
                       + "roles=\(effRoles.count) "
                       + "min-size=\(Int(effMinSize))")
         }
@@ -363,22 +363,22 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         guard let front = NSWorkspace.shared.frontmostApplication,
               let bundleID = front.bundleIdentifier
         else {
-            Log.debug("ax: no frontmost app")
+            log.debug("ax: no frontmost app")
             return []
         }
         if config.behavior.excludeApps.contains(bundleID) {
-            Log.debug("ax: excluded app \(bundleID)")
+            log.debug("ax: excluded app \(bundleID)")
             return []
         }
         self.lastEnumeratedBundleID = bundleID
-        Log.debug("ax: menu-walk front=\(bundleID) "
+        log.debug("ax: menu-walk front=\(bundleID) "
                   + "pid=\(front.processIdentifier)")
 
         let appElt = AXUIElementCreateApplication(front.processIdentifier)
         guard let menuBarAny = copyAttribute(appElt, kAXMenuBarAttribute),
               CFGetTypeID(menuBarAny as CFTypeRef) == AXUIElementGetTypeID()
         else {
-            Log.debug("ax: no menu bar for \(bundleID)")
+            log.debug("ax: no menu bar for \(bundleID)")
             return []
         }
         let menuBar = menuBarAny as! AXUIElement
@@ -386,7 +386,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         var out: [UIElement] = []
         walkMenu(menuBar, pathPrefix: "", depth: 0,
                  pid: front.processIdentifier, into: &out)
-        Log.line("ax: enumerated \(out.count) menu-item(s) "
+        log.line("ax: enumerated \(out.count) menu-item(s) "
                  + "in \(bundleID)")
         return out
     }
@@ -507,7 +507,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
                     id: id, role: "Window", label: label, frame: .zero))
             }
         }
-        Log.line("ax: enumerated \(out.count) window(s) "
+        log.line("ax: enumerated \(out.count) window(s) "
                  + "across \(apps.count) running app(s)")
         return out
     }
@@ -544,7 +544,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
                 label: "\(e.glyph) \(e.keywords)",
                 frame: .zero)
         }
-        Log.line("ax: enumerated \(out.count) emoji entries")
+        log.line("ax: enumerated \(out.count) emoji entries")
         return out
     }
 
@@ -589,7 +589,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         nextSeq = 0
 
         guard let screen = NSScreen.main else {
-            Log.line("vision: no main screen")
+            log.line("vision: no main screen")
             return []
         }
         let displayID = CGMainDisplayID()
@@ -599,7 +599,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             pixelWidth: Int(screen.frame.width * scale),
             pixelHeight: Int(screen.frame.height * scale))
         else {
-            Log.line("vision: display capture failed — "
+            log.line("vision: display capture failed — "
                      + "Screen Recording grant likely missing "
                      + "(System Settings → Privacy & Security → "
                      + "Screen Recording → enable perch)")
@@ -613,7 +613,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         do {
             try handler.perform([req])
         } catch {
-            Log.line("vision: handler.perform failed (\(error))")
+            log.line("vision: handler.perform failed (\(error))")
             return []
         }
         guard let observations = req.results else { return [] }
@@ -651,7 +651,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
                 id: id, role: "VisionText",
                 label: text, frame: frame))
         }
-        Log.line("vision: \(out.count) text region(s)")
+        log.line("vision: \(out.count) text region(s)")
         return out
     }
 
@@ -675,7 +675,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         ) { content, error in
             guard let display = content?.displays
                 .first(where: { $0.displayID == displayID }) else {
-                Log.line("vision: shareable-content lookup failed"
+                log.line("vision: shareable-content lookup failed"
                          + (error.map { " (\($0.localizedDescription))" } ?? ""))
                 sema.signal()
                 return
@@ -689,7 +689,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
                 contentFilter: filter, configuration: config
             ) { image, error in
                 if let error {
-                    Log.line("vision: SCK capture failed "
+                    log.line("vision: SCK capture failed "
                              + "(\(error.localizedDescription))")
                 }
                 box.image = image
@@ -716,14 +716,14 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         guard let front = NSWorkspace.shared.frontmostApplication,
               let bundleID = front.bundleIdentifier
         else {
-            Log.debug("ax: no frontmost app")
+            log.debug("ax: no frontmost app")
             return nil
         }
         if config.behavior.excludeApps.contains(bundleID) {
-            Log.debug("ax: excluded app \(bundleID)")
+            log.debug("ax: excluded app \(bundleID)")
             return nil
         }
-        Log.debug("ax: front=\(bundleID) pid=\(front.processIdentifier)")
+        log.debug("ax: front=\(bundleID) pid=\(front.processIdentifier)")
         // Capture the bundle id this enumeration is committed to so
         // the walker (WebArea attribution, #38), the Controller
         // (OverlayWindow.show, #37), and per-app override resolution
@@ -770,7 +770,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
                 "AXManualAccessibility" as CFString,
                 kCFBooleanTrue)
             wokenPids.insert(front.processIdentifier)
-            Log.line("ax: wake → \(bundleID) manual=\(errM.rawValue)")
+            log.line("ax: wake → \(bundleID) manual=\(errM.rawValue)")
         }
         if isWebBearing(bundleID),
            !enhancedPids.contains(front.processIdentifier) {
@@ -779,13 +779,13 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
                 "AXEnhancedUserInterface" as CFString,
                 kCFBooleanTrue)
             enhancedPids.insert(front.processIdentifier)
-            Log.line("ax: enhanced → \(bundleID) result=\(errE.rawValue)")
+            log.line("ax: enhanced → \(bundleID) result=\(errE.rawValue)")
         }
 
         guard let focused = copyAttribute(appElt, kAXFocusedWindowAttribute),
               CFGetTypeID(focused as CFTypeRef) == AXUIElementGetTypeID()
         else {
-            Log.debug("ax: no focused window for \(bundleID)")
+            log.debug("ax: no focused window for \(bundleID)")
             return nil
         }
         let window = focused as! AXUIElement   // checked via AXUIElementGetTypeID
@@ -804,11 +804,11 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         let axFrame = rawFrameOf(window, minWidth: 0, minHeight: 0)
         let baseFrame = cgFrame ?? axFrame ?? .zero
         windowFrame = clampToVisibleScreen(baseFrame)
-        // Promoted to Log.line so the diagnostic shows up under
+        // Promoted to log.line so the diagnostic shows up under
         // release runs too — invaluable when triaging "pills
         // outside the window" reports without asking the user to
         // re-launch with PERCH_DEBUG=1.
-        Log.line("ax: bounds "
+        log.line("ax: bounds "
                  + "cg=\(cgFrame.map(OverlayCoords.rectString) ?? "nil") "
                  + "ax=\(axFrame.map(OverlayCoords.rectString) ?? "nil") "
                  + "→ filter=\(OverlayCoords.rectString(windowFrame))")
@@ -833,7 +833,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
              pid: pid, into: &raw)
         let pruned = dedupNearOverlaps(raw)
         if pruned.count != raw.count {
-            Log.debug("ax: de-dup \(raw.count) → \(pruned.count)")
+            log.debug("ax: de-dup \(raw.count) → \(pruned.count)")
         }
         // Rebuild liveById so dropped ids don't keep stale AXUIElement
         // handles around — the dedup loop keeps the FIRST element at
@@ -842,7 +842,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         for id in liveById.keys where !kept.contains(id) {
             liveById.removeValue(forKey: id)
         }
-        Log.line("ax: enumerated \(pruned.count) \(label)(s) "
+        log.line("ax: enumerated \(pruned.count) \(label)(s) "
                  + "in \(bundleID)")
         return pruned
     }
@@ -864,7 +864,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
                                        id: id)
         }
         guard let elt = liveById[id] else {
-            Log.line("dispatch: no live element for id=\(id)")
+            log.line("dispatch: no live element for id=\(id)")
             return false
         }
         switch action {
@@ -898,10 +898,10 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
                 elt, kAXFocusedAttribute as CFString,
                 kCFBooleanTrue)
             if err == .success {
-                Log.line("dispatch: AXFocus ok → id=\(id)")
+                log.line("dispatch: AXFocus ok → id=\(id)")
                 return true
             }
-            Log.line("dispatch: AXFocus failed (\(err.rawValue)) → id=\(id)")
+            log.line("dispatch: AXFocus failed (\(err.rawValue)) → id=\(id)")
             return false
         case .copyTitle:
             // Composed label override takes priority — the window
@@ -917,13 +917,13 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
                     ?? ""
             }
             guard !title.isEmpty else {
-                Log.line("dispatch: copyTitle empty → id=\(id)")
+                log.line("dispatch: copyTitle empty → id=\(id)")
                 return false
             }
             let pb = NSPasteboard.general
             pb.clearContents()
             pb.setString(title, forType: .string)
-            Log.line("dispatch: copyTitle ok (\(title.count) chars) → id=\(id)")
+            log.line("dispatch: copyTitle ok (\(title.count) chars) → id=\(id)")
             return true
         case .copyURL:
             // Chord `,u` (#57). `kAXURLAttribute` is the
@@ -961,7 +961,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             // the dispatch log records a clean "ok" rather than
             // the no-live-element fallback. AXUIElementSource
             // doesn't own GridMode — that's a Controller resource.
-            Log.line("dispatch: nestedGrid (Controller routes) → id=\(id)")
+            log.line("dispatch: nestedGrid (Controller routes) → id=\(id)")
             return true
         case .speakTitle:
             // Chord `,s` (#57). Speak the element's title /
@@ -977,13 +977,13 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
                     ?? ""
             }
             guard !phrase.isEmpty else {
-                Log.line("dispatch: speakTitle empty → id=\(id)")
+                log.line("dispatch: speakTitle empty → id=\(id)")
                 return false
             }
             let utt = AVSpeechUtterance(string: phrase)
             utt.voice = AVSpeechSynthesisVoice(language: nil)
             speechSynth.speak(utt)
-            Log.line("dispatch: speakTitle ok "
+            log.line("dispatch: speakTitle ok "
                      + "(\(phrase.count) chars) → id=\(id)")
             return true
         }
@@ -1006,13 +1006,13 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             urlStr = nil
         }
         guard let s = urlStr, !s.isEmpty else {
-            Log.line("dispatch: copyURL no kAXURLAttribute → id=\(id)")
+            log.line("dispatch: copyURL no kAXURLAttribute → id=\(id)")
             return false
         }
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.setString(s, forType: .string)
-        Log.line("dispatch: copyURL ok (\(s.count) chars) → id=\(id)")
+        log.line("dispatch: copyURL ok (\(s.count) chars) → id=\(id)")
         return true
     }
 
@@ -1038,7 +1038,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         // bounds we computed when emitting the hint.
         let center = frameCenter(of: elt)
         guard let pt = center else {
-            Log.line("dispatch: \(tag) no frame → id=\(id)")
+            log.line("dispatch: \(tag) no frame → id=\(id)")
             return false
         }
         _ = CGWarpMouseCursorPosition(pt)
@@ -1054,7 +1054,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
                 mouseCursorPosition: pt,
                 mouseButton: .left)
         else {
-            Log.line("dispatch: \(tag) CGEvent create failed "
+            log.line("dispatch: \(tag) CGEvent create failed "
                      + "→ id=\(id)")
             return false
         }
@@ -1066,7 +1066,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         up.flags = flags
         down.post(tap: .cghidEventTap)
         up.post(tap: .cghidEventTap)
-        Log.line("dispatch: \(tag) ok @ "
+        log.line("dispatch: \(tag) ok @ "
                  + "(\(Int(pt.x)),\(Int(pt.y))) → id=\(id)")
         return true
     }
@@ -1088,12 +1088,12 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         id: String, tag: String
     ) -> Bool {
         guard count >= 1, let pt = frameCenter(of: elt) else {
-            Log.line("dispatch: \(tag) no frame → id=\(id)")
+            log.line("dispatch: \(tag) no frame → id=\(id)")
             return false
         }
         _ = CGWarpMouseCursorPosition(pt)
         guard let src = CGEventSource(stateID: .hidSystemState) else {
-            Log.line("dispatch: \(tag) no event source → id=\(id)")
+            log.line("dispatch: \(tag) no event source → id=\(id)")
             return false
         }
         for i in 1...count {
@@ -1115,7 +1115,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             down.post(tap: .cghidEventTap)
             up.post(tap: .cghidEventTap)
         }
-        Log.line("dispatch: \(tag) ok @ "
+        log.line("dispatch: \(tag) ok @ "
                  + "(\(Int(pt.x)),\(Int(pt.y))) → id=\(id)")
         return true
     }
@@ -1162,11 +1162,11 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             url = nil
         }
         guard let u = url, u.isFileURL else {
-            Log.line("dispatch: revealInFinder no file URL → id=\(id)")
+            log.line("dispatch: revealInFinder no file URL → id=\(id)")
             return false
         }
         NSWorkspace.shared.activateFileViewerSelecting([u])
-        Log.line("dispatch: revealInFinder ok → \(u.path)")
+        log.line("dispatch: revealInFinder ok → \(u.path)")
         return true
     }
 
@@ -1187,7 +1187,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             activated = app.activate()
         }
         let ok = raiseErr == .success
-        Log.line("dispatch: AXRaise " + (ok ? "ok" : "failed")
+        log.line("dispatch: AXRaise " + (ok ? "ok" : "failed")
                  + " (\(raiseErr.rawValue)) activate=\(activated) "
                  + "→ id=\(id)")
         return ok
@@ -1299,12 +1299,12 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         case .focus:
             // "warp only" — useful before overlay --drag picks up.
             _ = CGWarpMouseCursorPosition(point)
-            Log.line("dispatch: vision warp-only @ "
+            log.line("dispatch: vision warp-only @ "
                      + "(\(Int(point.x)),\(Int(point.y))) → id=\(id)")
             return true
         case .copyTitle:
             // No cached text for v1 — see doc above.
-            Log.line("dispatch: vision copyTitle "
+            log.line("dispatch: vision copyTitle "
                      + "(no cached text yet) → id=\(id)")
             return false
         case .synthCmdClick:
@@ -1331,7 +1331,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             // before dispatch reaches here for AX hits — same
             // routing should land in vision flow if needed
             // later; deferred for v1.
-            Log.line("dispatch: vision unsupported action "
+            log.line("dispatch: vision unsupported action "
                      + "\(action.rawValue) → id=\(id)")
             return false
         }
@@ -1358,7 +1358,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
                 mouseEventSource: src, mouseType: up,
                 mouseCursorPosition: point, mouseButton: button)
         else {
-            Log.line("dispatch: \(tag) CGEvent create failed → id=\(id)")
+            log.line("dispatch: \(tag) CGEvent create failed → id=\(id)")
             return false
         }
         if !flags.isEmpty {
@@ -1367,7 +1367,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         }
         d.post(tap: .cghidEventTap)
         u.post(tap: .cghidEventTap)
-        Log.line("dispatch: \(tag) ok @ "
+        log.line("dispatch: \(tag) ok @ "
                  + "(\(Int(point.x)),\(Int(point.y))) → id=\(id)")
         return true
     }
@@ -1399,7 +1399,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             d.post(tap: .cghidEventTap)
             u.post(tap: .cghidEventTap)
         }
-        Log.line("dispatch: \(tag) ok @ "
+        log.line("dispatch: \(tag) ok @ "
                  + "(\(Int(point.x)),\(Int(point.y))) → id=\(id)")
         return true
     }
@@ -1423,12 +1423,12 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             let pb = NSPasteboard.general
             pb.clearContents()
             pb.setString(glyph, forType: .string)
-            Log.line("dispatch: emoji copy → \(id)")
+            log.line("dispatch: emoji copy → \(id)")
             return true
         case .rightClick, .focus, .revealInFinder, .speakTitle,
              .synthCmdClick, .synthShiftClick,
              .doubleClick, .tripleClick, .nestedGrid:
-            Log.line("dispatch: emoji unsupported action "
+            log.line("dispatch: emoji unsupported action "
                      + "\(action.rawValue) → \(id)")
             return false
         }
@@ -1456,7 +1456,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
                 keyboardEventSource: src,
                 virtualKey: 0, keyDown: false)
         else {
-            Log.line("dispatch: emoji typeUnicode failed "
+            log.line("dispatch: emoji typeUnicode failed "
                      + "(no event source) → \(id)")
             return false
         }
@@ -1470,7 +1470,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         }
         down.post(tap: .cghidEventTap)
         up.post(tap: .cghidEventTap)
-        Log.line("dispatch: emoji typed (\(utf16.count) units) → \(id)")
+        log.line("dispatch: emoji typed (\(utf16.count) units) → \(id)")
         return true
     }
 
@@ -1482,10 +1482,10 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
     ) -> Bool {
         let err = AXUIElementPerformAction(elt, action)
         if err == .success {
-            Log.line("dispatch: \(tag) ok → id=\(id)")
+            log.line("dispatch: \(tag) ok → id=\(id)")
             return true
         }
-        Log.line("dispatch: \(tag) failed (\(err.rawValue)) → id=\(id)")
+        log.line("dispatch: \(tag) failed (\(err.rawValue)) → id=\(id)")
         return false
     }
 
@@ -1571,7 +1571,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         // direct.
         var nextCtx = ctx
         if !ctx.inWebArea && role == "WebArea" {
-            Log.line("ax: web-area entered at depth=\(depth) "
+            log.line("ax: web-area entered at depth=\(depth) "
                      + "→ maxDepth \(ctx.maxDepth) → \(webMaxDepth)")
             nextCtx = WalkCtx(maxDepth: webMaxDepth, inWebArea: true)
 
@@ -1586,7 +1586,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
                !Self.isChromiumBundle(bid),
                !discoveredWebBundles.contains(bid) {
                 discoveredWebBundles.insert(bid)
-                Log.line(
+                log.line(
                     "ax: WebArea in non-listed bundle "
                     + "\(bid) → promoted")
             }

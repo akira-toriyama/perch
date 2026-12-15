@@ -144,21 +144,27 @@ hotkey / activation / reload). Exit 3 if no daemon is running.
 Both the agent and the standalone diagnostic commands write to
 `/tmp/perch.log`. There are two log levels:
 
-- `Log.line` — always written. Operational events: hotkey
+- `log.line` — always written. Operational events: hotkey
   bound / unbound, daemon start / quit, overlay show / hide,
-  every AX enumerate's `bounds` + `enumerated N` lines.
-- `Log.debug` — written **only** when the daemon is run with
-  the `PERCH_DEBUG` env var set or when `debugMode = true` is set
-  on a standalone command. Per-walk decisions, scroll events,
-  search-filter steps, etc.
+  config reloads (`config: reloading (fs)` after a save, `(ipc)`
+  after `daemon --reload`) and the watcher's `config-watch: …`
+  transitions, every AX enumerate's `bounds` + `enumerated N` lines.
+- `log.debug` — written **only** when the process (daemon or a
+  standalone command) is started with the `PERCH_DEBUG` env var
+  set; the line carries `DEBUG` after the time. Per-walk decisions,
+  scroll events, search-filter steps, etc.
+
+The logger is sill LogKit's (`Sources/PerchCore/Logging.swift`). Each
+line is `<ISO-8601 time> message`; the file is held open in append
+mode, so the daemon and a CLI command interleave whole lines.
 
 The diagnostic line every AX enumeration emits is the most
 important one to know how to read:
 
 ```
-2026-05-25 09:46:41.328 ax: bounds cg=(3080,275 1708×1511) ax=(3080,275 1708×1511) → filter=(3080,275 1708×1511)
-2026-05-25 09:46:41.476 ax: enumerated 83 hint(s) in com.google.Chrome
-2026-05-25 09:46:41.476 overlay: union=(0,0 5120×2160) primaryH=2160 screens=1
+2026-05-25T00:46:41.328Z ax: bounds cg=(3080,275 1708×1511) ax=(3080,275 1708×1511) → filter=(3080,275 1708×1511)
+2026-05-25T00:46:41.476Z ax: enumerated 83 hint(s) in com.google.Chrome
+2026-05-25T00:46:41.476Z overlay: union=(0,0 5120×2160) primaryH=2160 screens=1
 ```
 
 - `cg=…` — what `CGWindowListCopyWindowInfo` reported for the
@@ -194,7 +200,7 @@ each leaves a trace:
   `filter=` rect, or none supported `kAXPressAction`.
 
 For the in-window decisions, run with `PERCH_DEBUG=1` and the per-walk
-trace shows up via `Log.debug`.
+trace shows up via `log.debug`.
 
 ## The dev script
 

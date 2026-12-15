@@ -678,7 +678,7 @@ public struct PerchConfig: Sendable {
         if let str = doc["overlay"]?["show-modifier-badge"]?.asString {
             badge = ModifierBadgeStyle.parse(str) ?? .off
         } else if doc["overlay"]?["show-modifier-badge"]?.asBool != nil {
-            Log.line("config: show-modifier-badge — bare bool no longer "
+            log.line("config: show-modifier-badge — bare bool no longer "
                      + "supported; use \"off\" / \"glyph\" / \"action\". "
                      + "Falling back to \"off\".")
             badge = .off
@@ -705,7 +705,7 @@ public struct PerchConfig: Sendable {
         // parse-time so they know the dispatch differs from what
         // they wrote, instead of debugging a missing burst later.
         if s.narrow == .fireworks || s.narrow == .confetti {
-            Log.line("config: [overlay.effect].narrow = "
+            log.line("config: [overlay.effect].narrow = "
                      + "\"\(s.narrow.rawValue)\" downgrades to "
                      + "\"fade\" at runtime — per-pill particle "
                      + "bursts on a dense hint set would emit "
@@ -736,11 +736,11 @@ public struct PerchConfig: Sendable {
                 cycleSeconds = (legacyMs >= 0 && legacyMs <= 120_000)
                     ? legacyMs / 1000
                     : PerchConfig.default.border.cycleSeconds
-                Log.line("config: [overlay.border].color-cycle-ms is deprecated "
+                log.line("config: [overlay.border].color-cycle-ms is deprecated "
                          + "— use color-cycle-seconds (seconds). Converting "
                          + "\(Int(legacyMs))ms → \(cycleSeconds)s.")
             } else {
-                Log.line("config: [overlay.border].color-cycle-ms is deprecated "
+                log.line("config: [overlay.border].color-cycle-ms is deprecated "
                          + "and ignored — color-cycle-seconds takes precedence.")
             }
         }
@@ -840,7 +840,7 @@ public struct PerchConfig: Sendable {
             where rawKey.hasPrefix(deprecatedPrefix)
             && !rawKey.hasPrefix(prefix) {
             let name = String(rawKey.dropFirst(deprecatedPrefix.count))
-            Log.line("config: [overlay.theme.\(name)] is deprecated — "
+            log.line("config: [overlay.theme.\(name)] is deprecated — "
                      + "rename to [overlay.themes.\(name)] (plural). "
                      + "The singular form is silently ignored.")
         }
@@ -853,7 +853,7 @@ public struct PerchConfig: Sendable {
             let name = String(rawKey.dropFirst(prefix.count))
                 .lowercased()
             guard !name.isEmpty, !reserved.contains(name) else {
-                Log.line("config: skipping custom theme \"\(name)\" "
+                log.line("config: skipping custom theme \"\(name)\" "
                          + "— name shadows a built-in")
                 continue
             }

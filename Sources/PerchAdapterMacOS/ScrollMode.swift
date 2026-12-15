@@ -82,12 +82,12 @@ public final class ScrollMode {
             }
         }
         guard tap.install() else {
-            Log.line("scroll: keytap install failed — bailing")
+            log.line("scroll: keytap install failed — bailing")
             onExit()
             return false
         }
         keyTap = tap
-        Log.line("scroll: mode entered")
+        log.line("scroll: mode entered")
         return true
     }
 
@@ -96,7 +96,7 @@ public final class ScrollMode {
         keyTap = nil
         lastG = nil
         countBuf = ""
-        Log.line("scroll: mode exited")
+        log.line("scroll: mode exited")
     }
 
     /// Returns `true` to swallow the keypress, `false` to let it
@@ -126,7 +126,7 @@ public final class ScrollMode {
         if !ctrl, !shift, let c = ch, c.isASCII, c.isNumber,
            !(c == "0" && countBuf.isEmpty) {
             countBuf.append(c)
-            Log.debug("scroll: count buffer=\"\(countBuf)\"")
+            log.debug("scroll: count buffer=\"\(countBuf)\"")
             return true
         }
 
@@ -190,7 +190,7 @@ public final class ScrollMode {
     private func consumeCount(for label: String) -> Int {
         let parsed = Int(countBuf) ?? 1
         let n = max(1, min(parsed, Self.maxCount))
-        Log.line("scroll: count=\(n) \(label)")
+        log.line("scroll: count=\(n) \(label)")
         countBuf = ""
         return n
     }
@@ -225,7 +225,7 @@ public final class ScrollMode {
             wheelCount: 1,
             wheel1: delta, wheel2: 0, wheel3: 0)
         else {
-            Log.line("scroll: CGEvent create failed")
+            log.line("scroll: CGEvent create failed")
             return
         }
         evt.post(tap: .cgSessionEventTap)

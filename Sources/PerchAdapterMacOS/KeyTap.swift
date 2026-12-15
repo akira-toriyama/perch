@@ -149,7 +149,7 @@ public final class KeyTap: @unchecked Sendable {
             },
             userInfo: userInfo
         ) else {
-            Log.line("keytap: tapCreate failed (missing Accessibility?)")
+            log.line("keytap: tapCreate failed (missing Accessibility?)")
             return false
         }
 

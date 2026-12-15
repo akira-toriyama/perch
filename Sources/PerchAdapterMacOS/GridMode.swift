@@ -217,14 +217,14 @@ public final class GridMode {
             }
         )
         guard tap.install() else {
-            Log.line("grid: keytap install failed — bailing")
+            log.line("grid: keytap install failed — bailing")
             panel.orderOut(nil)
             onExit()
             return false
         }
         keyTap = tap
         let (cols, rows) = cellsCount
-        Log.line("grid: mode entered "
+        log.line("grid: mode entered "
                  + "(\(cols)×\(rows) cells, maxDepth=\(maxDepth))")
         return true
     }
@@ -252,7 +252,7 @@ public final class GridMode {
         peeking = false
         frameStack.removeAll(keepingCapacity: false)
         currentFrame = .zero
-        Log.line("grid: mode exited")
+        log.line("grid: mode exited")
     }
 
     /// Rebuild `hints` from `currentFrame`. Called on entry +
@@ -332,7 +332,7 @@ public final class GridMode {
                 depth -= 1
                 rebuildHints()
                 canvas.present(hints: hints, typed: typed)
-                Log.line("grid: popped to depth=\(depth)")
+                log.line("grid: popped to depth=\(depth)")
             } else if !typed.isEmpty {
                 typed.removeLast()
                 canvas.present(hints: filtered(), typed: typed)
@@ -392,7 +392,7 @@ public final class GridMode {
             // previous pill set and skips the entrance animation.
             canvas.clear()
             canvas.present(hints: hints, typed: typed)
-            Log.line("grid: drill to depth=\(depth) "
+            log.line("grid: drill to depth=\(depth) "
                      + "frame=\(OverlayCoords.rectString(currentFrame))")
             return
         }
@@ -464,11 +464,11 @@ public final class GridMode {
         // clean "move + click" pair.
         let warpErr = CGWarpMouseCursorPosition(point)
         if warpErr != .success {
-            Log.line("grid: warp failed (\(warpErr.rawValue)) → "
+            log.line("grid: warp failed (\(warpErr.rawValue)) → "
                      + "(\(Int(point.x)),\(Int(point.y)))")
         }
         if action == .warpOnly {
-            Log.line("grid: warp-only → \(label) "
+            log.line("grid: warp-only → \(label) "
                      + "@ (\(Int(point.x)),\(Int(point.y)))")
             return
         }
@@ -494,12 +494,12 @@ public final class GridMode {
                 mouseCursorPosition: point,
                 mouseButton: mouseType.button)
         else {
-            Log.line("grid: CGEvent create failed → \(label)")
+            log.line("grid: CGEvent create failed → \(label)")
             return
         }
         down.post(tap: .cghidEventTap)
         up.post(tap: .cghidEventTap)
-        Log.line("grid: \(action) → \(label) "
+        log.line("grid: \(action) → \(label) "
                  + "@ (\(Int(point.x)),\(Int(point.y)))")
     }
 
