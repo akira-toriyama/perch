@@ -20,6 +20,7 @@
 
 import AppKit
 import CoreGraphics
+import DaemonKit
 import FileWatch
 import Foundation
 import PerchCore
@@ -700,19 +701,11 @@ final class Controller {
         }
     }
 
+    /// Every command a client posts over the link (sill DaemonKit) reaches
+    /// `handleControl` on the main actor.
     private func installControlObserver() {
-        // The notification block runs on `.main` (an OperationQueue),
-        // which is NOT the same as the main actor under Swift 6's
-        // model. Hop explicitly so `reload(cause:)` is callable.
-        DistributedNotificationCenter.default().addObserver(
-            forName: .init(controlNotificationName),
-            object: nil,
-            queue: .main
-        ) { [weak self] note in
-            let wire = note.object as? String ?? ""
-            Task { @MainActor [weak self] in
-                self?.handleControl(wire)
-            }
+        PerchApp.link.observe { [weak self] message in
+            self?.handleControl(message.command)
         }
     }
 
@@ -779,7 +772,10 @@ final class Controller {
         excludes: \(config.behavior.excludeApps.count)
         \(discoveredLine)last: \(reason) @ \(Date())
         """
-        try? text.write(
-            toFile: statusPath, atomically: true, encoding: .utf8)
+        do {
+            try PerchApp.link.writeStatus(text)
+        } catch {
+            log.line("status: cannot write \(PerchApp.link.statusPath) — \(error)")
+        }
     }
 }

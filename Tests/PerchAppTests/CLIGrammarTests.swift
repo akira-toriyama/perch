@@ -1,8 +1,15 @@
 import CLIKit
+import DaemonKit
 import Foundation
 import Testing
 @testable import PerchApp
 @testable import PerchCore
+
+/// Whether a perch daemon may hold the lock on this host. A `.disabled(if:)`
+/// trait evaluates its condition without a suite instance, so it lives here.
+private func perchDaemonMayRun() -> Bool {
+    (try? PerchApp.link.probe()) != .notRunning
+}
 
 /// perch's command line is one `CLIKit.Grammar` (`PerchCLI.grammar`). These
 /// pin every route of it through `CLIKit.resolve` (pure — no handler runs,
@@ -151,6 +158,31 @@ import Testing
     @Test func theThemeWireIsThePrefixAndTheName() {
         #expect(ControlCommand.theme("dracula") == "theme:dracula")
         #expect(ControlCommand.theme("") == "theme:")
+    }
+
+    /// The link's strings are FROZEN wire: an older CLI posts on this name
+    /// and reads this status file.
+    @Test func theLinkKeepsTheFrozenNames() {
+        #expect(PerchApp.link.app == "perch")
+        #expect(PerchApp.link.controlName == "com.perch.app.control")
+        #expect(PerchApp.link.statusPath == "/tmp/perch.status")
+        #expect(PerchApp.link.lockPath == "/tmp/perch.lock")
+    }
+
+    /// Every verb that needs the daemon refuses with exit 3 and the family's
+    /// message when no process holds the lock — before posting anything.
+    /// Skipped where a perch daemon runs (`daemon --quit` would stop it).
+    @Test(.disabled(if: perchDaemonMayRun(), "a perch daemon may be running on this host"))
+    func everyDaemonVerbRefusesWithoutADaemon() {
+        let refused = CLIKit.Outcome.fail(
+            CLIKit.ExitCode.daemonNotRunning,
+            "perch: no daemon running — start it with `perch` (or `PERCH_DEBUG=1 perch`) first")
+        var argvs = [["daemon", "--reload"], ["daemon", "--quit"], ["daemon", "--show"],
+                     ["overlay", "--theme", "dracula"]]
+        argvs += PerchCLI.overlayModes.map { ["overlay", $0.command.verb] }
+        for argv in argvs {
+            #expect(CLIKit.dispatch(argv, grammar) == refused, "\(argv)")
+        }
     }
 
     // MARK: - handlers that need no daemon

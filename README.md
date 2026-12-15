@@ -267,6 +267,11 @@ or breaks the schema, a `config --doctor` check failed, or `ax --*` has no
 Accessibility grant or no frontmost app) · `2` usage error · `3` no daemon
 running (an `overlay` / `daemon` verb).
 
+Only one daemon runs at a time: it holds `/tmp/perch.lock` for as long as
+it runs, and a second `perch` exits `1` naming the pid that has it. That
+lock is also how every `overlay` / `daemon` verb finds the daemon, however
+it was started (Perch.app, the brew symlink, a SwiftPM build).
+
 ### Scroll mode
 
 `perch overlay --scroll` (bind it to a hotkey externally for one-key

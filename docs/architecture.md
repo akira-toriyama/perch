@@ -239,8 +239,11 @@ stays quiet.
 Client commands all talk to the running daemon via
 `DistributedNotificationCenter` (notification name
 `com.perch.app.control` — deliberately distinct from the bundle
-id so the bundle id can change without breaking clients).
-Refuse with exit 3 if no daemon is running. The mode-entry
+id so the bundle id can change without breaking clients), through
+sill DaemonKit's `DaemonLink` (`PerchApp.link`). A daemon is running
+exactly when a process holds `/tmp/perch.lock`, which the daemon
+locks for its whole life; a second daemon is refused (exit 1).
+Client commands refuse with exit 3 if no daemon is running. The mode-entry
 client flags exist so external triggers (Karabiner, skhd,
 Raycast script commands) can drive any mode without giving up
 perch's built-in Carbon hotkey, and so shell-script triggers are
@@ -252,7 +255,8 @@ KeyTap installs cleanly.
 
 `daemon --show` is one-way the other direction: DNC can't reply, so
 the daemon maintains a small status file at `/tmp/perch.status`
-that `daemon --show` reads.
+that `daemon --show` reads while the daemon runs (the file outlives
+it).
 
 ## Keyboard input — the second seam
 

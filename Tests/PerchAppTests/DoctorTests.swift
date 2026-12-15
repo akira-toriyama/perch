@@ -14,7 +14,7 @@ import Testing
         accessibility: true,
         configPath: "/Users/me/.config/perch/config.toml",
         configSource: "[labels]\nalphabet = \"asdf\"\n",
-        daemonRunning: true,
+        daemon: .info("Daemon", "running (pid 4242)"),
         screens: ["0,0 1920×1080 (main)", "1920,0 2560×1440"],
         frontmost: "com.apple.calculator (pid 42)",
         logPath: "/tmp/perch.log",
@@ -71,12 +71,28 @@ import Testing
         #expect(unparseable.detail.contains("does not parse"))
     }
 
-    @Test func aStoppedDaemonIsAFact() throws {
+    /// The daemon's line is sill DaemonKit's, carried into the report
+    /// unchanged and in its place after Config: running or not is a fact.
+    @Test func theDaemonLineIsTheLinksCheck() throws {
+        let report = Doctor.report(Self.healthy)
+        #expect(try check(report, "Daemon") == .info("Daemon", "running (pid 4242)"))
+        let labels = report.checks.map(\.label)
+        #expect(labels.firstIndex(of: "Daemon") == labels.firstIndex(of: "Config").map { $0 + 1 })
+
         var facts = Self.healthy
-        facts.daemonRunning = false
+        facts.daemon = .info("Daemon", "not running — start it with `perch`")
+        #expect(Doctor.report(facts).exitCode == CLIKit.ExitCode.ok)
+    }
+
+    /// A lock file the doctor cannot read means it cannot tell whether a
+    /// daemon runs, and that fails the report.
+    @Test func anUnreadableDaemonLockFailsTheReport() throws {
+        var facts = Self.healthy
+        facts.daemon = .verdict(false, "Daemon",
+                                "cannot tell whether it is running — /tmp/perch.lock: open: Permission denied")
         let report = Doctor.report(facts)
-        #expect(try check(report, "Daemon").status == .info)
-        #expect(report.exitCode == CLIKit.ExitCode.ok)
+        #expect(try check(report, "Daemon").status == .fail)
+        #expect(report.exitCode == CLIKit.DoctorReport.failureExitCode)
     }
 
     @Test func absentFrontmostAndLogAreSpelledOut() throws {

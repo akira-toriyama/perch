@@ -75,12 +75,15 @@ let package = Package(
         // swift-toml-edit 3.x, sill <= 8.0.x requires 2.x — so the two lines
         // move TOGETHER or `swift package resolve` fails. Dependabot ignores
         // akira-toriyama/*, so nothing else will warn about this.
-        // Floor 10.0.0 = the CLIKit major (sill#246): perch's command line is
-        // one `CLIKit.Grammar` (PerchCLI.swift). 9.1.0 brought `FileWatch`
+        // Floor 10.3.0 = the first tag with `DaemonKit` (sill#249), the link
+        // between the daemon and its CLI (liveness by a locked
+        // /tmp/perch.lock, the DNC post, the status file). 10.0.0 is the
+        // CLIKit major (sill#246): perch's command line is one
+        // `CLIKit.Grammar` (PerchCLI.swift). 9.1.0 brought `FileWatch`
         // (sill#244), the config watcher PerchApp hot-reloads through;
         // `LogKit` (sill#210) is PerchCore's `log`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "10.0.0")),
+                 .upToNextMinor(from: "10.3.0")),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module PerchCore reads config with
         // (`Toml.parseFlat`); the module name is unchanged so `import Toml`
@@ -158,6 +161,10 @@ let package = Package(
                 // follows the path through atomic saves and waits for a
                 // missing file or directory).
                 .product(name: "FileWatch", package: "sill"),
+                // DaemonKit: the daemon's link to its CLI (`PerchApp.link`).
+                // The daemon claims /tmp/perch.lock and observes commands;
+                // a client verb checks the lock, posts, reads the status.
+                .product(name: "DaemonKit", package: "sill"),
             ]),
         .testTarget(
             name: "PerchCoreTests",
@@ -178,6 +185,7 @@ let package = Package(
                 "PerchApp",
                 "PerchCore",
                 .product(name: "CLIKit", package: "sill"),
+                .product(name: "DaemonKit", package: "sill"),
             ]),
         // Drives the synthetic UIElementSource end-to-end through Core's
         // label assignment + match resolution — the real consumer of

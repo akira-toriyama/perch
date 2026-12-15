@@ -1,15 +1,21 @@
-// Daemon IPC over DistributedNotificationCenter. Same pattern as
-// stroke / facet: a client verb (`perch daemon --reload`, `perch overlay
-// --grid`, …) posts one command string here; the server's
-// `Controller.installControlObserver` reacts on the main thread.
-//
-// Notification name is deliberately distinct from the bundle id
-// so the bundle id can change without breaking older clients.
+// The daemon's link to its own CLI: sill DaemonKit (sill
+// docs/daemon-link.md). A client verb (`perch daemon --reload`, `perch
+// overlay --grid`, …) checks that a daemon holds `/tmp/perch.lock`, then
+// posts one command string; the daemon's `Controller.installControlObserver`
+// reacts on the main actor, and the daemon rewrites `/tmp/perch.status` for
+// `daemon --show`.
 
+import DaemonKit
 import Foundation
 
-public let controlNotificationName = "com.perch.app.control"
-public let statusPath = "/tmp/perch.status"
+extension PerchApp {
+    /// The one link both halves use. The DNC name and the status path are
+    /// FROZEN wire (the lock path is DaemonKit's default,
+    /// `/tmp/perch.lock`). The name is deliberately distinct from the
+    /// bundle id, so the bundle id can change without breaking older
+    /// clients.
+    static let link = DaemonLink(app: "perch", controlName: "com.perch.app.control")
+}
 
 /// The commands a client posts to the running daemon, and the vocabulary
 /// the daemon's control observer switches over — one list, so a command the
