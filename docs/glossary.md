@@ -621,8 +621,8 @@ appends to: `log.line` always, `log.debug` only with `PERCH_DEBUG` set. With
 
 ### `perch config --doctor`
 The command that self-checks **macOS / Accessibility / config / daemon /
-screens / frontmost / log file** in one go. The most useful triage attachment
-for a bug report.
+screens / frontmost / log file** in one go, as sill's `CLIKit.DoctorReport`
+(`--json` for JSON). The most useful triage attachment for a bug report.
 - **Don't call it:** healthcheck, sanity
 
 ---

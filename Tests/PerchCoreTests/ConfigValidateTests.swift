@@ -61,7 +61,7 @@ final class ConfigValidateTests: XCTestCase {
     }
 
     /// A genuine TOML syntax error throws (distinct from a schema violation) —
-    /// the caller maps it to exit 2.
+    /// `perch config --validate` maps it to exit 1.
     func testUnparseableSourceThrows() {
         XCTAssertThrowsError(try PerchConfig.validate("[overlay\nbad"))
     }

@@ -95,12 +95,12 @@ once" report has the cause.
 
 Run `perch config --doctor` first.
 
-- `✗ Accessibility` → grant it.
-- `✓ Daemon: running` AND no `controller: --activate received`
+- `✗  Accessibility` → grant it.
+- `·  Daemon  running` AND no `controller: --activate received`
   in the log when you press the hotkey → another app is binding
   the same combo. Rebind via `[hotkey].active` to something else
   (`ctrl+alt+space`, `cmd+f1`) and run `perch daemon --reload`.
-- `✗ Daemon: not running` → `./run.sh` (dev loop) or
+- `·  Daemon  not running` → `./run.sh` (dev loop) or
   `open Perch.app` (brew install) to launch.
 
 ## Pills draw, but pressing the label fires the wrong action

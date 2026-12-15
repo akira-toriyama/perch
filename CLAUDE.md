@@ -49,8 +49,8 @@ locally.
 
 `@main enum PerchApp` lives in
 [Sources/PerchApp/Main.swift](Sources/PerchApp/Main.swift) (NOT
-top-level code in a `main.swift`) so XCTest's executable-target
-`@testable import` keeps working once test coverage of the CLI lands.
+top-level code in a `main.swift`) so `PerchAppTests`'
+`@testable import PerchApp` works without launching the daemon.
 **Don't reintroduce a `main.swift` file** — same trap as stroke /
 facet / ws-tabs.
 
@@ -377,8 +377,9 @@ frontmost app's focused window**. The seam is captured at
   `themeOverride: String?` and rebuilds the effective config via
   `PerchConfig.withTheme(_:customName:)` on every push to source
   / overlay / sound. Cleared on `daemon --reload` or empty
-  `overlay --theme ''`. The one value-taking verb in the CLI
-  surface (space-separated, never `--theme=NAME`).
+  `overlay --theme ''`. The one value-taking flag in the CLI
+  surface (a standalone modifier; space-separated, never
+  `--theme=NAME`).
 - **Keyboard capture uses a `KeyTap` (CGEventTap)**, not
   `NSEvent.addLocalMonitorForEvents`. The first attempt at this
   module used the local monitor + a transient
@@ -799,31 +800,44 @@ stray instances before relaunching.
 
 ### CLI surface
 
-- **Grammar**: `perch <domain> --<verb> [VALUE]` (yabai-style
-  domain-verb). Four domains: `config` / `ax` (standalone),
-  `overlay` / `daemon` (need a running daemon, exit `3` if none).
-  `config --validate` / `config --doctor` / `config --emit-schema`;
-  `ax --dump` / `ax --tree` / `ax --regions`;
-  `overlay --activate` / `overlay --scroll` / `overlay --search` /
-  `overlay --regional` / `overlay --menu` / `overlay --windows` /
-  `overlay --emoji` / `overlay --grid` / `overlay --rgrid` /
-  `overlay --nudge` / `overlay --drag` / `overlay --vision` /
-  `overlay --cancel` / `overlay --theme NAME`;
-  `daemon --reload` / `daemon --quit` / `daemon --show`. Bare
-  `perch` runs as agent / server; `--help` / `-h` is standalone.
-  There is no `--debug` flag — verbose logging is driven by the
-  `PERCH_DEBUG` env var (see Logging). Each domain takes exactly
-  ONE verb — combining verbs (`daemon --reload --quit`) or using a
-  flag outside its domain exits `2` with a stderr message (no
-  silent fallback — facet's *Rule of Repair* discipline; an
-  unknown flag prints a "did you mean …?" hint). **`overlay
-  --theme NAME` takes a space-separated value** (`overlay --theme
-  ''` clears the override; bare `--theme` with no value is an
-  error). Powered by the shared sill `CLIKit` tokenizer; perch
-  keeps its own verb vocabulary.
-- **`config --doctor`** reports Accessibility (`AXTrust.isTrusted()`),
-  config, daemon liveness, configured hotkey, and alphabet length.
-  Exit 1 if AX fails.
+- **One grammar table**: the whole command line is
+  `PerchCLI.grammar` in
+  [Sources/PerchApp/PerchCLI.swift](Sources/PerchApp/PerchCLI.swift),
+  a sill `CLIKit.Grammar` (sill `docs/clikit.md`). Shape:
+  `perch <domain> --<verb> [--<modifier> VALUE]` (yabai-style), four
+  domains: `config` / `ax` (standalone) and `overlay` / `daemon`
+  (need a running daemon, exit `3` if none). CLIKit derives from the
+  table how argv resolves, which handler runs, `--help` (whole and
+  `perch <domain> --help`), `--version` / `-V`, every usage error and
+  the EXIT CODES block — **never** hand-write any of those, and never
+  add an `if argv.contains(...)`: add a `Verb` / `Modifier` to the
+  table. Each domain takes exactly ONE verb; a second verb, a flag
+  given twice, a flag outside its domain or a modifier its verb does
+  not list exits `2` with one `perch: …` line (Rule of Repair — no
+  silent fallback). `overlay --theme NAME` is a **standalone
+  modifier**: alone it sets the override, with any overlay verb it is
+  posted before the mode. Bare `perch` runs the agent. There is no
+  `--debug` flag — verbose logging is the `PERCH_DEBUG` env var.
+- **Handlers return a `CLIKit.Outcome`**, never print-and-exit:
+  `PerchApp.main` hands it to `CLIKit.finish`, the CLI's one exit
+  site. That is what lets `Tests/PerchAppTests` resolve every route
+  and run every handler that needs no daemon; keep new handlers that
+  way. Exit codes are the family floor: `0` ok, `1` the command
+  failed, `2` usage only, `3` no daemon only.
+- **The wire vocabulary is `ControlCommand`**
+  ([Sources/PerchApp/Control.swift](Sources/PerchApp/Control.swift)):
+  each case's `rawValue` is the frozen DNC string, its CLI verb is
+  `--<rawValue>`, and `Controller.handleControl` switches over it
+  exhaustively. A new mode = one case + one `OverlayMode` row + the
+  Controller branch the compiler then asks for + a README row
+  (`CLIGrammarTests.theReadmeNamesEveryVerb` checks the README).
+- **`config --doctor`** is sill's `CLIKit.DoctorReport` built by
+  [Sources/PerchApp/Doctor.swift](Sources/PerchApp/Doctor.swift):
+  `Doctor.Facts.gather()` reads the machine, `Doctor.report(_:)` is a
+  pure function of it. Verdicts (exit 1 on failure): Accessibility
+  and a config.toml that does not parse or breaks the schema. The
+  rest (missing config file, daemon, hotkey, screens, frontmost app,
+  log) are facts. `--json` prints the same report as JSON.
 - **`overlay --activate` / `overlay --scroll` / `overlay --search` /
   `overlay --cancel` are the
   CLI mirror of the global hotkey**, posted over the same DNC
@@ -851,8 +865,8 @@ stray instances before relaunching.
 - **CLI surface conventions when adding new flags** — same shape
   as the Configuration rules (memory `user-collaboration-style`):
   - **Prefer the dominant style.** The surface is `perch <domain>
-    --<verb> [VALUE]`; verbs are overwhelmingly bare `--<name>`,
-    with `overlay --theme NAME` the lone value-taking verb (a
+    --<verb> [--<modifier> VALUE]`; verbs are bare `--<name>`, with
+    `overlay --theme NAME` the lone value-taking flag (a
     space-separated string, never `--theme=NAME`) — it pays for
     itself by giving the user a one-shot override. Don't introduce a
     *second* value-taking verb, a `--<verb>-<noun>` style, or a
@@ -870,11 +884,10 @@ stray instances before relaunching.
     stance as the config-knob rule (the user's repeated
     "breaking changes are OK — consistency matters more").
     Unrecognised flags
-    exit `2` — there's no typo-tolerance fallback to silently mask
-    a renamed flag — so the rename is loud by default. Land the
-    rename + a short README delta in the same PR, and (if the old
-    name was advertised) keep an alias for one release before
-    dropping it.
+    exit `2` with a "did you mean …?" hint — there's no
+    typo-tolerance fallback and CLIKit has no aliases — so the rename
+    is loud by default. Land the rename + its README row in the same
+    PR, and say it in the release notes.
   - **No nested-flag forms** (`--overlay.theme=<name>`,
     `--effect:appear=<kind>`). The TOML file is the right surface
     for nested knobs; the CLI is for *modes* + *one-shot session
@@ -1037,8 +1050,8 @@ module → target wiring is canonical in [Package.swift](Package.swift).
 - **[sill](https://github.com/akira-toriyama/sill)** — shared theming / CLI
   foundation. Design → [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md).
   perch uses: `Palette` (theme catalog) / `PaletteKit` (spec →
-  `NSColor` resolver) / `Effects` (border cycle) / `CLIKit` (CLI
-  tokenizer) / `ConfigSchema` (taplo schema) / `LogKit` (the `log`
+  `NSColor` resolver) / `Effects` (border cycle) / `CLIKit` (the
+  command-line grammar) / `ConfigSchema` (taplo schema) / `LogKit` (the `log`
   logger) / `FileWatch` (config hot reload).
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** —
   the family's only TOML implementation (`Toml` module, a Swift port of

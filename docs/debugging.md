@@ -27,21 +27,26 @@ Every line is bug-report-grade information:
 
 ```
 perch doctor
-  ·  macOS:          Version 15.5 (Build 24F74)
-  ✓  Accessibility:  granted
-  ✓  Config:         /Users/…/perch/config.toml — hotkey=shift+space, 11 role(s)
-  ✓  Daemon:         running
-  ·  Hotkey:         shift+space
-  ·  Cancel key:     "esc"
-  ·  Alphabet:       "asdfjklghqweruiopzxcvbnm" (24 chars)
-  ·  Screens:        2 connected
-  ·    screen 0:     0,0 5120×2160 (main)
-  ·    screen 1:     -1440,-196 1440×900
-  ·  Frontmost:      com.google.Chrome (pid 38558)
-  ·  Log:            /tmp/perch.log (12345 bytes)
+  ·  macOS          Version 26.1 (Build 25B78)
+  ✓  Accessibility  granted
+  ✓  Config         /Users/…/.config/perch/config.toml
+  ·  Daemon         running
+  ·  Hotkey         shift+space
+  ·  Cancel key     "esc"
+  ·  Alphabet       "asdfjklghqweruiopzxcvbnm" (24 chars)
+  ·  Roles          11
+  ·  Screens        2 connected
+                    0: 0,0 5120×2160 (main)
+                    1: -1440,-196 1440×900
+  ·  Frontmost      com.google.Chrome (pid 38558)
+  ·  Log            /tmp/perch.log (12345 bytes)
 ```
 
-Exit 0 if every ✓ is green; exit 1 if any ✗.
+`✓` / `✗` lines are verdicts: Accessibility, and a config.toml that
+does not parse or breaks the schema. Exit 1 if either fails, else 0.
+`·` lines are facts and never fail the report (a missing config.toml
+means the built-in defaults apply). `perch config --doctor --json`
+prints the same report as JSON.
 
 ### `perch ax --dump`
 
@@ -128,11 +133,13 @@ post, raise it.
 
 ### `perch config --validate`
 
-Pure parse check of `~/.config/perch/config.toml`. Exit 0 if it
-parses (every clamp / fallback is a "success" — the policy is
-"typo can't break the daemon"), exit 2 on a syntactic failure
-the parser actually rejects. Useful in `pre-commit` hooks if you
-edit the config in version control.
+Strict check of `~/.config/perch/config.toml` against the schema the
+daemon decodes with. Exit 1 with every reason on stderr when the file
+does not parse or breaks the schema (an unknown key, a wrong type, an
+out-of-range value — the mismatches the daemon's lenient load clamps
+or ignores); exit 0 with a one-line summary of what the daemon would
+load. Useful in `pre-commit` hooks if you edit the config in version
+control.
 
 ### `perch daemon --show`
 

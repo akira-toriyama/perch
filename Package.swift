@@ -64,13 +64,8 @@ let package = Package(
         // values + the quoted-header typed open map (t-wnvm) — the typed
         // `.dynamicTable` shapes in PerchConfig+Spec need both. Crossing
         // sill v2.0.0 also brings the macOS-26 platform floor (applied to
-        // `platforms` above in the same move) and the `CLIKit` module — the
-        // family's shared pure argv tokenizer (atelier Phase 3 M3). PerchApp consumes CLIKit so the yabai-style `perch
-        // <domain> --<verb> VALUE` grammar gets arity-driven value consumption
-        // (negative coords, `--theme ''` empty-clear, loud unknown-flag exit
-        // 2) for free, replacing perch's old flat `argv.contains` parser. For
-        // local, atomic sill↔perch editing, temporarily swap this line for
-        // `.package(path: "../sill")`.
+        // `platforms` above in the same move). For local, atomic sill↔perch
+        // editing, temporarily swap this line for `.package(path: "../sill")`.
         // Since v6 `paletteFor` is FAILABLE (returns `ThemeSpec?` — the
         // `?? .terminal` clamp is gone, sill t-0j0z): `perchThemeSpec`
         // unwraps loudly on its pre-validated names. v6 also ships
@@ -80,11 +75,12 @@ let package = Package(
         // swift-toml-edit 3.x, sill <= 8.0.x requires 2.x — so the two lines
         // move TOGETHER or `swift package resolve` fails. Dependabot ignores
         // akira-toriyama/*, so nothing else will warn about this.
-        // Floor 9.1.0 = the release that ships `FileWatch` (sill#244), the
-        // family's config-file watcher PerchApp hot-reloads through; its
+        // Floor 10.0.0 = the CLIKit major (sill#246): perch's command line is
+        // one `CLIKit.Grammar` (PerchCLI.swift). 9.1.0 brought `FileWatch`
+        // (sill#244), the config watcher PerchApp hot-reloads through;
         // `LogKit` (sill#210) is PerchCore's `log`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "9.1.0")),
+                 .upToNextMinor(from: "10.0.0")),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module PerchCore reads config with
         // (`Toml.parseFlat`); the module name is unchanged so `import Toml`
@@ -149,13 +145,10 @@ let package = Package(
             dependencies: [
                 "PerchCore",
                 "PerchAdapterMacOS",
-                // CLIKit: the family's shared pure argv tokenizer (atelier
-                // Phase 3). Drives the yabai-style `perch <domain> --<verb>
-                // VALUE` grammar — arity-driven value consumption (so
-                // `--theme ''` clears the override and a `-`-leading theme
-                // name isn't mistaken for a flag) + loud unknown-flag exit 2.
-                // perch keeps its OWN verb vocabulary + dispatch policy
-                // (reject-before-act ordering); CLIKit only tokenizes.
+                // CLIKit: the family's one command-line grammar. perch
+                // declares its domains, verbs and handlers once
+                // (`PerchCLI.grammar`); CLIKit derives argv resolution,
+                // help, `--version`, the usage errors and the exit.
                 .product(name: "CLIKit", package: "sill"),
                 // ConfigSchema: shared schema engine. `config --validate`
                 // surfaces ValidationError from PerchConfig.validate (t-0029).
@@ -173,6 +166,18 @@ let package = Package(
                 .product(name: "Palette", package: "sill"),
                 // LoggingTests reads the process logger's LogKit fields.
                 .product(name: "LogKit", package: "sill"),
+            ]),
+        // The command line: every route of `PerchCLI.grammar` resolved
+        // through CLIKit, the handlers that need no daemon dispatched, and
+        // the doctor report built from fixed facts. `@testable import
+        // PerchApp` works because the entry point is `@main enum PerchApp`,
+        // not a main.swift.
+        .testTarget(
+            name: "PerchAppTests",
+            dependencies: [
+                "PerchApp",
+                "PerchCore",
+                .product(name: "CLIKit", package: "sill"),
             ]),
         // Drives the synthetic UIElementSource end-to-end through Core's
         // label assignment + match resolution — the real consumer of

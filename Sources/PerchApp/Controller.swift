@@ -709,71 +709,54 @@ final class Controller {
             object: nil,
             queue: .main
         ) { [weak self] note in
-            let cmd = note.object as? String ?? ""
+            let wire = note.object as? String ?? ""
             Task { @MainActor [weak self] in
-                guard let self else { return }
-                switch cmd {
-                case "reload":
-                    self.reload(cause: "ipc")
-                case "activate":
-                    // Same entry point the hotkey trampoline calls.
-                    // Symmetric: a second --activate while overlay is
-                    // up cancels (matches Carbon hotkey behaviour).
-                    log.line("controller: --activate received")
-                    self.activate()
-                case "cancel":
-                    // Tear down the overlay if it's up; no-op otherwise.
-                    log.line("controller: --cancel received")
-                    self.cancel()
-                case "scroll":
-                    log.line("controller: --scroll received")
-                    self.enterScrollMode()
-                case "search":
-                    log.line("controller: --search received")
-                    self.enterSearchMode()
-                case "regional":
-                    log.line("controller: --regional received")
-                    self.enterRegionalMode()
-                case "menu":
-                    log.line("controller: --menu received")
-                    self.enterMenuMode()
-                case "windows":
-                    log.line("controller: --windows received")
-                    self.enterWindowMode()
-                case "emoji":
-                    log.line("controller: --emoji received")
-                    self.enterEmojiMode()
-                case "grid":
-                    log.line("controller: --grid received")
-                    self.enterGridMode()
-                case "rgrid":
-                    log.line("controller: --rgrid received")
-                    self.enterRecursiveGridMode()
-                case "nudge":
-                    log.line("controller: --nudge received")
-                    self.enterNudgeMode()
-                case "drag":
-                    log.line("controller: --drag received")
-                    self.enterDragMode()
-                case "vision":
-                    log.line("controller: --vision received")
-                    self.enterVisionMode()
-                case "quit":
-                    log.line("controller: --quit received, exiting")
-                    // Reverse the renderer-AX wake on every
-                    // Chromium / Electron app we touched, so
-                    // perch doesn't leak `AXEnhancedUserInterface
-                    // = true` past its own lifetime (#33).
-                    self.source.clearRendererWake()
-                    exit(0)
-                case let s where s.hasPrefix("theme:"):
-                    let name = String(s.dropFirst("theme:".count))
-                    log.line("controller: --theme=\(name) received")
-                    self.applyThemeOverride(name)
-                default:
-                    log.line("controller: unknown ipc command \"\(cmd)\"")
-                }
+                self?.handleControl(wire)
             }
+        }
+    }
+
+    /// One control command from a client (see `ControlCommand`). The
+    /// switch is exhaustive, so a command the CLI can post and the
+    /// daemon does not handle cannot compile; a wire string this build
+    /// does not know (a newer client) is logged and ignored.
+    private func handleControl(_ wire: String) {
+        if wire.hasPrefix(ControlCommand.themePrefix) {
+            let name = String(wire.dropFirst(ControlCommand.themePrefix.count))
+            log.line("controller: --theme=\(name) received")
+            applyThemeOverride(name)
+            return
+        }
+        guard let command = ControlCommand(rawValue: wire) else {
+            log.line("controller: unknown ipc command \"\(wire)\"")
+            return
+        }
+        log.line("controller: \(command.verb) received")
+        switch command {
+        case .reload:   reload(cause: "ipc")
+        case .quit:
+            // Reverse the renderer-AX wake on every Chromium / Electron
+            // app we touched, so perch doesn't leak
+            // `AXEnhancedUserInterface = true` past its own lifetime (#33).
+            source.clearRendererWake()
+            exit(0)
+        // Same entry point the hotkey trampoline calls. Symmetric: a
+        // second --activate while the overlay is up cancels (matches the
+        // Carbon hotkey's behaviour).
+        case .activate: activate()
+        // Tears down whichever mode is up; a no-op otherwise.
+        case .cancel:   cancel()
+        case .scroll:   enterScrollMode()
+        case .search:   enterSearchMode()
+        case .regional: enterRegionalMode()
+        case .menu:     enterMenuMode()
+        case .windows:  enterWindowMode()
+        case .emoji:    enterEmojiMode()
+        case .grid:     enterGridMode()
+        case .rgrid:    enterRecursiveGridMode()
+        case .nudge:    enterNudgeMode()
+        case .drag:     enterDragMode()
+        case .vision:   enterVisionMode()
         }
     }
 
@@ -790,7 +773,7 @@ final class Controller {
                 + discovered.joined(separator: ", ") + "\n"
         let text = """
         perch: running
-        hotkey: \(human(config.hotkey.active))
+        hotkey: \(config.hotkey.active)
         alphabet: \(config.labels.alphabet)
         roles: \(config.behavior.roles.count)
         excludes: \(config.behavior.excludeApps.count)
@@ -798,15 +781,5 @@ final class Controller {
         """
         try? text.write(
             toFile: statusPath, atomically: true, encoding: .utf8)
-    }
-
-    private func human(_ combo: HotkeyCombo) -> String {
-        var parts: [String] = []
-        if combo.modifiers.contains(.ctrl)  { parts.append("ctrl") }
-        if combo.modifiers.contains(.alt)   { parts.append("alt") }
-        if combo.modifiers.contains(.shift) { parts.append("shift") }
-        if combo.modifiers.contains(.cmd)   { parts.append("cmd") }
-        parts.append(combo.key)
-        return parts.joined(separator: "+")
     }
 }
