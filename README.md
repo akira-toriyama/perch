@@ -215,33 +215,37 @@ Every knob has a heredoc explaining what it does + the clamp range.
 
 ## CLI
 
-| Flag | Mode | Purpose |
+| Command | Needs | Purpose |
 |---|---|---|
-| *(none)* | server | run the daemon |
-| `config --validate` | standalone | validate `~/.config/perch/config.toml` against the schema; exit 0 (valid) / 1 (schema violation) / 2 (unparseable) |
-| `config --doctor` | standalone | health check (AX, config, daemon, hotkey) |
-| `config --emit-schema` | standalone | print the config.toml JSON Schema (Draft-07) to stdout |
-| `overlay --activate` | client | show hint overlay now (CLI alternative to the hotkey) |
-| `overlay --scroll` | client | enter scroll mode (`j/k/d/u/gg/G`, `esc` to exit) |
-| `overlay --search` | client | enter search mode (type text, `1-9` picks a match) |
-| `overlay --regional` | client | enter regional mode — label large containers (article / pane / image) instead of every clickable leaf |
-| `overlay --menu` | client | enter menu-search mode — fuzzy-match every menu bar item (deep / hidden commands incl.); pick with `1-9` |
-| `overlay --windows` | client | enter cross-app window switcher — fuzzy-match every window across every running app; `1-9` raises the window and activates its owning app |
-| `overlay --emoji` | client | enter emoji picker — fuzzy-match a curated emoji table by name; `1-9` types the glyph at the caret (Unicode injection — no pasteboard write) |
-| `overlay --grid` | client | enter coordinate grid — divide the screen into labeled cells, type a label to warp the cursor + left-click via synthetic `CGEvent` (AX-bypass fallback for Figma canvas / Photoshop / custom-drawn UI) |
-| `overlay --rgrid` | client | enter recursive grid — each label drills into the chosen cell up to `[grid].max-depth` levels (default 3, ≈ pixel precision on 4K). `space` clicks at current cell center; `Backspace` pops one level |
-| `overlay --nudge` | client | enter arrow-nudge cursor mode — arrows move cursor 1/10/100/edge px (modifier-stepped), `space` clicks + exits. The last-mile precision after `overlay --grid` or `overlay --rgrid` |
-| `overlay --drag` | client | enter keyboard drag — nudge to A, press `d` to grab (mouseDown), nudge to B, press `d` again to release (mouseUp). For drag-and-drop, splitter resize, reorder, etc. |
-| `overlay --vision` | client | enter Vision-OCR hint mode — Apple Vision text recognition on the main display, every visible word becomes a hint. Requires the Screen Recording grant. Use when AX is blind AND grid is too coarse (Figma layer panel labels, web canvas text). |
-| `overlay --cancel` | client | dismiss whichever mode is up (hint / scroll / search / regional / menu / windows / emoji / grid / rgrid / nudge / drag / vision) |
-| `daemon --reload` | client | tell running daemon to re-read config (clears any `overlay --theme` override) |
-| `daemon --quit` | client | terminate running daemon |
-| `daemon --show` | client | dump active hotkey + last activation |
-| `overlay --theme <name>` | client | live theme override (built-in or `[overlay.themes.<name>]` custom) — persists until `daemon --reload` or `overlay --theme ''` clears it. Combine with `overlay --activate` to apply immediately: `perch overlay --activate --theme dracula` |
-| `ax --dump` | standalone | print every AX element perch would label in the frontmost app — for bug reports |
-| `ax --tree` | standalone | print the raw AX tree of the focused window (depth-first, pre-filter) — for diagnosing web/Electron blind spots |
-| `ax --regions` | standalone | same shape as `ax --dump` but for `overlay --regional` containers |
-| `--help` | standalone | show help |
+| `perch` | — | run the daemon (agent; waits for the hotkey) |
+| `perch config --validate` | — | check `~/.config/perch/config.toml` against the schema; exit 1 when it does not parse or breaks the schema |
+| `perch config --doctor [--json]` | — | health report (Accessibility, config, daemon, hotkey, screens, frontmost app, log file); `--json` prints the same report as JSON |
+| `perch config --emit-schema` | — | print the config.toml JSON Schema (Draft-07) to stdout |
+| `perch overlay --activate` | daemon | show hint overlay now (CLI alternative to the hotkey) |
+| `perch overlay --scroll` | daemon | enter scroll mode (`j/k/d/u/gg/G`, `esc` to exit) |
+| `perch overlay --search` | daemon | enter search mode (type text, `1-9` picks a match) |
+| `perch overlay --regional` | daemon | enter regional mode — label large containers (article / pane / image) instead of every clickable leaf |
+| `perch overlay --menu` | daemon | enter menu-search mode — fuzzy-match every menu bar item (deep / hidden commands incl.); pick with `1-9` |
+| `perch overlay --windows` | daemon | enter cross-app window switcher — fuzzy-match every window across every running app; `1-9` raises the window and activates its owning app |
+| `perch overlay --emoji` | daemon | enter emoji picker — fuzzy-match a curated emoji table by name; `1-9` types the glyph at the caret (Unicode injection — no pasteboard write) |
+| `perch overlay --grid` | daemon | enter coordinate grid — divide the screen into labeled cells, type a label to warp the cursor + left-click via synthetic `CGEvent` (AX-bypass fallback for Figma canvas / Photoshop / custom-drawn UI) |
+| `perch overlay --rgrid` | daemon | enter recursive grid — each label drills into the chosen cell up to `[grid].max-depth` levels (default 3, ≈ pixel precision on 4K). `Enter` clicks at the current cell center; `Backspace` pops one level |
+| `perch overlay --nudge` | daemon | enter arrow-nudge cursor mode — arrows move cursor 1/10/100/edge px (modifier-stepped), `space` clicks + exits. The last-mile precision after `overlay --grid` or `overlay --rgrid` |
+| `perch overlay --drag` | daemon | enter keyboard drag — nudge to A, press `d` to grab (mouseDown), nudge to B, press `d` again to release (mouseUp). For drag-and-drop, splitter resize, reorder, etc. |
+| `perch overlay --vision` | daemon | enter Vision-OCR hint mode — Apple Vision text recognition on the main display, every visible word becomes a hint. Requires the Screen Recording grant. Use when AX is blind AND grid is too coarse (Figma layer panel labels, web canvas text). |
+| `perch overlay --cancel` | daemon | dismiss whichever mode is up (hint / scroll / search / regional / menu / windows / emoji / grid / rgrid / nudge / drag / vision) |
+| `perch overlay --theme NAME` | daemon | live theme override (built-in, `random`, or `[overlay.themes.<name>]` custom) — persists until `daemon --reload` or `overlay --theme ''` clears it. Alone, or with any overlay verb to apply it immediately: `perch overlay --activate --theme dracula` |
+| `perch daemon --reload` | daemon | tell the running daemon to re-read config (clears any `overlay --theme` override) |
+| `perch daemon --show` | daemon | print the active hotkey, alphabet and last activation |
+| `perch daemon --quit` | daemon | terminate the running daemon |
+| `perch ax --dump` | — | print every AX element perch would label in the frontmost app — for bug reports |
+| `perch ax --tree` | — | print the raw AX tree of the focused window (depth-first, pre-filter) — for diagnosing web/Electron blind spots |
+| `perch ax --regions` | — | same shape as `ax --dump` but for `overlay --regional` containers |
+| `perch [<domain>] --help`, `-h` | — | help, for the tool or one domain |
+| `perch --version`, `-V` | — | print the version |
+
+`perch --help` prints the same list, generated from the one grammar the
+CLI runs on (sill `CLIKit`); `perch <domain> --help` prints one domain's.
 
 `overlay --activate` / `overlay --scroll` / `overlay --cancel` let you bind a different
 trigger (Karabiner, skhd, Raycast script command) without giving
@@ -249,30 +253,19 @@ up perch's built-in hotkey, or trigger from scripts. Inside the
 overlay, `Esc` always cancels — type a non-matching letter to
 cancel too.
 
+The grammar is yabai-style `perch <domain> --<verb> [--<modifier> VALUE]`.
 Each domain takes exactly one verb; combining verbs (e.g.
-`daemon --reload --quit`) or using a flag outside its domain exits 2
-with a "did you mean …?" hint — no silent fallback. Values are
-space-separated (`overlay --theme NAME`), never `--theme=NAME`. The
-tokenizer is the shared sill `CLIKit`; perch keeps its own verb
-vocabulary.
+`daemon --reload --quit`), giving a flag twice, using a flag outside its
+domain, or a modifier its verb does not take exits 2 with one `perch: …`
+line on stderr that points at the help — no silent fallback. A mistyped
+domain or flag gets a "did you mean …?" hint, and a flag typed without its
+domain (`perch --grid`) names the domain that has it. Values are
+space-separated (`overlay --theme NAME`), never `--theme=NAME`.
 
-### Migration (flat flags → yabai-style domains)
-
-There is **no deprecation shim** — the old flat flags exit 2. Map:
-
-| old | new |
-|---|---|
-| `perch --activate` / `--cancel` / `--scroll` / `--search` / `--regional` / `--menu` / `--windows` / `--emoji` / `--grid` / `--rgrid` / `--nudge` / `--drag` / `--vision` | `perch overlay --activate` / … (same verb, now under `overlay`) |
-| `perch --theme=NAME` / `--theme=` (clear) | `perch overlay --theme NAME` / `overlay --theme ''` |
-| `perch --reload` / `--status` / `--quit` | `perch daemon --reload` / `daemon --show` / `daemon --quit` |
-| `perch --validate` / `--doctor` / `--emit-schema` | `perch config --validate` / `config --doctor` / `config --emit-schema` |
-| `perch --dump-ax` / `--dump-ax-tree` / `--dump-regions` | `perch ax --dump` / `ax --tree` / `ax --regions` |
-
-Four flags were **renamed** (not just re-homed): `--status` → `daemon
---show`, `--dump-ax` → `ax --dump`, `--dump-ax-tree` → `ax --tree`,
-`--dump-regions` → `ax --regions`. Everything else keeps its verb and
-only gains a domain prefix. Unchanged: bare `perch` (server mode),
-`perch --help` / `-h`, and the `PERCH_DEBUG=1` env var.
+Exit codes: `0` ok · `1` the command failed (config.toml does not parse
+or breaks the schema, a `config --doctor` check failed, or `ax --*` has no
+Accessibility grant or no frontmost app) · `2` usage error · `3` no daemon
+running (an `overlay` / `daemon` verb).
 
 ### Scroll mode
 
@@ -567,10 +560,6 @@ filtered to frame >= `[regional].min-width` × `min-height` (default
 200×100 points; both knobs are individually configurable and clamp
 to >= 0). `kAXPressAction` is **not** required (regional picks are
 typically copy / focus).
-
-Exit codes: 0 = ok · 1 = diagnostic check failed (`config --doctor`
-red, or `ax --*` with no AX grant) · 2 = usage / bad flag /
-invalid config · 3 = client cmd with no running daemon.
 
 ### Verbose logging
 

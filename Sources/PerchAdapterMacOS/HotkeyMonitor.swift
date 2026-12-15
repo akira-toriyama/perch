@@ -89,9 +89,9 @@ public final class HotkeyMonitor: @unchecked Sendable {
             GetApplicationEventTarget(), 0, &newRef)
         if err == noErr {
             ref = newRef
-            log.line("hotkey: bound \(human(combo))")
+            log.line("hotkey: bound \(combo)")
         } else {
-            log.line("hotkey: RegisterEventHotKey failed err=\(err) for \(human(combo))")
+            log.line("hotkey: RegisterEventHotKey failed err=\(err) for \(combo)")
         }
     }
 
@@ -152,15 +152,5 @@ public final class HotkeyMonitor: @unchecked Sendable {
         case "z": return kVK_ANSI_Z
         default: return nil
         }
-    }
-
-    private func human(_ combo: HotkeyCombo) -> String {
-        var parts: [String] = []
-        if combo.modifiers.contains(.ctrl)  { parts.append("ctrl") }
-        if combo.modifiers.contains(.alt)   { parts.append("alt") }
-        if combo.modifiers.contains(.shift) { parts.append("shift") }
-        if combo.modifiers.contains(.cmd)   { parts.append("cmd") }
-        parts.append(combo.key)
-        return parts.joined(separator: "+")
     }
 }

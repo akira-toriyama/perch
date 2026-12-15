@@ -177,3 +177,19 @@ public struct HotkeyCombo: Sendable, Equatable {
         return HotkeyCombo(modifiers: mods, key: last)
     }
 }
+
+extension HotkeyCombo: CustomStringConvertible {
+    /// The `[hotkey].active` spelling: modifiers in ctrl / alt / shift /
+    /// cmd order, then the key — `"shift+space"`, `"ctrl+alt+j"`. The one
+    /// rendering the log, the status file and `config --doctor` share, and
+    /// `parse` reads it back to the same combo.
+    public var description: String {
+        var parts: [String] = []
+        if modifiers.contains(.ctrl)  { parts.append("ctrl") }
+        if modifiers.contains(.alt)   { parts.append("alt") }
+        if modifiers.contains(.shift) { parts.append("shift") }
+        if modifiers.contains(.cmd)   { parts.append("cmd") }
+        parts.append(key)
+        return parts.joined(separator: "+")
+    }
+}

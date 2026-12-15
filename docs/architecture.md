@@ -212,33 +212,24 @@ reports.
 
 ## CLI surface
 
-`Main.swift` is the single source of truth (the recognition loop);
-argv tokenizing is now delegated to the shared sill `CLIKit`
-tokenizer, while perch keeps its own verb vocabulary. The full
-README CLI table is authoritative for end-user copy. The CLI is a
-yabai-style domain-verb grammar (`perch <domain> --<verb>
-[VALUE]`); each domain takes exactly one verb. The architectural
-cut:
+The command line is one sill `CLIKit.Grammar`, `PerchCLI.grammar` in
+`Sources/PerchApp/PerchCLI.swift`; `perch --help` prints it and the
+README's CLI table lists it for end users. It is a yabai-style
+domain-verb grammar (`perch <domain> --<verb> [--<modifier> VALUE]`);
+each domain takes exactly one verb. The architectural cut:
 
 | Mode | Domain · verb |
 |---|---|
 | server | *(no domain)* — run the daemon (hotkey loop) |
-| standalone | `config --validate` (exit 0/2) · `config --doctor` (exit 0/1) · `--help` |
+| standalone | `config --validate` · `config --doctor [--json]` · `config --emit-schema` · `--help` · `--version` |
 | standalone diagnostics | `ax --dump` · `ax --tree` (raw, pre-filter) · `ax --regions` (regional-mode candidates) |
-| client (mode entry) | `overlay --activate` · `overlay --scroll` · `overlay --search` · `overlay --regional` · `overlay --menu` · `overlay --windows` · `overlay --emoji` · `overlay --grid` · `overlay --rgrid` · `overlay --nudge` · `overlay --drag` · `overlay --vision` |
-| client (control) | `overlay --cancel` · `daemon --reload` · `daemon --quit` · `daemon --show` · `overlay --theme <name>` |
+| client (mode entry, DNC) | `overlay --<mode>` for each `ControlCommand` mode, with `--theme NAME` alone or on any of them |
+| client (control, DNC) | `daemon --reload` · `daemon --quit` · `daemon --show` (reads the status file) |
 
-`overlay --theme` takes a space-separated value (`overlay --theme
-neon`); passing an empty string (`overlay --theme ''`) clears the
-override, and a bare `--theme` with no value is an error. Values
-are never `--theme=<name>`. Combining verbs within a domain (e.g.
-`daemon --reload --quit`) or using a flag outside its domain exits
-2 — no silent fallback; an unknown flag prints a "did you mean
-…?" hint. Exit codes: 0 ok / 1 diagnostic check failed
-(`config --doctor`, `ax --*` with no AX grant) / 2 usage · bad
-flag · invalid config (loud stderr) / 3 daemon precondition
-(Rule of Repair: loud + immediate failure, never silent
-fallback).
+Handlers return a `CLIKit.Outcome`; `CLIKit.finish` in `PerchApp.main`
+is the one exit site. Exit codes are the family floor: 0 ok / 1 the
+command failed / 2 usage (loud stderr, Rule of Repair: never a silent
+fallback) / 3 no daemon running.
 
 Verbose logging is not a flag: set the `PERCH_DEBUG` env var
 (e.g. `PERCH_DEBUG=1 perch`) to mirror logs to stderr and enable
