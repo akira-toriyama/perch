@@ -83,7 +83,7 @@ let package = Package(
         // (sill#244), the config watcher PerchApp hot-reloads through;
         // `LogKit` (sill#210) is PerchCore's `log`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "10.3.0")),
+                 .upToNextMinor(from: "10.4.0")),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module PerchCore reads config with
         // (`Toml.parseFlat`); the module name is unchanged so `import Toml`
