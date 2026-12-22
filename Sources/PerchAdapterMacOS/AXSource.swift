@@ -556,18 +556,9 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
     /// main display capture and emits one `UIElement` per
     /// recognized region.
     ///
-    /// Coords pipeline (the easy one to get wrong):
-    ///   1. ScreenCaptureKit captures the main display at native
-    ///      PIXEL size (3840×2160 on a 4K @ 2x backing scale).
-    ///   2. Vision returns observation `boundingBox` in NORMALISED
-    ///      bottom-left origin (0..1 in each axis, y-up).
-    ///   3. Multiply by image pixel size, flip Y so the box is
-    ///      top-left origin.
-    ///   4. Divide by `screen.backingScaleFactor` to land in CG
-    ///      global POINT coords (the same space OverlayWindow
-    ///      paints in and `CGEvent.mouseEvent` clicks in).
-    /// Dropping any of these conversions makes pills land in the
-    /// wrong place.
+    /// ScreenCaptureKit captures the primary display at its native
+    /// PIXEL size (3840×2160 on a 4K @ 2x backing scale), and
+    /// `VisionCoords` turns Vision's boxes into CG global frames.
     ///
     /// Each result's id encodes the click centroid directly —
     /// `"vision:<x>:<y>"` in CG global point coords. Dispatch
@@ -588,7 +579,8 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         customLabelById.removeAll(keepingCapacity: true)
         nextSeq = 0
 
-        guard let screen = NSScreen.main else {
+        // The display that `CGMainDisplayID` names, not `NSScreen.main`.
+        guard let screen = OverlayCoords.primaryScreen() else {
             log.line("vision: no main screen")
             return []
         }
@@ -618,8 +610,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         }
         guard let observations = req.results else { return [] }
 
-        let imageW = CGFloat(image.width)
-        let imageH = CGFloat(image.height)
+        let display = CGDisplayBounds(displayID)
 
         var out: [UIElement] = []
         for obs in observations {
@@ -628,20 +619,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
                 in: .whitespacesAndNewlines)
             if text.isEmpty { continue }
 
-            // boundingBox: bottom-left origin, 0..1 normalized.
-            let bb = obs.boundingBox
-            let pxX = bb.minX * imageW
-            let pxYBottomUp = bb.minY * imageH
-            let pxW = bb.width * imageW
-            let pxH = bb.height * imageH
-            // Flip Y to top-left origin in pixel space.
-            let pxYTopDown = imageH - (pxYBottomUp + pxH)
-
-            // Pixel → point (CG global, point-space) via the
-            // backing-scale divide.
-            let frame = CGRect(
-                x: pxX / scale, y: pxYTopDown / scale,
-                width: pxW / scale, height: pxH / scale)
+            let frame = VisionCoords.cgFrame(of: obs.boundingBox, on: display)
             let cx = Int(frame.midX)
             let cy = Int(frame.midY)
 
@@ -1720,28 +1698,12 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         return nil
     }
 
-    /// Intersect `rect` with `NSScreen.main.visibleFrame` (the
-    /// user-usable area: screen minus menu bar minus an on-Dock).
-    /// Returns the clipped rect in **top-left-origin** screen
-    /// coords (same convention AX uses), so it lines up with AX
-    /// element frames at filter time. `visibleFrame` itself is in
-    /// Cocoa (Y-up) coords keyed off the *primary* display's
-    /// bottom-left, so a sign-flip via the primary screen height
-    /// is the conversion.
+    /// The part of `rect` that the user can see on the display with
+    /// the focused window. Both are in CG coordinates, as the AX
+    /// element frames that the result filters.
     private func clampToVisibleScreen(_ rect: CGRect) -> CGRect {
-        guard let main = NSScreen.main else { return rect }
-        let vis = main.visibleFrame
-        let totalH = main.frame.height
-        // Cocoa → CG. visibleFrame.maxY (Cocoa) is the y of the
-        // visibleFrame's TOP edge from primary bottom; subtract
-        // from totalH to get the same edge measured from primary
-        // TOP — that's our CG y for the visible-area top.
-        let cgVis = CGRect(
-            x: vis.origin.x,
-            y: totalH - vis.maxY,
-            width: vis.width,
-            height: vis.height)
-        return rect.intersection(cgVis)
+        guard let visible = OverlayCoords.focusedVisibleFrame() else { return rect }
+        return rect.intersection(visible)
     }
 
     /// Bundle IDs that warrant flipping `AXEnhancedUserInterface`
