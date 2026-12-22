@@ -230,9 +230,9 @@ final class Controller {
 
     /// Enter scroll mode. Mutually exclusive with every other mode.
     /// **Toggle semantics**: invoking `--scroll` while scroll mode
-    /// is already up cancels (matches CLAUDE.md's "second invocation
-    /// while the mode is up cancels — same path as `--cancel`"
-    /// guarantee). The pre-cleanup is necessary so a transition
+    /// is already up cancels (the guarantee CLAUDE.md states: a second
+    /// invocation while the mode is up cancels, on the same path as
+    /// `--cancel`). The pre-cleanup is necessary so a transition
     /// like `--scroll` while hint mode is up tears hint down and
     /// then starts scroll — no toggle in that case.
     func enterScrollMode() {

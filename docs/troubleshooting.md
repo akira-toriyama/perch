@@ -61,8 +61,8 @@ This was the PR #16 fix — `OverlayCanvas.layoutPills()` now flips
 each pill rect when handing it to the mask path. If a regression
 shows the same signature, the suspect is a NEW thing being added
 to the mask layer (a search-header strip, a scroll indicator,
-etc.) without the flip. See CLAUDE.md → Overlay → "blur-mask
-coordinate system" constraint.
+etc.) without the flip. See the blur-mask coordinate
+constraint in CLAUDE.md → オーバーレイ.
 
 ## "ax: front=com.apple.loginwindow" in the log
 
