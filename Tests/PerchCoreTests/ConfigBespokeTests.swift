@@ -177,6 +177,7 @@ import Testing
         expectGrammar(MatchEffect.parse)
         expectGrammar(UnmatchEffect.parse)
         expectGrammar(AppearEffect.parse)
+        expectGrammar(BorderEffect.parse)
         expectGrammar(ModifierBadgeStyle.parse)
     }
 }

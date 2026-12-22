@@ -48,7 +48,7 @@ top-level code では **ない**）。`PerchAppTests` の `@testable import Perc
 
 - **3 層は譲れない**: `PerchCore` は純粋なロジック（CoreGraphics は可、AppKit / AX / Carbon は **不可**）。現在
   そこに含まれるのは、`Config`（`~/.config/perch/config.toml` の型付きの view）、`Theme`（sill の theme への
-  **bridge** — `perchThemeSpec` / `perchCanonicalThemeName` に、perch の pill の半透明度と、暗い pill 用の独自の
+  **bridge** — `perchThemeSpec` / `ThemeSelection` に、perch の pill の半透明度と、暗い pill 用の独自の
   `system` spec を加えたもの — と、`PillShape` / AppearEffect / MatchEffect / UnmatchEffect / BorderEffect /
   EffectIntensity / ModifierBadgeStyle）、`Labeler`、`Models`、`UIElementSource`、`SearchFilter`、`EmojiTable`、
   プロセスの logger である `log`。`PerchAdapterMacOS` は OS を包む層（AX の列挙、Carbon RegisterEventHotKey、
@@ -273,9 +273,8 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   **Cmd + Shift = `.pressContinuous`** — AX の dispatch は `.press` と同じだが、発火の直後に Controller が hint mode に
   入り直すので、ユーザーは毎回 hotkey を押し直さずに操作を連ねられる（PR を 5 つ続けて開く、通知を 8 つ閉じる、…）。
   search mode も同じ対応に従う — `overlay --search` での Cmd+Shift は、一致を選び、**さらに** 次の回のために空の検索語で
-  search mode に入り直す。hint mode の対応の唯一の正本は、
-  [Sources/PerchAdapterMacOS/OverlayWindow.swift](Sources/PerchAdapterMacOS/OverlayWindow.swift) の
-  `actionFor(flags:)`。`SearchMode.fire(_:flags:)` はそれを写している — 両者を揃えておく。今も cancel になる修飾キーは
+  search mode に入り直す。対応の唯一の正本は [Sources/PerchCore/Models.swift](Sources/PerchCore/Models.swift) の
+  `HintAction(flags:)` で、hint mode、search mode、修飾キーの badge がそれを呼ぶ。今も cancel になる修飾キーは
   Ctrl だけ — ユーザー自身のショートカット（Ctrl-C など）のために空けてあり、システムの割り当ては動き続ける。
 - **chord を後置する action mode（issue #57）** は、上の修飾キーによる dispatch の代わりに選べる方式。
   `[chord].leader` が空でなければ、裸の解決は `OverlayWindow.enterChordWait(hint:)` に入る: panel は orderOut し、

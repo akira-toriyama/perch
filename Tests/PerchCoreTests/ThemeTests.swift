@@ -4,7 +4,7 @@ import Palette
 
 /// Regression net for the sill theme bridge (plan atelier, Phase V
 /// block-5: perch → sill 0.3.0). These pin:
-///   * the sill bridge (`perchThemeSpec` / `perchCanonicalThemeName`),
+///   * the sill bridge (`perchThemeSpec` / `ThemeSelection`),
 ///   * perch's one app-specific overlay — the frosted-pill translucency
 ///     (`perchPillAlpha`), now DERIVED from sill's `isLight` rather than
 ///     a theme-name list,
@@ -16,23 +16,30 @@ import Palette
 /// (background / foreground / muted / primary), not the old 0.1.0 names.
 final class ThemeTests: XCTestCase {
 
+    /// The catalog name `raw` selects when the config has no custom palette.
+    private func builtin(_ raw: String) -> String? {
+        guard case .builtin(let name) = ThemeSelection(raw, customPalettes: [:])
+        else { return nil }
+        return name
+    }
+
     func testCanonicalNamePassthroughAndCaseTrim() {
-        XCTAssertEqual(perchCanonicalThemeName("dracula"), "dracula")
-        XCTAssertEqual(perchCanonicalThemeName("  DRACULA  "), "dracula")
-        XCTAssertEqual(perchCanonicalThemeName("system"), "system")
+        XCTAssertEqual(builtin("dracula"), "dracula")
+        XCTAssertEqual(builtin("  DRACULA  "), "dracula")
+        XCTAssertEqual(builtin("system"), "system")
         // Hyphenated catalog names keep their rawValue.
-        XCTAssertEqual(perchCanonicalThemeName("catppuccin-mocha"),
+        XCTAssertEqual(builtin("catppuccin-mocha"),
                        "catppuccin-mocha")
-        XCTAssertEqual(perchCanonicalThemeName("shades-of-purple"),
+        XCTAssertEqual(builtin("shades-of-purple"),
                        "shades-of-purple")
     }
 
     func testCanonicalNameRejectsTypoAndEmpty() {
         // Unknown → nil so the caller clamps to "system" (perch's
         // loud-rejection / silent-clamp discipline).
-        XCTAssertNil(perchCanonicalThemeName("frob"))
-        XCTAssertNil(perchCanonicalThemeName(""))
-        XCTAssertNil(perchCanonicalThemeName("   "))
+        XCTAssertNil(builtin("frob"))
+        XCTAssertNil(builtin(""))
+        XCTAssertNil(builtin("   "))
     }
 
     func testPhaseVCatalogCutsOldThemeNames() {
@@ -48,28 +55,38 @@ final class ThemeTests: XCTestCase {
                     "mono-light", "mono-dark", "neon", "cyber", "vapor",
                     "onedark", "monokai", "solarized", "everforest",
                     "rosepine", "catppuccin", "hacker"] {
-            XCTAssertNil(perchCanonicalThemeName(cut),
+            XCTAssertNil(builtin(cut),
                          "\(cut) should be cut from the catalog")
         }
     }
 
     func testRetiredNamesRejectWithTombstoneStory() {
         // Derived from sill's `retiredThemeNames` tombstones, NOT a
-        // hand-copied list: whatever the catalog retires must reject,
-        // the did-you-mean hint must be the tombstone's `tryInstead`
-        // (sill's `suggest` short-circuits retired names there), and
-        // the death-certificate note must carry the retiring release.
+        // hand-copied list: whatever the catalog retires must reject, with
+        // the tombstone's story instead of a did-you-mean guess.
         XCTAssertFalse(retiredThemeNames.isEmpty, "sill's tombstone list is empty")
         for tomb in retiredThemeNames {
-            XCTAssertNil(perchCanonicalThemeName(tomb.name), tomb.name)
-            XCTAssertEqual(perchThemeNameSuggestion(tomb.name), tomb.tryInstead, tomb.name)
-            let note = perchRetiredThemeNote(tomb.name)
-            XCTAssertNotNil(note, tomb.name)
-            XCTAssertTrue(note?.contains(tomb.retiredIn) ?? false,
-                          "note must name the retiring release: \(note ?? "nil")")
+            XCTAssertEqual(ThemeSelection(tomb.name, customPalettes: [:]),
+                           .unknown(hint: tomb.story))
         }
-        // A live name has no tombstone.
-        XCTAssertNil(perchRetiredThemeNote("terminal"))
+    }
+
+    func testUnknownNameHintsAtTheClosestTheme() {
+        let mine = ["my-theme": Theme.dracula.spec]
+        XCTAssertEqual(ThemeSelection("dracul", customPalettes: mine),
+                       .unknown(hint: "did you mean \"dracula\"?"))
+        XCTAssertEqual(ThemeSelection("my-them", customPalettes: mine),
+                       .unknown(hint: "did you mean \"my-theme\"?"))
+        XCTAssertEqual(ThemeSelection("completely-different", customPalettes: mine),
+                       .unknown(hint: nil))
+    }
+
+    func testCustomPaletteNameSelectsThePalette() {
+        let mine = ["my-theme": Theme.dracula.spec]
+        XCTAssertEqual(ThemeSelection(" My-Theme ", customPalettes: mine),
+                       .custom("my-theme"))
+        XCTAssertEqual(ThemeSelection("dracula", customPalettes: mine),
+                       .builtin("dracula"))
     }
 
     func testCatalogAcceptsAllColorThemes() {
@@ -82,7 +99,7 @@ final class ThemeTests: XCTestCase {
                      "dracula", "catppuccin-mocha", "gruvbox",
                      "github-light", "biolume", "midas", "spectre",
                      "system"] {
-            XCTAssertEqual(perchCanonicalThemeName(name), name,
+            XCTAssertEqual(builtin(name), name,
                            "\(name) must be a valid catalog name")
         }
     }
@@ -91,7 +108,7 @@ final class ThemeTests: XCTestCase {
         // `random` resolves HERE to a concrete, non-meta name (so the
         // session theme is stable). Run a handful of draws.
         for _ in 0..<32 {
-            guard let name = perchCanonicalThemeName("random") else {
+            guard let name = builtin("random") else {
                 return XCTFail("random must resolve to a concrete name")
             }
             XCTAssertNotEqual(name, "random")

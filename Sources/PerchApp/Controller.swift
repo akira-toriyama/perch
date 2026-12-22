@@ -174,28 +174,23 @@ final class Controller {
     }
 
     /// Apply `themeOverride` (when set) on top of `config`, returning
-    /// the snapshot the adapter layer should see. When the override
-    /// matches a custom palette name, the override wins by setting
-    /// `overlay.customThemeName`; otherwise it validates against sill's
-    /// canonical names (`perchCanonicalThemeName`, which also resolves
-    /// `random`). Unknown names log + return config as-is — perch's
-    /// loud typo-rejection for the CLI surface. A retired catalog name
-    /// gets its sill tombstone verbatim instead of a did-you-mean guess.
+    /// the snapshot the adapter layer should see. Unknown names log +
+    /// return config as-is — perch's loud typo-rejection for the CLI
+    /// surface.
     private func effectiveConfig() -> PerchConfig {
         guard let override = themeOverride else { return config }
-        if config.overlay.customPalettes[override] != nil {
-            return config.withTheme("system", customName: override)
-        }
-        if let name = perchCanonicalThemeName(override) {
+        switch ThemeSelection(
+            override, customPalettes: config.overlay.customPalettes) {
+        case .builtin(let name):
             return config.withTheme(name, customName: nil)
+        case .custom(let name):
+            return config.withTheme("system", customName: name)
+        case .unknown(let hint):
+            log.line("controller: --theme=\"\(override)\" — no matching "
+                     + "built-in or [overlay.themes.\(override)] palette; "
+                     + "ignoring" + (hint.map { " (\($0))" } ?? ""))
+            return config
         }
-        let hint = perchRetiredThemeNote(override).map { " (\($0))" }
-            ?? perchThemeNameSuggestion(override).map { " Did you mean \"\($0)\"?" }
-            ?? ""
-        log.line("controller: --theme=\"\(override)\" — no matching "
-                 + "built-in or [overlay.themes.\(override)] palette; "
-                 + "ignoring." + hint)
-        return config
     }
 
     /// Programmatic cancel — used by the `--cancel` IPC command.

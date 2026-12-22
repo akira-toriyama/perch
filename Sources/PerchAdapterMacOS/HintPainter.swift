@@ -576,7 +576,7 @@ final class HintPainter: NSView {
         case .glyph:
             text = glyph
         case .action:
-            text = "\(glyph) \(Self.actionVerb(flags: flags))"
+            text = "\(glyph) \(Self.verb(for: HintAction(flags: flags)))"
         }
         let font = NSFont.systemFont(ofSize: 10, weight: .semibold)
         let attr = NSAttributedString(string: text, attributes: [
@@ -589,18 +589,16 @@ final class HintPainter: NSView {
         attr.draw(at: origin)
     }
 
-    /// Short verb naming the action that will fire on resolve given
-    /// the held modifier flags. Mirrors OverlayWindow.actionFor —
-    /// keep in sync. Two-letter for `Chain` (Cmd+Shift) is
-    /// intentional so the badge stays compact.
-    private static func actionVerb(flags: CGEventFlags) -> String {
-        if flags.contains(.maskCommand) && flags.contains(.maskShift) {
-            return "Chain"            // pressContinuous
+    /// Short verb naming the action that will fire on resolve. Empty for
+    /// the plain press and for the actions that no modifier selects.
+    private static func verb(for action: HintAction) -> String {
+        switch action {
+        case .pressContinuous: return "Chain"
+        case .copyTitle:       return "Copy"
+        case .focus:           return "Focus"
+        case .rightClick:      return "Right"
+        default:               return ""
         }
-        if flags.contains(.maskCommand)   { return "Copy" }
-        if flags.contains(.maskAlternate) { return "Focus" }
-        if flags.contains(.maskShift)     { return "Right" }
-        return ""
     }
 
     /// Per-pill geometry resolved from `[overlay].pill-shape`. The

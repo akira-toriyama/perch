@@ -631,26 +631,16 @@ public struct PerchConfig: Sendable {
         // resolved into a sill ThemeSpec.
         let customPalettes = parseCustomPalettes(doc, warn: warn)
 
-        // Resolve [overlay].theme: raw string first, then check custom
-        // palettes, then sill's canonical name set. `random` resolves
-        // to a concrete name HERE (session-stable); an unknown name
-        // clamps silently to "system" per the TOML clamp-don't-reject
-        // rule (the loud-rejection path is the `overlay --theme` CLI override
-        // in Controller).
-        let rawTheme = (doc["overlay"]?["theme"]?.asString)
-            .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
-            ?? ""
+        // An unknown theme name clamps silently to "system" per the TOML
+        // clamp-don't-reject rule (the loud-rejection path is the
+        // `overlay --theme` CLI override in Controller).
         let theme: String
         let customThemeName: String?
-        if !rawTheme.isEmpty, customPalettes[rawTheme] != nil {
-            // Custom palette wins — store the name, leave theme on
-            // "system" so the built-in resolver can't accidentally
-            // hide the custom palette later.
-            customThemeName = rawTheme
-            theme = "system"
-        } else {
-            customThemeName = nil
-            theme = perchCanonicalThemeName(rawTheme) ?? "system"
+        switch ThemeSelection(doc["overlay"]?["theme"]?.asString ?? "",
+                              customPalettes: customPalettes) {
+        case .builtin(let name): (theme, customThemeName) = (name, nil)
+        case .custom(let name):  (theme, customThemeName) = ("system", name)
+        case .unknown:           (theme, customThemeName) = ("system", nil)
         }
         // show-modifier-badge is a string enum. A bare TOML bool (the
         // pre-PR #96 type) has no string to parse: it lands on .off + a
