@@ -155,9 +155,28 @@ private func perchDaemonMayRun() -> Bool {
                 == grammar.domains.first { $0.name == "overlay" }?.verbs.map(\.flag))
     }
 
-    @Test func theThemeWireIsThePrefixAndTheName() {
-        #expect(ControlCommand.theme("dracula") == "theme:dracula")
-        #expect(ControlCommand.theme("") == "theme:")
+    /// A verb with `--theme` is one notification (`ControlRequest` says why).
+    @Test func aRequestIsOneMessageAndReadsBackTheSame() throws {
+        for theme in [nil, "dracula", ""] {
+            for command in ControlCommand.allCases {
+                let request = ControlRequest(command, theme: theme)
+                let message = try #require(request.message)
+                #expect(message.command == command.rawValue)
+                #expect(ControlRequest(message) == request)
+            }
+        }
+        #expect(ControlRequest(nil).message == nil)
+    }
+
+    /// FROZEN wire, both ways: an older CLI posts the theme as a command of
+    /// its own, and an older daemon reads it from there.
+    @Test func themeAloneIsAWireCommand() {
+        for (name, wire) in [("dracula", "theme:dracula"), ("", "theme:")] {
+            let request = ControlRequest(nil, theme: name)
+            #expect(request.message == DaemonLink.Message(command: wire))
+            #expect(ControlRequest(DaemonLink.Message(command: wire)) == request)
+        }
+        #expect(ControlRequest(DaemonLink.Message(command: "from-the-future")) == nil)
     }
 
     /// The link's strings are FROZEN wire: an older CLI posts on this name

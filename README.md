@@ -301,9 +301,9 @@ but don't multiply (no useful "go to top 5 times"). Plain `d` /
 `u` are kept as aliases for the vim canonical `Ctrl+d` /
 `Ctrl+u`.
 
-Scroll dispatches via `CGEvent.scrollWheelEvent` against the
-focused window, so perch itself stays headless and the scroll
-lands wherever the user's caret was.
+Scroll mode posts `CGEvent` wheel events, and macOS gives them to the
+window under the pointer, like those of a real wheel. When another window
+has the focus, that one does not scroll: move the pointer over it first.
 
 ### Search mode
 

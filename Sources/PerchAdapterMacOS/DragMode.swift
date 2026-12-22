@@ -48,7 +48,8 @@ public final class DragMode: ModeSession {
     public let onEnd: (any ModeSession) -> Void
 
     public init(cancelKey: String, onEnd: @escaping (any ModeSession) -> Void) {
-        self.tap = ModeKeyTap(DragKeys(), cancelKey: cancelKey)
+        self.tap = ModeKeyTap(
+            DragKeys(), cancelKey: cancelKey, source: KeyTap(answersLater: true))
         self.onEnd = onEnd
     }
 

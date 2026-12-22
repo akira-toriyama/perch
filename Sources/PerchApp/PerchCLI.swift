@@ -153,17 +153,13 @@ enum PerchCLI {
         OverlayMode(command: .cancel, summary: "dismiss whichever mode is up"),
     ]
 
-    /// An `overlay` verb, or `--theme NAME` alone (`mode` nil). Both posts
-    /// go to the same daemon: liveness is checked once, then the theme
-    /// override (when given) is posted BEFORE the mode, so the mode renders
-    /// with it applied. `--theme ''` posts the bare `theme:`, which the
-    /// daemon reads as "clear".
+    /// An `overlay` verb, or `--theme NAME` alone (`mode` nil). `--theme ''`
+    /// clears the override.
     @MainActor
     static func overlay(_ mode: ControlCommand?, _ inv: CLIKit.Invocation) -> CLIKit.Outcome {
-        if let refused = PerchApp.link.requireRunning() { return refused }
-        if let name = inv.value("--theme") { PerchApp.link.post(ControlCommand.theme(name)) }
-        if let mode { PerchApp.link.post(mode.rawValue) }
-        return .ok()
+        let request = ControlRequest(mode, theme: inv.value("--theme"))
+        guard let message = request.message else { return .ok() }
+        return PerchApp.link.send(message.command, userInfo: message.strings)
     }
 
     // MARK: - daemon domain (lifecycle)

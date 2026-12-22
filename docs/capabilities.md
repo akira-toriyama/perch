@@ -140,7 +140,7 @@ while it leaves, and is drawn above the pills; particles are above the ghosts.
 |---|---|
 | `--nudge` | arrows move the pointer 1 pt (Shift 10, Alt 100, Cmd to the edge); Space or Return clicks and leaves (Shift right, Cmd middle) |
 | `--drag` | the same arrows; `d`, Space or Return presses the button down, a second one releases it; leaving in any way releases it |
-| `--scroll` | `j` / `k` a notch, `d` / `u` or Ctrl+`d` / `u` half a screen, Ctrl+`f` / `b` a screen, `gg` / Shift+`g` the ends; a number before a motion repeats it (up to 200). The Ctrl keys failed in the baseline, §9 |
+| `--scroll` | `j` / `k` a notch, `d` / `u` or Ctrl+`d` / `u` half a screen, Ctrl+`f` / `b` a screen, `gg` / Shift+`g` the ends; a number before a motion repeats it (up to 200). The window under the pointer scrolls, whichever has the focus. The Ctrl keys failed in the baseline, §9 |
 
 In all three `[hotkey].cancel` leaves, and any other key leaves and reaches the
 app.
@@ -186,7 +186,8 @@ run. The rows about two displays were run with a second, virtual display of
 | hint, Cmd+Shift with a `match` effect | The effect's end hides the overlay that was just entered again. perch still counts the mode as up, so the next `--activate` only cancels. `OverlayWindow` fixes it: an effect hides only the activation it belongs to. |
 | chord wait, then `overlay --cancel` | The wait survives the cancel. The first key of the next activation presses the element of the cancelled one. † The wait ends when `timeout-ms` runs out; in an activation that is up then, the timeout presses that element too. `HintMode` fixes it: the wait ends with its activation. |
 | `--theme NAME`, then a grid or search verb | The overlay keeps the theme of the config file, with all six verbs. `LiveConfig` fixes it: every mode is given the config with the override. |
-| `--theme NAME` and a verb in one command | The theme arrives, and the verb often does not, so no mode opens (2 of 2 tries). The CLI posts two notifications and exits at once. Two commands work. |
+| `--theme NAME` and a verb in one command | The theme arrives, and the verb often does not, so no mode opens (2 of 2 tries). The CLI posts two notifications and exits at once. Two commands work. `ControlRequest` fixes it: one notification carries both. |
+| drag, released with Alt, Shift or Cmd held | The app sees the release, but `CGEventSource.buttonState` of the combined session says that the button is down, until the next click. `KeyTap(answersLater:)` fixes it: the button is released after the callback of the key tap has returned. |
 | `[exclude].apps` with `*` | The pattern excludes nothing, although `config.toml` documents `*` and `?`. An exact bundle id works. |
 | `--grid`, then `--regional` | Both are up at once, and only a cancel ends the grid. `--nudge` and `--drag` stay up in the same way. `ModeSession` fixes it: perch holds one mode. |
 | `--vision` twice | The second one reads the screen again and does not cancel. `--vision`, then `--activate`, only cancels. `CurrentMode` fixes it: `--vision` is a mode with its own verb. |

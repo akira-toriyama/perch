@@ -24,9 +24,8 @@ extension PerchApp {
 /// `rawValue` is the wire string, FROZEN: a new CLI drives an old daemon
 /// and vice versa. Each CLI verb is `--<rawValue>` in its domain (`overlay
 /// --grid` posts `grid`, `daemon --reload` posts `reload`), so the verb and
-/// the wire cannot drift apart. The one parameterised command,
-/// `overlay --theme NAME`, posts `theme:NAME` (`theme(_:)`), and the empty
-/// name clears the override.
+/// the wire cannot drift apart. `overlay --theme` is not a command here:
+/// `ControlRequest` carries it.
 enum ControlCommand: String, CaseIterable, Sendable {
     // `overlay` — mode entry, in the order help lists them.
     case activate, scroll, search, regional, menu, windows, emoji
@@ -36,10 +35,46 @@ enum ControlCommand: String, CaseIterable, Sendable {
 
     /// The CLI flag that posts this command.
     var verb: String { "--\(rawValue)" }
+}
 
-    /// The prefix of the theme-override wire command.
-    static let themePrefix = "theme:"
+/// What one notification asks of the daemon: a command, a theme override, or
+/// both. `overlay --grid --theme NAME` is ONE notification: the CLI exits as
+/// soon as it has posted, and the second of two notifications arrived in only
+/// 13 of 40 runs (measured on 2026-12-22).
+struct ControlRequest: Equatable, Sendable {
+    /// The override to set before the command runs. The empty name clears it.
+    var theme: String?
+    var command: ControlCommand?
 
-    /// The wire string `overlay --theme NAME` posts.
-    static func theme(_ name: String) -> String { themePrefix + name }
+    /// The prefix of the command that only sets the override, FROZEN.
+    private static let themePrefix = "theme:"
+    /// The `userInfo` key of the override that goes with a command, FROZEN.
+    private static let themeKey = "theme"
+
+    /// What the client posts, or nil when there is nothing to ask.
+    var message: DaemonLink.Message? {
+        if let command {
+            DaemonLink.Message(
+                command: command.rawValue,
+                strings: theme.map { [Self.themeKey: $0] } ?? [:])
+        } else {
+            theme.map { DaemonLink.Message(command: Self.themePrefix + $0) }
+        }
+    }
+
+    init(_ command: ControlCommand?, theme: String? = nil) {
+        self.command = command
+        self.theme = theme
+    }
+
+    /// Nil when this build does not know the command, as from a newer client.
+    init?(_ message: DaemonLink.Message) {
+        if message.command.hasPrefix(Self.themePrefix) {
+            self.init(nil, theme: String(message.command.dropFirst(Self.themePrefix.count)))
+        } else if let command = ControlCommand(rawValue: message.command) {
+            self.init(command, theme: message.strings[Self.themeKey])
+        } else {
+            return nil
+        }
+    }
 }
