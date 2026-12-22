@@ -7,8 +7,8 @@ of the maintainer, recorded on the row itself (what was decided, when, and why).
 
 - **Baseline:** perch `main` `1704795` (= release `v5.1.0` + CI / docs commits),
   sill `10.4.0`.
-- **How:** read from the source at that commit. §9 lists where a run in a VM
-  behaved differently from the row. A row that a task proves wrong is corrected in
+- **How:** read from the source at that commit. §9 lists where the baseline does
+  something other than the row. A row that a task proves wrong is corrected in
   that task's pull request.
 - **Who reads it:** each task that replaces a surface copies the rows of that
   surface into its acceptance list. It ports the behavior into tests before it
@@ -52,13 +52,13 @@ again each time a panel is shown.
 | A resolved pill acts while its match effect plays, so the effect never delays the click | |
 | Bare = press, Shift = right-click menu, Cmd = copy the title, Alt = focus only, Cmd+Shift = press and enter the same mode again | the modifier counts on the resolving key; Alt fails, §9 |
 | A held modifier shows a badge on every pill: glyphs, or glyphs and a verb (`⌘ Copy`, `⇧ Right`, `⌥ Focus`, `⌘⇧ Chain`) | `show-modifier-badge` |
-| Holding `peek-key` (`space`) hides the panel until the key is released; the keys stay captured | bare key only |
+| Holding `peek-key` (`space`) hides the panel until the key is released; the keys stay captured | not with Cmd, Alt or Shift held |
 | A letter that matches no label, or a key that is not a letter, flashes the pills red for 200 ms and cancels | the key is swallowed |
 | `[hotkey].cancel` (`esc`) cancels with any modifier held | |
-| Ctrl with any other key cancels and reaches the app | |
+| Ctrl with any other key cancels and reaches the app | `peek-key` peeks with Ctrl held too |
 | Chord: with `[chord].leader` set, a bare resolve waits with only the winning pill shown. Leader, then `c` copy title · `o` reveal in Finder · `u` copy URL · `s` speak · `m` Cmd-click · `h` Shift-click · `d` double-click · `t` triple-click · `g` grid inside the element | the timeout, or any other key, presses; that key reaches the app; `esc` drops the press |
 | `--regional` labels large containers at least `[regional].min-width` × `min-height`, pressable or not | same pills, keys and effects |
-| `--vision` labels every text region that Apple Vision reads on the main display and clicks its centre | needs Screen Recording; without it, no pill |
+| `--vision` labels every text region that Apple Vision reads on the main display and clicks its centre | needs Screen Recording; without it, no pill. Shift right-clicks, Cmd copies nothing |
 | Hints work on a secondary display | the panel covers the union of all screens |
 
 ## 3. The pill
@@ -67,13 +67,14 @@ again each time a panel is shown.
 
 | Part | Look |
 |---|---|
-| Size | the label's text + 12 pt on the left and right, 9 pt above and below; `font-size` 8–32 pt, semibold, upper case |
+| Size | the width of the label's text + 12 pt on the left and right; the height of the font's bounding box + 9 pt above and below (at 15 pt, SF Mono has a 23 pt box and a 19 pt text line); `font-size` 8–32 pt, semibold, upper case |
 | Place | hint: the pill's top-left on the element's; grid: centred on the cell |
 | Shapes | `pill` and `tag` 10 pt corners (`tag` adds a triangle pointing left), `square` 1 pt corners, `circle` for a one-letter label (else `pill`), `underline`: no body, a 2 pt accent bar |
-| Fill | the theme's pill background at its opacity; `blur-enabled = false` raises the opacity by 0.45, up to 1 |
-| Frost | one behind-window `.hudWindow` blur under all pills, masked to them; it follows the appear effect |
+| Fill | the theme's pill background at its opacity; `blur-enabled = false` raises the opacity by 0.45, up to 1. Miss: the miss colour at 55%, or 85% with the blur off |
+| Frost | one behind-window `.hudWindow` blur under all pills, masked to their rectangles with 10 pt corners; it follows the appear effect and no other |
 | Border | idle 1 pt accent at 55%; matched 2 pt accent at 95% with a 7 pt glow; miss 2 pt miss colour at 95% |
-| Shadow | black 35%, 8 pt blur, 2 pt down |
+| Shadow | none is visible. The code sets one (black 35%, 8 pt blur, 2 pt down) on a stroke of 0.1% opacity, and an offscreen render of that stroke left every pixel transparent (2026-12-22) |
+| Badge | 10 pt, accent, in the top-right corner |
 | Neon border | `[overlay.border]`: replaces the idle border, cycles its colours in `color-cycle-seconds`, optional glow, 0.5–30 pt wide |
 | Theme | the sill catalog, perch's own dark `system`, or `[overlay.themes.<name>]`; `accent` overrides any of them |
 
@@ -81,26 +82,27 @@ again each time a panel is shown.
 
 Four channels: `appear` (all pills entering), `match` (the winning pill),
 `unmatch` (all pills, on the red flash) and `narrow` (each pill that the typed
-prefix removes). `intensity` multiplies the distances by 0.6 / 1 / 1.6 / 2.5,
-`duration-scale` multiplies the times. `anim-enabled = false` turns all of them
-off, the red flash included. A `[behavior."<bundle>"]` section overrides each
-channel for one app.
+prefix or the chord wait removes). `intensity` multiplies the distances, the
+growth of `explode`, and the number and speed of the particles by 0.6 / 1 / 1.6
+/ 2.5. `duration-scale` multiplies the times. `anim-enabled = false` turns all
+of them off, the red flash included. A `[behavior."<bundle>"]` section
+overrides each channel for one app.
 
 | Kind | Channels | Motion at `normal` | Time |
 |---|---|---|---|
 | `pop` | appear | scale 0.85 → 1 | 0.15 s |
 | `cascade` | appear | scale 0.6 → 1 and fade in, each pill 30 ms after the one before | 0.15 s per pill |
 | `fade-in` | appear | opacity 0 → 1 | 0.15 s |
-| `drop-in` | appear | from 40 pt above | 0.15 s |
+| `drop-in` | appear | from 40 pt above and fade in | 0.15 s |
 | `bloom` | appear | scale 0.4 → 1 and fade in | 0.15 s |
 | `fade` | match, unmatch, narrow | opacity 1 → 0 | 0.12 / 0.2 / 0.18 s |
 | `explode` | match, narrow | scale 1 → 1.4 and fade out | 0.14 / 0.18 s |
 | `shake` | unmatch | 4 pt left and right, 3 cycles, damped | 0.2 s |
 | `drop`, `rise` | match, unmatch, narrow | 120 pt down / up and fade out | 0.18 / 0.2 / 0.18 s |
 | `slide-left`, `slide-right` | match, unmatch, narrow | 160 pt and fade out | 0.18 / 0.2 / 0.18 s |
-| `vibrate` | match, unmatch, narrow | 3 pt buzz on both axes, damped | 0.2 / 0.2 / 0.18 s |
+| `vibrate` | match, unmatch, narrow | 3 pt buzz on both axes, damped; on match and narrow, opacity 1 → 0.4 | 0.2 / 0.2 / 0.18 s |
 | `fireworks`, `confetti` | match, unmatch | 14 / 18 particles per pill that fall and fade; `narrow` plays `fade` instead | 0.22 / 0.2 s |
-| `random` | all | one of the kinds above, never `off` | |
+| `random` | all | one of the kinds above, never `off`; `appear` picks when the config loads, the others each time | |
 
 Moving kinds use an ease-out cubic curve. A ghost keeps its place and its label
 while it leaves, and is drawn above the pills; particles are above the ghosts.
@@ -111,11 +113,12 @@ while it leaves, and is drawn above the pills; particles are above the ghosts.
 |---|---|
 | The candidates are read once, on entry; each key filters them in memory | `--search` the elements of hint mode · `--menu` every menu item by its path · `--windows` every window of every regular app · `--emoji` the built-in table |
 | Fuzzy match: each word of the query is a subsequence of the label, in any order; `[search.synonyms]` widens a word | the best 9 are shown |
-| Query strip: 🔍 and the query, centred, 24 pt from the top | `search…` while the query is empty |
+| Query strip: 🔍 and the query, centred on the union of the screens, 24 pt from its top | `search…` while the query is empty |
 | `--search` puts numbered pills on the matched elements; the other three show one centred list under the strip | a label is cut at 64 characters; no label shows the role |
+| The strip has the pill background with its opacity raised by 0.4 (up to 1), 12 pt corners and a 2 pt accent border. A match is filled with the accent at 85%, with 10 pt corners and a 1 pt white border at 40% | no frost, effect or badge, and `pill-shape` does not apply; a numbered pill is moved to stay 6 pt inside the overlay |
 | `--menu` shows each item's keyboard shortcut at the right edge | `shortcut-badge` |
 | `1`–`9` picks a match, Return the first one; a digit with no match to pick goes into the query | |
-| Backspace edits; `[hotkey].cancel` leaves; Ctrl with another key leaves and reaches the app | |
+| Backspace edits; `[hotkey].cancel` leaves; Ctrl with another key leaves and reaches the app | so does a key that types no printable character |
 | The modifiers of §2 apply. A window is raised and its app activated; an emoji is typed at the caret without touching the pasteboard | Cmd copies `App — Title` / the emoji |
 | Input comes from the event tap, so there is no IME composition | decided 2026-12-15: it stays that way |
 
@@ -128,8 +131,8 @@ while it leaves, and is drawn above the pills; particles are above the ghosts.
 | Chord `g`: a grid inside the resolved element | an element smaller than `nest-min-size` is pressed instead |
 | Bare = click, Shift = right-click, Cmd = move the pointer only, Cmd+Shift = click and enter again | re-entry fails, §9 |
 | Return clicks the centre of the current level; Backspace goes up one level, or removes a letter at the first one | |
-| `peek-key`, `[hotkey].cancel` and Ctrl as in §2 | a letter that matches no label leaves without a flash |
-| Theme, shape, font, frost, border, badge and `appear` as in §3 and §4 | |
+| `peek-key`, `[hotkey].cancel` and Ctrl as in §2 | a letter that matches no label leaves without a flash; a key that is not a letter leaves and reaches the app |
+| Theme, shape, font, frost, border, badge, `appear` and `narrow` as in §3 and §4 | `match` and `unmatch` do not play, and the per-app effects do not apply |
 
 ## 7. Modes with no overlay
 
@@ -149,7 +152,7 @@ app.
 - `overlay --theme NAME` overrides the theme until `daemon --reload` or
   `overlay --theme ''`, alone or before another overlay verb.
 - `[overlay.sound]`: `activate`, `match` and `unmatch` each play a system sound
-  or a file (`~` expands), at `volume`.
+  or a file (`~` expands), at `volume`. Search and grid do not play `unmatch`.
 - `[exclude].apps`: `--activate`, `--regional`, `--search`, `--menu` and
   `--windows` label nothing in these apps.
 - `[behavior."<bundle>"]` overrides `roles`, `min-size`, `auto-click-on-unique`
@@ -158,7 +161,9 @@ app.
 - Chromium and Electron renderers are woken when their app activates, and an app
   found to hold a web area is treated like them until perch quits.
 - Saving `config.toml` reloads it once, for an atomic replace and an in-place
-  write alike. A value out of range falls back to its default.
+  write alike. `font-size`, `volume`, `timeout-ms` and a key with only a minimum
+  stop at the nearest bound; any other value out of range falls back to its
+  default.
 - Runtime files and names that other tools depend on: `/tmp/perch.lock`,
   `/tmp/perch.status`, `/tmp/perch.log`, the notification
   `com.perch.app.control`, `PERCH_DEBUG`, and exit codes 0 / 1 / 2 / 3.
@@ -168,22 +173,24 @@ app.
 A row above states what perch is meant to do. In these cases the baseline does
 something else, and the replacement follows the row. Seen on 2026-12-22 in a
 macOS 26.5 VM: one display, US keyboard layout, Calculator in front, the release
-build from `./package.sh`.
+build from `./package.sh`. What follows a † was read from the source and not
+run.
 
 | Where | What happens |
 |---|---|
 | hint, Alt + the label | The key arrives as the character that Option types (`å` for `a`), which matches no label, so the overlay cancels. The focus action cannot be reached this way. |
 | search modes, Shift or Alt + a digit | The digit arrives as `!` or `¡` and goes into the query. Cmd and Cmd+Shift pick the match. |
-| scroll, Ctrl+`d` / `u` / `f` | The mode ends without scrolling. |
+| scroll, Ctrl+`d` / `u` / `f` | The mode ends without scrolling. † Ctrl+`b` too. |
 | hint, Cmd+Shift with a `match` effect | The effect's end hides the overlay that was just entered again. perch still counts the mode as up, so the next `--activate` only cancels. |
-| chord wait, then `overlay --cancel` | The wait survives the cancel. The first key of the next activation presses the element of the cancelled one. |
-| `--theme NAME` with `--grid` or `--menu` | The overlay keeps the theme of the config file. |
+| chord wait, then `overlay --cancel` | The wait lasts until `timeout-ms` runs out. In an activation before that, the first key presses the element of the cancelled one; † so does the timeout. |
+| `--theme NAME` with `--grid` or `--menu` | The overlay keeps the theme of the config file. † Every grid and search verb does. |
 | `[exclude].apps` with `*` | The pattern excludes nothing, although `config.toml` documents `*` and `?`. An exact bundle id works. |
-| `--grid`, then `--regional` | Both are up at once, and only a cancel ends the grid. |
-| `--vision` twice | The second one reads the screen again and does not cancel. |
-| `--menu`, then `--windows` | The menu list closes and the window list does not open. |
+| `--grid`, then `--regional` | Both are up at once, and only a cancel ends the grid. † `--nudge` and `--drag` stay up in the same way. |
+| `--vision` twice | The second one reads the screen again and does not cancel. † `--vision`, then `--activate`, only cancels. |
+| `--menu`, then `--windows` | The menu list closes and the window list does not open. † The same holds for any two of the four search verbs, and for `--grid` with `--rgrid`. |
 | grid, Cmd+Shift + the label | The cell is clicked and the mode ends without entering again. |
-| `pill-shape = "underline"` with the blur on | The frost still has the shape of a pill. |
+| `pill-shape = "underline"` with the blur on | The frost still has the shape of a pill. † Under `square` and `circle` too. |
+| † `appear-effect = "random"` for one app | Every frame picks another kind. |
 
 ## 10. Distribution paths
 
@@ -207,8 +214,8 @@ in both.
   Backspace, miss then a new activation, resolve with Cmd+Shift, cancel during an
   effect and during the chord wait, reload while the overlay is up.
 - Extreme inputs: 576 pills, a one-letter and a two-letter label side by side, an
-  element at the screen's right edge, a 64-character menu path, an empty query
-  with no match, `font-size` 8 and 32.
+  element at the screen's right edge, a 64-character menu path, an empty query,
+  a query with no match, `font-size` 8 and 32.
 - Two displays, with the secondary one above, below and left of the primary.
 - The VM gate of the surface is added in the same pull request. capsule's `perch`
   profile covers hint mode's activation, config and hot reload; it types no key
