@@ -278,6 +278,8 @@ final class ThemeTests: XCTestCase {
 
     func testWithThemeCarriesCustomPalettes() {
         let src = """
+        [overlay]
+        theme = "mine"
         [overlay.themes.mine]
         accent = "#ff8800"
         """
@@ -287,5 +289,6 @@ final class ThemeTests: XCTestCase {
         XCTAssertNil(switched.overlay.customThemeName)
         XCTAssertNotNil(switched.overlay.customPalettes["mine"],
                         "custom palettes must survive a theme switch")
+        XCTAssertEqual(switched.withTheme("system", customName: "mine").overlay.customThemeName, "mine")
     }
 }
