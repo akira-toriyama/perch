@@ -80,9 +80,9 @@ public final class SearchMode: ModeSession {
         self.onEnd = onEnd
         log.line("search: \(elements.count) elements")
 
-        let frame = OverlayCoords.unionFrame()
+        let area = OverlayCoords.area()
         let p = NSPanel(
-            contentRect: frame,
+            contentRect: area.appKitFrame,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false)
@@ -97,22 +97,20 @@ public final class SearchMode: ModeSession {
             .fullScreenAuxiliary,
         ]
         let cv = SearchCanvas(
-            frame: NSRect(origin: .zero, size: frame.size),
+            frame: NSRect(origin: .zero, size: area.appKitFrame.size),
             config: config,
             renderMode: renderMode)
-        cv.unionFrame = frame
-        cv.primaryHeight = OverlayCoords.primaryHeight()
+        cv.area = area
         p.contentView = cv
         self.panel = p
         self.canvas = cv
     }
 
     public func open() {
-        let union = OverlayCoords.unionFrame()
-        panel.setFrame(union, display: false)
-        canvas.frame = NSRect(origin: .zero, size: union.size)
-        canvas.unionFrame = union
-        canvas.primaryHeight = OverlayCoords.primaryHeight()
+        let area = OverlayCoords.area()
+        panel.setFrame(area.appKitFrame, display: false)
+        canvas.frame = NSRect(origin: .zero, size: area.appKitFrame.size)
+        canvas.area = area
         refresh()
         panel.orderFrontRegardless()
         sound?.playActivate()
@@ -147,11 +145,8 @@ public final class SearchMode: ModeSession {
 @MainActor
 private final class SearchCanvas: NSView {
 
-    /// Same conversion fields as `OverlayCanvas`. See its docstring
-    /// for the AX→canvas formula and why both `unionFrame` and
-    /// `primaryHeight` are needed.
-    var unionFrame: CGRect = .zero
-    var primaryHeight: CGFloat = 0
+    /// What the panel covers.
+    var area = OverlayArea(appKitFrame: .zero, primaryHeight: 0)
     private let config: PerchConfig
     private let renderMode: SearchRenderMode
     private var query: String = ""
@@ -253,10 +248,7 @@ private final class SearchCanvas: NSView {
             let w = ceil(tSize.width) + 20
             let h = ceil(font.boundingRectForFont.height) + 14
 
-            let local = OverlayCoords.canvasLocal(
-                cg: e.frame.origin,
-                unionFrame: unionFrame,
-                primaryHeight: primaryHeight)
+            let local = area.local(e.frame.origin)
             var x = local.x
             var y = local.y
             x = min(max(x, 6), bounds.width - w - 6)

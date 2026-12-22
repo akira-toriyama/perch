@@ -31,16 +31,8 @@ enum PillPlacement {
 @MainActor
 final class OverlayCanvas: NSView {
 
-    /// Union of every screen frame in Cocoa global coords. The
-    /// canvas covers this rect 1:1 (it's the panel's contentRect).
-    /// Filled in by `OverlayWindow.show()` via `OverlayCoords.unionFrame()`.
-    var unionFrame: CGRect = .zero
-
-    /// Height of the screen at Cocoa origin — the "primary" CG
-    /// global coords are anchored to. Used to convert AX positions
-    /// (CG, top-left primary) into canvas-local flipped coords:
-    /// `canvasCGTopY = primaryHeight - unionFrame.maxY`.
-    var primaryHeight: CGFloat = 0
+    /// What the panel covers. Set by the mode that shows the panel.
+    var area = OverlayArea(appKitFrame: .zero, primaryHeight: 0)
 
     /// The config as loaded, `random` included.
     private var loadedConfig: PerchConfig
@@ -707,11 +699,7 @@ final class OverlayCanvas: NSView {
     private static let cornerRadius: CGFloat = 10
     private static let scaleInDuration: TimeInterval = 0.15
 
-    /// Place each pill at the top-left of its target element. The
-    /// CG → canvas math is delegated to `OverlayCoords` so the
-    /// formula lives in one place — anything else that paints over
-    /// AX-positioned elements (search overlay, future region
-    /// hints) uses the same conversion.
+    /// Place each pill at the top-left of its target element.
     ///
     /// No edge clamping: clamping was silently displacing pills
     /// for elements near the screen edges (a few points off their
@@ -732,9 +720,8 @@ final class OverlayCanvas: NSView {
         let h = ceil(font.boundingRectForFont.height) + Self.pillPadY * 2
 
         // Anchor point in CG coords (top-left for hint mode, center
-        // for grid mode). The canvasLocal conversion is symmetric;
-        // grid mode then shifts the pill origin back by half its
-        // size so the pill is centered on the cell midpoint.
+        // for grid mode). Grid mode then shifts the pill origin back
+        // by half its size so the pill is centered on the cell.
         let cgAnchor: CGPoint
         switch placement {
         case .elementTopLeft:
@@ -744,10 +731,7 @@ final class OverlayCanvas: NSView {
                 x: hint.element.frame.midX,
                 y: hint.element.frame.midY)
         }
-        let local = OverlayCoords.canvasLocal(
-            cg: cgAnchor,
-            unionFrame: unionFrame,
-            primaryHeight: primaryHeight)
+        let local = area.local(cgAnchor)
         switch placement {
         case .elementTopLeft:
             return CGRect(x: local.x, y: local.y, width: w, height: h)

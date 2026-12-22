@@ -61,7 +61,8 @@ public final class GridMode: ModeSession {
     /// `maxDepth` 1 clicks the picked cell (`overlay --grid`); more divides it
     /// again up to that depth (`overlay --rgrid`), with the smaller
     /// `recursive-*` density so that a label stays one letter long.
-    /// `initialFrame` is divided instead of all the screens (chord `g`).
+    /// `initialFrame`, in CG coordinates, is divided instead of all the
+    /// screens (chord `g`).
     public init(
         config: PerchConfig,
         maxDepth: Int,
@@ -74,13 +75,13 @@ public final class GridMode: ModeSession {
         self.onReenter = onReenter
         self.onEnd = onEnd
 
-        let frame = OverlayCoords.unionFrame()
+        let area = OverlayCoords.area()
         let grid = config.grid
         let (cols, rows) = maxDepth > 1
             ? (grid.recursiveCols, grid.recursiveRows)
             : (grid.cols, grid.rows)
         let p = NSPanel(
-            contentRect: frame,
+            contentRect: area.appKitFrame,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false)
@@ -102,17 +103,16 @@ public final class GridMode: ModeSession {
         // (synthetic CGEvent click vs AXPress) which lives in
         // GridMode, not the canvas.
         let cv = OverlayCanvas(
-            frame: NSRect(origin: .zero, size: frame.size),
+            frame: NSRect(origin: .zero, size: area.appKitFrame.size),
             config: config,
             placement: .elementCenter)
-        cv.unionFrame = frame
-        cv.primaryHeight = OverlayCoords.primaryHeight()
+        cv.area = area
         p.contentView = cv
         self.panel = p
         self.canvas = cv
         self.tap = ModeKeyTap(
             GridKeys(
-                frame: initialFrame ?? frame, maxDepth: maxDepth,
+                frame: initialFrame ?? area.cgFrame, maxDepth: maxDepth,
                 cols: cols, rows: rows, labels: config.labels),
             cancelKey: config.hotkey.cancel,
             peekKey: config.overlay.peekKey,
