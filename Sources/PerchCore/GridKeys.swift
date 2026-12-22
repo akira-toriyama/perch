@@ -96,7 +96,7 @@ public struct GridKeys: KeyVocabulary {
             elements: Self.cells(of: frame, cols: cols, rows: rows),
             alphabet: labels.alphabet,
             prioritiseCenter: labels.prioritiseCenter,
-            screenSize: frame.size)
+            area: frame)
     }
 
     /// `cols` × `rows` cells of `frame`, row by row. The id marks a cell; it

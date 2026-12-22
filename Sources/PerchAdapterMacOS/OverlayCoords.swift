@@ -1,31 +1,32 @@
-// Screen-geometry helpers shared by every overlay surface
-// (`OverlayWindow`, `SearchMode`, future `--region` etc.).
-//
-// macOS exposes window/element geometry across two coordinate
-// systems that don't agree on Y direction OR on origin:
-//
-//   - Cocoa (NSView / NSWindow / NSScreen): Y-up, origin at
-//     bottom-left of the PRIMARY display
-//   - CG / AX (CGEvent / AXUIElement positions): Y-down, origin
-//     at top-left of the PRIMARY display
-//
-// AX delivers element positions in CG coords; we paint into an
-// `isFlipped = true` canvas covering a Cocoa-coord panel. The
-// helpers here capture the conversion glue so it lives in exactly
-// one place — every overlay just calls `OverlayCoords.unionFrame()`
-// + `OverlayCoords.primaryHeight()` at show() time and applies the
-// `canvasCGTopY` documented in `OverlayCoords.canvasY(forCG:in:primaryHeight:)`.
+// What the overlays and the AX walk need to know about the displays. This file
+// reads `NSScreen`; the conversion between AppKit coordinates (y up from the
+// bottom-left corner of the primary display) and CG coordinates (y down from
+// its top-left corner) is sill's ScreenCoords.
 
 import AppKit
 import CoreGraphics
+import PerchCore
+import ScreenCoords
 
-enum OverlayCoords {
+public enum OverlayCoords {
 
-    /// Union of every connected screen's frame in Cocoa global
-    /// coordinates. Use this for the overlay panel's frame — a
-    /// pill for a window on a secondary display needs canvas
-    /// pixels to land on, and `NSScreen.main.frame` alone doesn't
-    /// cover them.
+    /// The union of all displays, for a panel. `NSScreen.main` alone would leave
+    /// no pixels for the pill of a window on another display. Read it each time
+    /// a panel is shown, because displays come and go.
+    static func area() -> OverlayArea {
+        OverlayArea(appKitFrame: unionFrame(), primaryHeight: primaryHeight())
+    }
+
+    /// The CG frame of the display that has the focused window.
+    public static func focusedDisplayFrame() -> CGRect? {
+        NSScreen.main.map { cgRect(fromAppKit: $0.frame, primaryHeight: primaryHeight()) }
+    }
+
+    /// The same without the menu bar and a Dock that is not hidden.
+    static func focusedVisibleFrame() -> CGRect? {
+        NSScreen.main.map { cgRect(fromAppKit: $0.visibleFrame, primaryHeight: primaryHeight()) }
+    }
+
     static func unionFrame() -> CGRect {
         let screens = NSScreen.screens
         guard var u = screens.first?.frame else {
@@ -35,36 +36,14 @@ enum OverlayCoords {
         return u
     }
 
-    /// Height of the screen at Cocoa origin (0, 0) — that's the
-    /// "primary" screen CG global coords are anchored to. Falls
-    /// back to `NSScreen.main`'s height, then 0. Required for the
-    /// Y-axis side of the AX → canvas conversion below.
-    static func primaryHeight() -> CGFloat {
-        NSScreen.screens
-            .first(where: { $0.frame.origin == .zero })?.frame.height
-            ?? NSScreen.main?.frame.height ?? 0
+    /// The display at the AppKit origin, which both coordinate systems hang off.
+    /// `NSScreen.main` is another one while the focused window is elsewhere.
+    static func primaryScreen() -> NSScreen? {
+        NSScreen.screens.first { $0.frame.origin == .zero } ?? NSScreen.main
     }
 
-    /// Convert a CG global position (top-left primary) to a
-    /// canvas-local position for an `isFlipped = true` view that
-    /// covers `unionFrame` in Cocoa coords.
-    ///
-    ///   canvas_x = CG_x − unionFrame.minX
-    ///   canvas_y = CG_y − (primaryHeight − unionFrame.maxY)
-    ///
-    /// When the primary IS the topmost screen, `primaryHeight −
-    /// unionFrame.maxY` is 0 and the formula collapses to the
-    /// single-screen identity — so this is a strict superset of
-    /// the trivial case.
-    static func canvasLocal(
-        cg point: CGPoint,
-        unionFrame: CGRect,
-        primaryHeight: CGFloat
-    ) -> CGPoint {
-        let topY = primaryHeight - unionFrame.maxY
-        return CGPoint(
-            x: point.x - unionFrame.minX,
-            y: point.y - topY)
+    static func primaryHeight() -> CGFloat {
+        primaryScreen()?.frame.height ?? 0
     }
 
     /// Compact `(x,y W×H)` formatter for the diagnostic log so

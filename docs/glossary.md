@@ -219,6 +219,13 @@ The **only UI surface** that draws hints. A two-layer canvas: an `NSPanel`
 - Location: [`Sources/PerchAdapterMacOS/OverlayWindow.swift`](../Sources/PerchAdapterMacOS/OverlayWindow.swift)
 - **Don't call it:** hint hud, overlay panel
 
+### OverlayArea
+The rectangle that an overlay covers, which is the union of every display. It
+holds the rectangle in AppKit coordinates (`appKitFrame`, for the panel) and in
+CG coordinates (`cgFrame`, for AX elements, grid cells and clicks).
+- Location: [`Sources/PerchCore/OverlayArea.swift`](../Sources/PerchCore/OverlayArea.swift)
+- **Don't call it:** screen rect, union frame (that is `appKitFrame` alone)
+
 ### pill
 The **small rounded card** representing one [[label]]. The 10pt corner radius
 is drawn with `NSBezierPath(roundedRect:xRadius:yRadius:)` (layer-level
@@ -509,16 +516,15 @@ step binding.
 - **Don't call it:** mouse keys, arrow cursor (OK as the generic term)
 
 ### VisionHints (overlay --vision)
-Issue #73 (M5). The **final AX-bypass layer**. OCRs the main display with
+Issue #73 (M5). The **final AX-bypass layer**. OCRs the primary display with
 Apple Vision's `VNRecognizeTextRequest` and turns each recognized text region
 into a `UIElement` (id `"vision:<x>:<y>"`, role `"VisionText"`, frame = the
 bounding box). Dispatch is a CGEvent centroid click (the same side-table-free
 scheme as the emoji path — coordinates are encoded in the id itself). Needs
 the Screen Recording TCC; when not granted, `CGDisplayCreateImage` returns nil
 → an empty enumeration as a silent fallback. Latency 100–400ms on Apple
-Silicon, `.fast` recognition. The coordinate transform is (1) Vision
-normalized 0..1 bottom-left → (2) pixel top-left flip → (3) point conversion
-via backingScale — all three stages are required.
+Silicon, `.fast` recognition. `VisionCoords` turns Vision's boxes (fractions of
+the display, y up from its bottom edge) into CG frames.
 - **Don't call it:** ocr hints, vision overlay (OK as the generic term)
 
 ### GridMode (coordinate grid)

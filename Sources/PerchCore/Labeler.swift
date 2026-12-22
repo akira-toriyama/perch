@@ -22,12 +22,14 @@ import Foundation
 
 public enum Labeler {
     /// Assign a hint key sequence to every element in `elements`.
-    /// Returns hints in the same order as inputs.
+    /// Returns hints in the same order as inputs. With `prioritiseCenter`
+    /// the first letters go to the elements nearest the centre of `area`,
+    /// which is in the coordinates of the elements' frames.
     public static func assign(
         elements: [UIElement],
         alphabet: String,
         prioritiseCenter: Bool,
-        screenSize: CGSize
+        area: CGRect
     ) -> [Hint] {
         guard !elements.isEmpty, !alphabet.isEmpty else { return [] }
         let chars = Array(alphabet)
@@ -35,13 +37,13 @@ public enum Labeler {
 
         // Order to assign letters in: center-first when configured,
         // else preserve enumeration order. Center-first scores by
-        // squared distance from the screen midpoint so the most
+        // squared distance from the centre of `area` so the most
         // prominent element gets the first alphabet letter (the home
         // row).
         let ordered: [(idx: Int, element: UIElement)]
         if prioritiseCenter {
-            let cx = screenSize.width / 2
-            let cy = screenSize.height / 2
+            let cx = area.midX
+            let cy = area.midY
             ordered = elements.enumerated()
                 .map { (idx: $0.offset, element: $0.element) }
                 .sorted { lhs, rhs in

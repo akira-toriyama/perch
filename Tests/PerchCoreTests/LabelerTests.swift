@@ -19,7 +19,7 @@ final class LabelerTests: XCTestCase {
         let hints = Labeler.assign(
             elements: elements, alphabet: "abcde",
             prioritiseCenter: false,
-            screenSize: CGSize(width: 1000, height: 1000))
+            area: CGRect(x: 0, y: 0, width: 1000, height: 1000))
         XCTAssertEqual(hints.map(\.keys), ["a", "b", "c"])
     }
 
@@ -39,7 +39,7 @@ final class LabelerTests: XCTestCase {
         let hints = Labeler.assign(
             elements: elements, alphabet: alphabet,
             prioritiseCenter: false,
-            screenSize: CGSize(width: 1000, height: 1000))
+            area: CGRect(x: 0, y: 0, width: 1000, height: 1000))
         XCTAssertEqual(hints.count, n)
         let singles = Set(hints.map(\.keys).filter { $0.count == 1 })
         let twoLetterPrefixes = Set(
@@ -66,7 +66,7 @@ final class LabelerTests: XCTestCase {
         let hints = Labeler.assign(
             elements: elements, alphabet: "asd",
             prioritiseCenter: true,
-            screenSize: CGSize(width: 1000, height: 1000))
+            area: CGRect(x: 0, y: 0, width: 1000, height: 1000))
         // The center element (index 1) should get the first letter
         // 'a' even though it's not first in the input order.
         XCTAssertEqual(hints[1].keys, "a")
@@ -79,7 +79,7 @@ final class LabelerTests: XCTestCase {
         let hints = Labeler.assign(
             elements: elements, alphabet: "asdfj",
             prioritiseCenter: false,
-            screenSize: CGSize(width: 1000, height: 1000))
+            area: CGRect(x: 0, y: 0, width: 1000, height: 1000))
         let aMatches = Labeler.filter(hints: hints, prefix: "a")
         XCTAssertEqual(aMatches.count, 1)
         XCTAssertEqual(Labeler.resolve(hints: hints, keys: "a")?.keys, "a")
@@ -92,7 +92,7 @@ final class LabelerTests: XCTestCase {
         let hints = Labeler.assign(
             elements: [], alphabet: "asdf",
             prioritiseCenter: true,
-            screenSize: CGSize(width: 800, height: 600))
+            area: CGRect(x: 0, y: 0, width: 800, height: 600))
         XCTAssertTrue(hints.isEmpty)
     }
 
@@ -102,7 +102,7 @@ final class LabelerTests: XCTestCase {
         let hints = Labeler.assign(
             elements: mk(3), alphabet: "",
             prioritiseCenter: false,
-            screenSize: CGSize(width: 800, height: 600))
+            area: CGRect(x: 0, y: 0, width: 800, height: 600))
         XCTAssertTrue(hints.isEmpty)
     }
 
@@ -116,7 +116,7 @@ final class LabelerTests: XCTestCase {
             elements: elements,
             alphabet: "asdfjklghqweruiopzxcvbnm",
             prioritiseCenter: false,
-            screenSize: CGSize(width: 1920, height: 1080))
+            area: CGRect(x: 0, y: 0, width: 1920, height: 1080))
         XCTAssertEqual(hints.count, 100)
         let keys = Set(hints.map(\.keys))
         XCTAssertEqual(keys.count, 100, "expected all labels unique")
@@ -130,7 +130,7 @@ final class LabelerTests: XCTestCase {
         let hints = Labeler.assign(
             elements: mk(3), alphabet: "asd",
             prioritiseCenter: false,
-            screenSize: CGSize(width: 800, height: 600))
+            area: CGRect(x: 0, y: 0, width: 800, height: 600))
         XCTAssertTrue(Labeler.filter(hints: hints, prefix: "z").isEmpty)
         // An empty prefix passes everything through — useful for the
         // "fresh overlay, nothing typed yet" state.

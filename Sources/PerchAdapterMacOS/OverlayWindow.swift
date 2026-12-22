@@ -50,9 +50,9 @@ public final class OverlayWindow {
         // has a canvas-local X past the main screen's width — if
         // the canvas only covered main, that pill would fall off
         // the right edge. The union panel is the only honest fit.
-        let frame = OverlayCoords.unionFrame()
+        let area = OverlayCoords.area()
         let p = NSPanel(
-            contentRect: frame,
+            contentRect: area.appKitFrame,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false)
@@ -68,10 +68,9 @@ public final class OverlayWindow {
         ]
 
         let cv = OverlayCanvas(
-            frame: NSRect(origin: .zero, size: frame.size),
+            frame: NSRect(origin: .zero, size: area.appKitFrame.size),
             config: config)
-        cv.unionFrame = frame
-        cv.primaryHeight = OverlayCoords.primaryHeight()
+        cv.area = area
         p.contentView = cv
         self.panel = p
         self.canvas = cv
@@ -90,14 +89,12 @@ public final class OverlayWindow {
 
         // Re-evaluate the screen union every show() so a display
         // disconnect / reconnect between shows is reflected.
-        let union = OverlayCoords.unionFrame()
-        let primaryH = OverlayCoords.primaryHeight()
-        panel.setFrame(union, display: false)
-        canvas.frame = NSRect(origin: .zero, size: union.size)
-        canvas.unionFrame = union
-        canvas.primaryHeight = primaryH
-        log.line("overlay: union=\(OverlayCoords.rectString(union)) "
-                 + "primaryH=\(Int(primaryH)) "
+        let area = OverlayCoords.area()
+        panel.setFrame(area.appKitFrame, display: false)
+        canvas.frame = NSRect(origin: .zero, size: area.appKitFrame.size)
+        canvas.area = area
+        log.line("overlay: union=\(OverlayCoords.rectString(area.appKitFrame)) "
+                 + "primaryH=\(Int(OverlayCoords.primaryHeight())) "
                  + "screens=\(NSScreen.screens.count)")
 
         canvas.present(hints: hints, typed: "")

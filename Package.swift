@@ -75,7 +75,9 @@ let package = Package(
         // swift-toml-edit 3.x, sill <= 8.0.x requires 2.x — so the two lines
         // move TOGETHER or `swift package resolve` fails. Dependabot ignores
         // akira-toriyama/*, so nothing else will warn about this.
-        // Floor 10.3.0 = the first tag with `DaemonKit` (sill#249), the link
+        // Floor 10.5.0 = the first tag with `ScreenCoords` (sill#261), the
+        // conversion between CG and AppKit coordinates. 10.3.0 was the first
+        // with `DaemonKit` (sill#249), the link
         // between the daemon and its CLI (liveness by a locked
         // /tmp/perch.lock, the DNC post, the status file). 10.0.0 is the
         // CLIKit major (sill#246): perch's command line is one
@@ -83,7 +85,7 @@ let package = Package(
         // (sill#244), the config watcher PerchApp hot-reloads through;
         // `LogKit` (sill#210) is PerchCore's `log`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "10.4.0")),
+                 .upToNextMinor(from: "10.5.0")),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module PerchCore reads config with
         // (`Toml.parseFlat`); the module name is unchanged so `import Toml`
@@ -113,6 +115,9 @@ let package = Package(
                 // by PERCH_DEBUG) here, so every layer reaches it without
                 // crossing the layer rules.
                 .product(name: "LogKit", package: "sill"),
+                // ScreenCoords: a rect between CG and AppKit coordinates, for
+                // `OverlayArea`. It imports no AppKit.
+                .product(name: "ScreenCoords", package: "sill"),
             ]),
         .target(
             name: "PerchAdapterMacOS",
@@ -141,6 +146,9 @@ let package = Package(
                 // AppKit-side, so consumed ONLY here in the adapter; PerchCore
                 // stays pure (depends on `Palette` alone).
                 .product(name: "PaletteKit", package: "sill"),
+                // ScreenCoords: the frames that `OverlayCoords` reads from
+                // `NSScreen`, in the CG coordinates of the AX elements.
+                .product(name: "ScreenCoords", package: "sill"),
             ]),
         .target(name: "PerchAdapterTest", dependencies: ["PerchCore"]),
         .executableTarget(

@@ -298,10 +298,14 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   **`speechSynth` をローカル変数にしない** — synth が解放されると、発話が止まる。
 - **panel は、接続されているすべての NSScreen の和集合を覆う**。`NSScreen.main.frame` ではない。AX の位置は、主
   ディスプレイの左上を原点とする CG のグローバル座標で届くので、副ディスプレイにあるウィンドウの pill は、canvas の中での
-  X が主画面の幅を超える — canvas が主画面だけを覆っていたら、その pill は右端の外に落ちる。
-  `OverlayCanvas.pillRect(for:)` の変換は、和集合の原点と、主画面の上端と和集合の上端のずれの **両方** を計算に入れる:
-  `canvas_y = CG_y − (primaryHeight − unionFrame.maxY)`。主画面が一番上の画面で **ある** ときは、Y のずれが 0 になり、
-  単一画面の恒等式に戻る — だから、複数画面の経路は厳密な上位集合である。
+  X が主画面の幅を超える — canvas が主画面だけを覆っていたら、その pill は右端の外に落ちる。ただし、macOS は 1 枚の
+  panel を 1 つの画面にしか描かないので、残りの画面の pill は見えない（[docs/capabilities.md](docs/capabilities.md) の
+  9 節）。
+- **AppKit の座標と CG の座標は、1 画面では同じ値になるので、取り違えても手元では気付かない。** 画面の範囲は
+  `OverlayArea`（[Sources/PerchCore/OverlayArea.swift](Sources/PerchCore/OverlayArea.swift)）で渡す: panel には
+  `appKitFrame`、AX の要素・grid のセル・クリックには `cgFrame` を使う。`NSScreen` から読むのは `OverlayCoords` だけで、
+  変換には主画面の高さを渡す。`NSScreen.main` は focus のあるウィンドウの画面なので、その高さを渡さない。Y の反転を手で
+  書かない（sill の `ScreenCoords` を使う）。
 - **blur の mask の座標系は、canvas の座標系では *ない* — そこへ渡すときは Y を明示的に反転する。** `OverlayCanvas` は
   `isFlipped = true`（原点は左上）。下にある `NSVisualEffectView` は反転して **いない** ので、その `CALayer` の mask は
   左下を原点とする上向きの Y を使う。canvas の反転した pill の矩形をそのまま mask の path に渡すと、すりガラスが黙って
@@ -382,10 +386,8 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   は、**文字が何と書いてあるか** で選ぶ — Apple Vision の `VNRecognizeTextRequest` が、主ディスプレイのキャプチャに OCR を
   かけ、認識した文字列ごとに `UIElement` を 1 つ出す。dispatch は、認識した重心での、合成した `CGEvent` のマウスクリック
   （AX の対象は無い — grid と同じ）。結果の id はクリックの点を直接 encode する（`"vision:<x>:<y>"`）ので、dispatch に
-  side-table は要らない。**座標の pipeline**: Vision の `boundingBox` は、左下を原点として正規化されている（0..1）。3 段の
-  変換で、クリックが正しい場所に届く — 画像のピクセルの大きさを掛ける → Y を左上原点に反転する →
-  `screen.backingScaleFactor` で割る（HiDPI）。どれか 1 段でも飛ばすと、pill は誤った場所に行く。理由は
-  `enumerateVision()` の doc に書いてある。**画面収録の TCC の許可** が要る。許可が無いと `CGDisplayCreateImage` は nil を
+  side-table は要らない。Vision の `boundingBox` は、左下を原点とする画面に対する割合（0..1）で、`VisionCoords` が CG の
+  frame に変える。**画面収録の TCC の許可** が要る。許可が無いと `CGDisplayCreateImage` は nil を
   返す。log を出して空を返すので、オーバーレイは crash せずに黙って消える。遅延は 1 回の呼び出しにつき 100-400ms —
   意図して使う `overlay --vision` の fallback としては許せるが、既定の経路にはできない。
   **vision の結果を hint の walker に統合しようとしない** — 遅延の性質も dispatch の経路も違い、混ぜると pipeline が
@@ -672,7 +674,7 @@ perch の API とアーキテクチャの決定に影響した外部の資料。
   [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)。perch が使うもの: `Palette`（theme の
   カタログ） / `PaletteKit`（spec → `NSColor` の resolver） / `Effects`（枠の cycle） / `CLIKit`（コマンドラインの文法） /
   `ConfigSchema`（taplo の schema） / `LogKit`（logger の `log`） / `FileWatch`（設定の hot reload） / `DaemonKit`（daemon と
-  その CLI をつなぐ link: lock、DNC の post、status ファイル）。
+  その CLI をつなぐ link: lock、DNC の post、status ファイル） / `ScreenCoords`（CG の座標 ⇔ AppKit の座標）。
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** — family で唯一の TOML 実装（`Toml` module、toml_edit の
   Swift への移植）。perch は config.toml の解析に使う。
 
