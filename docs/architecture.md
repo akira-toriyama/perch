@@ -151,7 +151,7 @@ assigns one or two-letter labels from a configurable alphabet:
   can never momentarily collide with a single-letter label.
 
 The disjoint invariant is the same trick Vimium uses (see
-References → Inspiration in [CLAUDE.md](../CLAUDE.md)).
+参考資料 → 着想 in [CLAUDE.md](../CLAUDE.md)).
 
 With `prioritise-center = true`, elements closer to the screen
 midpoint get the earlier (home-row) letters. The reorder only
