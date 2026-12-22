@@ -680,7 +680,7 @@ perch の API とアーキテクチャの決定に影響した外部の資料。
   [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)。perch が使うもの: `Palette`（theme の
   カタログ） / `PaletteKit`（spec → `NSColor` の resolver） / `Effects`（枠の cycle） / `CLIKit`（コマンドラインの文法） /
   `ConfigSchema`（taplo の schema） / `LogKit`（logger の `log`） / `FileWatch`（設定の hot reload） / `DaemonKit`（daemon と
-  その CLI をつなぐ link: lock、DNC の post、status ファイル）。
+  その CLI をつなぐ link: lock、DNC の post、status ファイル） / `ScreenCoords`（CG の座標 ⇔ AppKit の座標）。
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** — family で唯一の TOML 実装（`Toml` module、toml_edit の
   Swift への移植）。perch は config.toml の解析に使う。
 
