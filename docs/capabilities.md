@@ -207,7 +207,7 @@ Both must start and pass the VM gate after the migration.
 
 | Path | Builds | Notes |
 |---|---|---|
-| `brew install akira-toriyama/tap/perch` | `swift build -c release` → `Perch.app` in the keg, `perch` linked into `bin` | assembled by [the formula](https://github.com/akira-toriyama/homebrew-tap/blob/main/Formula/perch.rb), not by `package.sh`; signed with the local identity, else ad hoc with a warning |
+| `brew install akira-toriyama/tap/perch` | `swift build -c release` → `Perch.app` in the keg, `perch` linked into `bin` | assembled by [the formula](../packaging/homebrew/perch.rb), not by `package.sh`; signed ad hoc |
 | `./package.sh` | `Perch.app` (`com.perch.perch`) | what `./run.sh --release` and the capsule profile build |
 | `./package.sh --dev` | `Perch-dev.app` (`com.perch.perch.dev`) | what `./run.sh` builds; its Accessibility grant is separate |
 
