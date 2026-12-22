@@ -250,9 +250,9 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   `[overlay.sound].match / unmatch / activate` を鳴らす。macOS のシステムサウンドの名前か、`~/foo.mp3` の形の path を
   受け付ける（チルダを展開し、AVFoundation で decode する — mp3 / m4a / wav / aiff）。空か `"none"` で無音になる。
 - **theme の上書き（CLI の session）**（PR #96）: `perch overlay --theme NAME` は `theme:<name>` の IPC を送る。
-  Controller は `themeOverride: String?` に保存し、source / overlay / sound に渡すたびに
-  `PerchConfig.withTheme(_:customName:)` で実効の設定を作り直す。`daemon --reload` か、空の `overlay --theme ''` で
-  消える。CLI の面で値を取るただ 1 つの flag（単独で使える modifier。空白で区切り、`--theme=NAME` とは決して書かない）。
+  `LiveConfig`（[Sources/PerchCore/LiveConfig.swift](Sources/PerchCore/LiveConfig.swift)）が上書きを重ねた設定を持ち、
+  `Controller` はそれだけを source / overlay / sound と各 mode に渡す。上書きの無いファイルの値は `LiveConfig` の private で、
+  外に出さない。`daemon --reload` か、空の `overlay --theme ''` で消える。CLI の面で値を取るただ 1 つの flag（単独で使える modifier。空白で区切り、`--theme=NAME` とは決して書かない）。
 - **キーボードの捕捉には `KeyTap`（CGEventTap）を使い**、`NSEvent.addLocalMonitorForEvents` は使わない。この module の
   最初の試みは、local monitor と、オーバーレイが出ている間だけ自分のプロセスを key にする一時的な
   `NSApp.activate(...)` を使っていた。キーの捕捉はできたが、focus が下のアプリから **離れた** — ユーザーはそれを「focus
@@ -341,8 +341,11 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
 
 - **どの mode も `ModeSession`**
   （[Sources/PerchAdapterMacOS/ModeSession.swift](Sources/PerchAdapterMacOS/ModeSession.swift)）で、1 回の起動につき
-  1 つ作り、使い回さない。`Controller` が持つのは今の mode 1 つだけなので、mode は **互いに排他的** になる。mode ごとの
-  optional を `Controller` に足さない。共有の `stop()` は、`close()` の **後に** tap を外す。この順を変えない: `DragMode` の
+  1 つ作り、使い回さない。出ている mode を持つのは `CurrentMode`
+  （[Sources/PerchAdapterMacOS/CurrentMode.swift](Sources/PerchAdapterMacOS/CurrentMode.swift)）で、1 つしか持たないので、mode は
+  **互いに排他的** になる。hotkey、CLI の verb、chord `g`、Cmd+Shift の入り直しは、どれも `CurrentMode.enter` を通る: 出ている
+  mode と同じ verb はそれを終わらせ、違う verb は切り替える。見分けるのは verb で、mode の class ではない（`--menu` と
+  `--windows` はどちらも `SearchMode`）。排他や切り替えの分岐を `Controller` に書かない。共有の `stop()` は、`close()` の **後に** tap を外す。この順を変えない: `DragMode` の
   `close()` は mouse のボタンを放し、ボタンが押されている間はキーをアプリに届かせない。
 - **`ScrollMode` と `SearchMode` は `HintMode` と並列の mode**。この 2 つがあるのは、hint mode の
   「ラベルを打ってクリックする」UX に越えられない限界があるため: scroll はラベルを選ぶ形では表せず、クリックできるものが
@@ -356,14 +359,14 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
 - **regional mode（issue #34）** は hint mode の変種で、並列の mode のオブジェクトではない。
   `UIElementSource.enumerateRegions()` は、同じ AX tree を別の `WalkPolicy`（`regionalRoles` の許可リスト、枠の下限は
   既定で 200×100 — ユーザーが `[regional].min-width` / `min-height` で調整できる、`requirePress = false`）で walk し、
-  `Controller.runHintFlow(…)` が、その結果を既存のラベル付け / オーバーレイ / dispatch の pipeline に流す。action mode の
+  `Controller.enterHints(…)` が、その結果を既存のラベル付け / オーバーレイ / dispatch の pipeline に流す。action mode の
   修飾キーはそのまま効く — Cmd → copyTitle が代表的な用途（「この記事の題をクリップボードにコピーする」）。入口は CLI の
   `perch overlay --regional` だけで、Carbon の hotkey は無い（ユーザーが Karabiner / skhd / Raycast につなぐ）。
-  **共有の `runHintFlow` が、今後の「列挙は別、pipeline は同じ」mode のための正しい継ぎ目** — 新しい種類のたびに
+  **共有の `enterHints` が、今後の「列挙は別、pipeline は同じ」mode のための正しい継ぎ目** — 新しい種類のたびに
   オーバーレイの経路を分岐させない。
 - **menu mode（issue #52）** は `SearchMode` の変種 — filter と KeyTap は同じで、列挙（`enumerateMenu()` が
   `kAXMenuBarAttribute` を再帰的に walk する）と `SearchRenderMode`（枠の上の pill ではなく `.verticalList`。menu の項目
-  は、開くまで画面上の枠を持たないため）が違う。`Controller.startSearchSession(…)` が、`overlay --search` と
+  は、開くまで画面上の枠を持たないため）が違う。`Controller.enterSearch(…)` が、`overlay --search` と
   `overlay --menu` の共有の継ぎ目。今後の検索系の mode（ウィンドウの切り替え、emoji の選択）は、SearchMode を分岐させずに
   そこへ差し込む。menu の項目の dispatch は、ほかのすべてと同じ `AXUIElementPerformAction(kAXPressAction)` — menu 専用の
   IPC は無い。
@@ -405,7 +408,7 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
 - **grid での hold-to-peek**（PR #87）: `[overlay].peek-key`（既定 `"space"`）は、`overlay --grid` / `overlay --rgrid` でも
   働く。Space が以前持っていた「今の深さの中央をクリックする」役割は、`Return` / `KeypadEnter` だけに移したので、peek が
   確定クリックのショートカットを隠すことはない。
-- **ウィンドウの切り替え（issue #54）** も `SearchMode` の変種 — 共有の `startSearchSession` という同じ継ぎ目を使い、
+- **ウィンドウの切り替え（issue #54）** も `SearchMode` の変種 — 共有の `enterSearch` という同じ継ぎ目を使い、
   `enumerateWindows()` が `NSWorkspace.runningApplications` → 各 pid の `AXUIElementCreateApplication` →
   `kAXWindowsAttribute` と walk する。hint mode / menu mode と違う、adapter だけの癖が 2 つある:
   - **dispatch は役割で分かれる。** `AXUIElementSource.act(id:as:)` は `kAXRoleAttribute == "AXWindow"` を確かめ、
@@ -532,8 +535,7 @@ Perch.app / Perch-dev.app に署名するので、TCC は許可を変わらな�
 - **`overlay --activate` / `overlay --scroll` / `overlay --search` / `overlay --cancel` は、グローバルな hotkey を CLI に
   映したもの** で、`daemon --reload` と同じ DNC の channel で送る。これがあるので、perch に組み込みの Carbon の hotkey を手放さずに、
   Karabiner / skhd / Raycast の script コマンドから 3 つの mode のどれでも起動でき、shell script からの起動も安く済む。どれも
-  入口と対称で、mode が出ている間の 2 度目の呼び出しは cancel になる（`overlay --cancel` と同じ経路）。3 つの mode はすべて
-  **互いに排他的** — ほかが出ている間にどれかに入ると、`Controller` がまず先のものを片付ける。
+  入口と対称で、mode が出ている間の 2 度目の呼び出しは cancel になる（`overlay --cancel` と同じ経路）。
   これらを 2 つ目の IPC の仕組みに分けて流さない — 観測者は `installControlObserver` 1 つだけ。
 - **daemon とその CLI は `PerchApp.link` で出会う**。sill の `DaemonKit.DaemonLink`
   （[Sources/PerchApp/Control.swift](Sources/PerchApp/Control.swift)、sill の `docs/daemon-link.md`）である。生存の確認は lock で
@@ -640,7 +642,7 @@ perch の API とアーキテクチャの決定に影響した外部の資料。
 
 - [Swift 6 Migration Guide](https://www.swift.org/migration/documentation/migrationguide/)
   *(reviewed 2026-05-24)* — strict concurrency への移行のパターン（`Sendable`、`@MainActor` の isolation、移り方のパターン）。
-  `HotkeyMonitor` の Carbon の callback を `Controller.activate()` につなぐときに参照した（C の trampoline →
+  `HotkeyMonitor` の Carbon の callback を `Controller.run(.activate)` につなぐときに参照した（C の trampoline →
   `Task { @MainActor in ... }` で移るパターン）。
 - [Swift Package Manager docs](https://www.swift.org/documentation/package-manager/)
   *(reviewed 2026-05-24)* — `Package.swift` の manifest、target / product / test-target の宣言。module か test target を足すときに

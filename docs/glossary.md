@@ -192,12 +192,19 @@ keys that mean the same in every mode (cancel, peek, Ctrl) and answers each
 - **Don't call it:** key bindings, key map, key handler
 
 ### ModeSession
-**One mode that is up**: the protocol with the start and the stop that every
-mode shares. `Controller` holds at most one, which is what makes the modes
-mutually exclusive. The stop runs the mode's `close()` before it removes the
+**One activation of a mode**: the protocol with the start and the stop that
+every mode shares. The stop runs the mode's `close()` before it removes the
 tap.
 - Code: [`Sources/PerchAdapterMacOS/ModeSession.swift`](../Sources/PerchAdapterMacOS/ModeSession.swift)
 - **Don't call it:** mode controller, active mode object
+
+### CurrentMode
+**The mode that is up**, held with the `overlay` verb that entered it. It holds
+at most one [[ModeSession]], which makes the modes mutually exclusive. Its
+`enter` is the only way into a mode: the verb of the mode that is up ends it,
+and any other verb takes its place.
+- Code: [`Sources/PerchAdapterMacOS/CurrentMode.swift`](../Sources/PerchAdapterMacOS/CurrentMode.swift)
+- **Don't call it:** mode manager, mode switcher
 
 ### HintMode
 The [[ModeSession]] of one activation of hint, regional or vision mode. It
@@ -369,12 +376,9 @@ silently ignores it).
 The **session override** that swaps the theme dynamically via
 `perch overlay --theme <name>`. Accepts a built-in name or a
 [[custom palette]] name. Applies to every activation until cleared by
-`daemon --reload` or `overlay --theme ''` (empty). Controller's
-`themeOverride: String?` + `effectiveConfig()` +
-`PerchConfig.withTheme(_:customName:)` cooperate to rebuild the config
-snapshot dynamically only while the override is active.
-- Location: [`Sources/PerchApp/Controller.swift`](../Sources/PerchApp/Controller.swift)
-  `applyThemeOverride` / `effectiveConfig`
+`daemon --reload` or `overlay --theme ''` (empty). `LiveConfig` holds the
+config with the override applied, and every mode is given that one.
+- Location: [`Sources/PerchCore/LiveConfig.swift`](../Sources/PerchCore/LiveConfig.swift)
 - Use: temporarily switching to flashy mode for screencasts / presentations
 - **Don't call it:** runtime theme, theme flag
 
@@ -533,7 +537,7 @@ and recursive (`overlay --rgrid`, M4-β, default `[grid].max-depth = 3`,
 clamped 1..5). In recursive mode: pick a label → drill; when the depth budget
 runs out, terminal click. `space` / `Enter` go terminal from any depth;
 `Backspace` pops one level. One `GridMode` class covers both; Controller's
-`startGridSession(maxDepth:...)` is the seam.
+`enterGrid(_:maxDepth:frame:)` is the seam.
 - **Don't call it:** mouse grid, coordinate picker (OK as the generic term)
 
 ### EmojiPicker (emoji picker)

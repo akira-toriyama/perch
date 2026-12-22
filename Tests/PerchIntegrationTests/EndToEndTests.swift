@@ -69,7 +69,7 @@ final class EndToEndTests: XCTestCase {
 
     /// Regional hint mode (#34) — the protocol's default
     /// `enumerateRegions() = []` is what synthetic sources rely on
-    /// so `Controller.enterRegionalMode()` silently dismisses
+    /// so `overlay --regional` silently dismisses
     /// against a test fixture (mirroring the "no labelable
     /// elements" fallback for hint mode). A future synthetic
     /// fixture that wants real regional coverage can override.

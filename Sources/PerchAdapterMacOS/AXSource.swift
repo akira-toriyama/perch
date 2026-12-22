@@ -956,8 +956,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             // M5+ (#74) — Controller-level routing. The chord
             // arrives here so the switch stays exhaustive, but
             // the actual grid entry is wired in
-            // `Controller.runHintFlow`'s onResolve (where it has
-            // access to `enterNestedGridMode`). Return true so
+            // `Controller.enterNestedGrid(in:)`. Return true so
             // the dispatch log records a clean "ok" rather than
             // the no-live-element fallback. AXUIElementSource
             // doesn't own GridMode — that's a Controller resource.
