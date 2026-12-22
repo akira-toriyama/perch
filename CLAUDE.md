@@ -479,14 +479,18 @@ Perch.app / Perch-dev.app に署名するので、TCC は許可を変わらな�
 - **`setup-signing-cert.sh` は、鍵の partition list を `apple-tool:,apple:,codesign:` に広げる**。password は端末で尋ね、
   鍵に `apple:` が無いときだけ行う。`security import -A` は `apple-tool:` のままにするので、`codesign` が締め出される:
   ssh 越しでは `errSecInternalComponent`、GUI の session では SecurityAgent のダイアログが出て、LaunchAgent の build は
-  そこで止まったままになる。使える鍵では、黙って exit 0 でなければならない。capsule の `verify.sh` が、perch の profile を
-  verify するたびにこの script を無人で実行し、出力は log に入り、失敗すると実行が止まるため。Homebrew の formula も、install の
-  間に同じ方法で呼ぶ。端末が無いときに list の要る鍵があれば、message を出して exit 1 になり、formula は警告を出して ad-hoc
-  に戻る。`-l "perch Local Signing"` は重要: 無いと、keychain の署名用の鍵すべてに list が付く。password を誤ると exit 1 に
+  そこで止まったままになる。使える鍵では、何も変えずに exit 0。端末が無いときに list の要る鍵があれば、message
+  を出して exit 1 になる。この script を無人で呼ぶものは無い（capsule の profile は ad-hoc で build する）。
+  `-l "perch Local Signing"` は重要: 無いと、keychain の署名用の鍵すべてに list が付く。password を誤ると exit 1 に
   なり、何も変わらない。identity がある経路でも確かめるのは、このため。読み返すには、keychain を解錠した session で
   `security dump-keychain -a` を使う（施錠された keychain は `partition_id` の項目を見せない）。openssl は `-legacy` なしの
   `/usr/bin/openssl`: PATH のものは、script の出力が隠れたままその flag を拒む LibreSSL かもしれない。2026-11-08 に macOS 26.5
   で測った: Tart VM の login keychain（canon t-wc1c。chord の元のものは chord#237 / #238）。
+- **Homebrew の formula は、常に ad-hoc で署名する。** formula の中で `setup-signing-cert.sh` を呼ぶ形に戻さない: install は
+  login keychain に届かない。build の sandbox が keychain を拒み、`HOME` は一時 directory になる。どちらか 1 つだけでも script は
+  exit 1 になり、利用者が先に identity を作っておいても変わらない（2026-12-22 に Tart VM の macOS 26.5、Homebrew 7.0.22 で測定。
+  homebrew-tap#41）。formula は script を `share/perch/` に入れるだけで、利用者が端末で 1 回実行し、install と upgrade の
+  たびに `codesign` で署名し直す。手順は formula の caveats にある。
 - **`LSUIElement = true`** — Dock のアイコンも menubar の項目も無い。daemon は、hotkey が発火するまで見えないように作って
   ある。
 
