@@ -27,6 +27,7 @@ or by a fixture (`SyntheticUIElementSource` in
               │   PerchCore     │  pure logic:
               │                 │   - UIElement / Hint / HotkeyCombo
               │                 │   - Labeler (alphabet assignment)
+              │                 │   - ModeKeys (what a key does in a mode)
               │                 │   - TOML parser, PerchConfig
               │                 │   - UIElementSource protocol (the seam)
               │                 │  no AppKit / AX / Carbon
@@ -48,9 +49,11 @@ or by a fixture (`SyntheticUIElementSource` in
 │      pasteboard)      │         │                      │
 │   HotkeyMonitor       │         │                      │
 │     (Carbon hotkey)   │         │                      │
-│   KeyTap              │         │                      │
+│   KeyTap, ModeKeyTap  │         │                      │
 │     (CGEventTap for   │         │                      │
-│      keyDown capture) │         │                      │
+│      key capture)     │         │                      │
+│   HintMode            │         │                      │
+│     (labels → action) │         │                      │
 │   OverlayWindow       │         │                      │
 │     (NSPanel, hint    │         │                      │
 │      pills + frost)   │         │                      │
@@ -88,11 +91,10 @@ Labeler.assign(elements, alphabet,
                screenSize) → [Hint]      ← pure logic, fully tested
   │
   ▼
-overlay.show(hints) { resolved, action ← installs KeyTap
-    in                                   (CGEventTap),
-    source.act(id: resolved.element.id, orderFront panel,
-               as: action)               returns immediately
-}
+Controller.enter(HintMode(hints))     ← installs the tap
+  │                                     (CGEventTap), orders
+  │                                     the panel front,
+  │                                     returns immediately
   │
   ▼  user types "as"  (KeyTap swallows the keys; perch is
   │                    NEVER frontmost, so the target app
@@ -100,7 +102,7 @@ overlay.show(hints) { resolved, action ← installs KeyTap
   │                    resolving keystroke selects the action
   │                    mode — see "Action modes" below.)
   ▼
-Labeler.resolve(hints, "as") → Hint
+HintKeys.press(key) → .resolve(Hint)  ← pure logic, fully tested
   │
   ▼
 source.act("1234:7", as: action)
@@ -249,9 +251,8 @@ Raycast script commands) can drive any mode without giving up
 perch's built-in Carbon hotkey, and so shell-script triggers are
 cheap. **Every interactive mode is mutually exclusive** — hint /
 scroll / search / regional / menu / windows / emoji / grid /
-rgrid / nudge / drag / vision — Controller tears down whichever
-is active before starting a new one so the single session-level
-KeyTap installs cleanly.
+rgrid / nudge / drag / vision — because Controller holds one
+`ModeSession` and stops it before it starts the next one.
 
 `daemon --show` is one-way the other direction: DNC can't reply, so
 the daemon maintains a small status file at `/tmp/perch.status`
@@ -270,11 +271,33 @@ swallows the typed letters by returning `nil` from its callback
 without ever activating perch, so the target window stays key
 throughout the hint flow.
 
-Events with `Cmd` / `Ctrl` / `Option` held are intentionally **not**
-swallowed: the user can still `⌘Q` the focused app or `⌘Tab`
-away with the overlay up. The cancel key is configurable via
-`[hotkey].cancel` (default `"esc"`); the overlay resolves the
-name through `HotkeyMonitor.keyCode(for:)`.
+What a key does is decided in `PerchCore`, where it is tested without
+an event tap:
+
+```
+CGEvent ─ KeyTap ─→ KeyPress ─ ModeKeys ─→ KeyReply ─→ ModeSession.perform
+          (adapter)  (Core)     (Core)      (Core)      (adapter)
+```
+
+- `KeyPress` holds the key code, the modifiers, and two characters: `typed`,
+  which the held modifiers have changed, and `bare`, which the key types with
+  no modifier. A label or a command is matched by `bare`, since on a US layout
+  Option+`a` types `å` and Ctrl+`d` types a control character. Only a search
+  query takes `typed`. A search digit and the chord leader match by either: on
+  a French layout a digit needs Shift.
+- `ModeKeys` answers the keys that mean the same in every mode, in this order:
+  the cancel key, the peek key, then Ctrl. Ctrl with another key ends the mode
+  and reaches the app, unless the mode claims it, as scroll mode does for
+  Ctrl+`d` / `u` / `f` / `b`. Every other key goes to the mode's
+  `KeyVocabulary` (`HintKeys`, `SearchKeys`, `GridKeys`, `ScrollKeys`,
+  `NudgeKeys`, `DragKeys`).
+- `KeyReply` says what to perform and whether the app receives the key.
+
+`ModeKeyTap` installs the tap for one mode and resolves the key names of
+`[hotkey].cancel` and `[overlay].peek-key`. `ModeSession` is the start and the
+stop that every mode shares. Its stop calls the mode's `close()` before it
+removes the tap, so drag mode releases the mouse button while no key can reach
+the app.
 
 ## Multi-screen + display-coord conversion
 

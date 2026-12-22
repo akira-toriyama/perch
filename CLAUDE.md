@@ -51,10 +51,10 @@ top-level code では **ない**）。`PerchAppTests` の `@testable import Perc
   **bridge** — `perchThemeSpec` / `ThemeSelection` に、perch の pill の半透明度と、暗い pill 用の独自の
   `system` spec を加えたもの — と、`PillShape` / AppearEffect / MatchEffect / UnmatchEffect / BorderEffect /
   EffectIntensity / ModifierBadgeStyle）、`Labeler`、`Models`、`UIElementSource`、`SearchFilter`、`EmojiTable`、
-  プロセスの logger である `log`。`PerchAdapterMacOS` は OS を包む層（AX の列挙、Carbon RegisterEventHotKey、
-  NSPanel のオーバーレイ、AXPress、NSSound）で、それらの型が現れるのは **ここだけ**。`PerchAdapterTest` は、
-  ラベル付けを端から端までテストするための合成の対応物。層をまたぎたくなったら、それは必ず protocol が欠けている
-  ということ。
+  `ModeKeys` と mode ごとの `KeyVocabulary`（キーの意味）、プロセスの logger である `log`。`PerchAdapterMacOS` は
+  OS を包む層（AX の列挙、Carbon RegisterEventHotKey、NSPanel のオーバーレイ、AXPress、NSSound）で、それらの型が
+  現れるのは **ここだけ**。`PerchAdapterTest` は、ラベル付けを端から端までテストするための合成の対応物。層を
+  またぎたくなったら、それは必ず protocol が欠けているということ。
 - **静的な theme のカタログは `sill` から来る**（計画 atelier の共有 theming ライブラリ）。perch の中にカタログは
   持たない。`PerchCore` は、sill の純粋で AppKit を使わない `Palette` module（`ThemeSpec` / `paletteFor` /
   `FontKind` / `canonicalThemeNames`）に依存する — perch は family の「純粋な双子」であり、その module が facet の
@@ -262,12 +262,20 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   [Sources/PerchAdapterMacOS/KeyTap.swift](Sources/PerchAdapterMacOS/KeyTap.swift) を見る。
   **`NSApp.activate` と local monitor の組み合わせを再び入れない** — ユーザーがラベルを打ち終えるまで見えないことが、
   この daemon の要点である。
-- **cancel のキーは設定できる**。`[hotkey].cancel`（既定 `"esc"`）を使う。オーバーレイは
-  `HotkeyMonitor.keyCode(for:)` で名前 → keycode を解決し、未知の名前は黙って Esc に戻る。cancel のキーに修飾キーを
+- **キーの意味は `PerchCore` の純粋な状態機械が決める。** `ModeKeys`
+  （[Sources/PerchCore/ModeKeys.swift](Sources/PerchCore/ModeKeys.swift)）が、どの mode でも同じ意味のキーを
+  cancel → peek → Ctrl の順に扱い、残りを mode ごとの `KeyVocabulary`（`HintKeys` / `SearchKeys` / `GridKeys` /
+  `ScrollKeys` / `NudgeKeys` / `DragKeys`）に渡す。adapter の mode は、返ってきた action を実行するだけにする。キーの分岐を
+  adapter に書かない — tap の中の分岐には test が届かない。
+- **ラベルとコマンドは `KeyPress.bare` で照合し、`typed` を使うのは検索語への入力だけ。** `typed` は修飾キーで変わった文字で、
+  US 配列の Option+`a` は `å`、Shift+`1` は `!`、Ctrl+`d` は制御文字になる。数字で選ぶキーと chord の leader だけは両方を見る:
+  フランス語の配列では数字に Shift が要り、leader には Shift の要る文字も書ける。
+- **cancel のキーは設定できる**。`[hotkey].cancel`（既定 `"esc"`）を使う。`ModeKeyTap` が
+  `HotkeyMonitor.keyCode(for:)` で名前 → keycode を解決し、未知の名前は log を出して Esc に戻る。cancel のキーに修飾キーを
   使えないのは意図どおり — 裸のキーにすることで、cancel の面が起動の hotkey と分かれる。
-- **cancel のキーは cancel する。文字でないキーも cancel する。一致しない文字も cancel する。** 3 つの経路はすべて、同じ
-  `onCancel()` の分岐を通る。「親切に」文字でないキーを no-op として扱わない — modal なオーバーレイで入力に無反応なのは
-  最悪の UX である（ユーザーは `J` を打ち、何も起きず、理由がまったく分からない）。
+- **hint mode では、cancel のキーも、文字でないキーも、一致しない文字も cancel する。** 後の 2 つは、赤い点滅
+  （`HintKeys.Action.miss`）の後に終わる。「親切に」文字でないキーを no-op として扱わない — modal なオーバーレイで入力に
+  無反応なのは最悪の UX である（ユーザーは `J` を打ち、何も起きず、理由がまったく分からない）。
 - **修飾キーを押したままの文字は、cancel ではなく action mode を選ぶ。** 解決の打鍵の間に Cmd / Alt / Shift を押して
   いると、既定の `.press` の代わりに、`HintAction`（それぞれ `.copyTitle` / `.focus` / `.rightClick`）を通る。
   **Cmd + Shift = `.pressContinuous`** — AX の dispatch は `.press` と同じだが、発火の直後に Controller が hint mode に
@@ -277,11 +285,11 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   `HintAction(flags:)` で、hint mode、search mode、修飾キーの badge がそれを呼ぶ。今も cancel になる修飾キーは
   Ctrl だけ — ユーザー自身のショートカット（Ctrl-C など）のために空けてあり、システムの割り当ては動き続ける。
 - **chord を後置する action mode（issue #57）** は、上の修飾キーによる dispatch の代わりに選べる方式。
-  `[chord].leader` が空でなければ、裸の解決は `OverlayWindow.enterChordWait(hint:)` に入る: panel は orderOut し、
-  KeyTap は入ったままで、`[chord].timeout-ms` の timer が動き出す。`,c|o|u|s` は `.copyTitle` / `.revealInFinder` /
+  `[chord].leader` が空でなければ、裸の解決は `HintKeys` の chord の待ちに入る: 選ばれた pill だけが残り、
+  tap は入ったままで、`HintMode` が `[chord].timeout-ms` の時計を動かす。`,c|o|u|s` は `.copyTitle` / `.revealInFinder` /
   `.copyURL` / `.speakTitle` で確定する。timeout とほかのキーは `.press` で確定する。Esc は全体を中止する。
   **既定は leader が空 → chord mode は OFF** なので、裸の解決の UX は軽快なまま — 使うには設定を変えるだけでよい。chord
-  の state machine は **OverlayWindow（hint mode）だけ** にある。search mode の変種（`overlay --search` /
+  の state machine は **`HintKeys`（hint mode）だけ** にある。search mode の変種（`overlay --search` /
   `overlay --menu` / `overlay --windows` / `overlay --emoji`）は、修飾キーだけの対応を保つ。本当の需要が無いのに、chord
   をそちらへ広げない — 数字で選ぶ UX（`1-9`）が、複数の操作に切り替える場合をすでに覆っている。新しい action は
   `AXUIElementSource.act(...)` で dispatch する: `.copyURL` は `kAXURLAttribute` を読む（NSURL か NSString — 両方を
@@ -331,8 +339,12 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
 
 ### scroll mode・search mode・regional mode・menu mode・ウィンドウの切り替え・emoji の選択・grid mode・vision の hint
 
-- **`ScrollMode` と `SearchMode` は `OverlayWindow` と並列** — それぞれが自前の KeyTap と（search では）NSPanel を持ち、
-  hint mode とは **互いに排他的**。`Controller.cancel()` が、動いているものを片付ける。この 2 つがあるのは、hint mode の
+- **どの mode も `ModeSession`**
+  （[Sources/PerchAdapterMacOS/ModeSession.swift](Sources/PerchAdapterMacOS/ModeSession.swift)）で、1 回の起動につき
+  1 つ作り、使い回さない。`Controller` が持つのは今の mode 1 つだけなので、mode は **互いに排他的** になる。mode ごとの
+  optional を `Controller` に足さない。共有の `stop()` は、`close()` の **後に** tap を外す。この順を変えない: `DragMode` の
+  `close()` は mouse のボタンを放し、ボタンが押されている間はキーをアプリに届かせない。
+- **`ScrollMode` と `SearchMode` は `HintMode` と並列の mode**。この 2 つがあるのは、hint mode の
   「ラベルを打ってクリックする」UX に越えられない限界があるため: scroll はラベルを選ぶ形では表せず、クリックできるものが
   数百あるアプリ（Xcode、Logic）ではアルファベットが足りない。
 - **scroll mode は、focus のあるウィンドウに向けて `CGEvent.scrollWheelEvent` のイベントを合成する**。perch は focus を
@@ -376,7 +388,7 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   **vision の結果を hint の walker に統合しようとしない** — 遅延の性質も dispatch の経路も違い、混ぜると pipeline が
   混乱する。
 - **grid mode（issue #66 / M4-α）** は、hint mode に見えない UI（Figma の canvas、Photoshop、web の `<canvas>`、独自描画の
-  view）のための、**AX を明示的に迂回する fallback**。自前の KeyTap と NSPanel を持ち（`SearchMode` / `ScrollMode` と同じ
+  view）のための、**AX を明示的に迂回する fallback**。自前の NSPanel を持ち（`SearchMode` と同じ
   形）、画面の和集合をセルに分け、合成した `UIElement`（id は `"grid:<r>:<c>"`、役割は `"GridCell"`）を既存の
   `Labeler.assign(...)` に流すので、アルファベットは hint mode と一致する。**dispatch は `CGEvent` のマウスイベント** で、
   `AXUIElementSource.act(...)` では **ない** — セルには AX の対象が無い。カーソルは目に見えて **飛ぶ**。これは受け入れた
@@ -521,7 +533,7 @@ Perch.app / Perch-dev.app に署名するので、TCC は許可を変わらな�
   映したもの** で、`daemon --reload` と同じ DNC の channel で送る。これがあるので、perch に組み込みの Carbon の hotkey を手放さずに、
   Karabiner / skhd / Raycast の script コマンドから 3 つの mode のどれでも起動でき、shell script からの起動も安く済む。どれも
   入口と対称で、mode が出ている間の 2 度目の呼び出しは cancel になる（`overlay --cancel` と同じ経路）。3 つの mode はすべて
-  **互いに排他的** — ほかが出ている間にどれかに入ると、まず先のものを片付けるので、session の段の 1 つの KeyTap がきれいに入る。
+  **互いに排他的** — ほかが出ている間にどれかに入ると、`Controller` がまず先のものを片付ける。
   これらを 2 つ目の IPC の仕組みに分けて流さない — 観測者は `installControlObserver` 1 つだけ。
 - **daemon とその CLI は `PerchApp.link` で出会う**。sill の `DaemonKit.DaemonLink`
   （[Sources/PerchApp/Control.swift](Sources/PerchApp/Control.swift)、sill の `docs/daemon-link.md`）である。生存の確認は lock で

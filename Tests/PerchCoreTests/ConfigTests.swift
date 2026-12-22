@@ -203,7 +203,7 @@ final class ConfigTests: XCTestCase {
     /// the section sets the key, and fall through to the global
     /// value when the section omits it (or when the bundle id has
     /// no override at all). This is the contract `AXUIElementSource`
-    /// and `OverlayWindow` rely on at hint-mode entry.
+    /// and `HintMode` rely on at hint-mode entry.
     func testEffectiveResolversFallThroughToGlobal() {
         let src = """
         [behavior]

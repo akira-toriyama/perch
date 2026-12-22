@@ -1,6 +1,6 @@
 // Keyboard-driven scrolling. Once entered (via `perch overlay --scroll`),
-// perch installs a KeyTap that intercepts a small set of vim-style
-// keys and synthesises the corresponding `CGEvent` scroll-wheel
+// `ScrollKeys` in Core intercepts a small set of vim-style
+// keys, and this class synthesises the corresponding `CGEvent` scroll-wheel
 // events against the frontmost window — same way every browser
 // keyboard-nav extension wires up scroll. macOS dispatches the
 // synthesised event to whichever window has focus, so perch can
@@ -48,169 +48,33 @@ import Foundation
 import PerchCore
 
 @MainActor
-public final class ScrollMode {
+public final class ScrollMode: ModeSession {
 
-    private var keyTap: KeyTap?
-    private var cancelKeyCode: CGKeyCode = 53        // Esc by default
-    private var lastG: TimeInterval?                 // for the gg chord
-    private var countBuf: String = ""                // <digit>* prefix
-    private let onExit: () -> Void
+    public let name = "scroll"
+    public let tap: ModeKeyTap<ScrollKeys>
+    public let onEnd: (any ModeSession) -> Void
 
     private static let notch: Int32 = 50
-    private static let chordWindow: TimeInterval = 0.5
-    /// Hard cap on the count multiplier so a typo (`999999j`)
-    /// can't pin perch in a long synthetic scroll. macOS
-    /// scroll views clamp at the bounds anyway, so 200 large
-    /// deltas reach any document end.
-    private static let maxCount: Int = 200
 
-    public init(cancelKey: String, onExit: @escaping () -> Void) {
-        self.cancelKeyCode = Self.resolveCancelKeyCode(cancelKey)
-        self.onExit = onExit
+    public init(cancelKey: String, onEnd: @escaping (any ModeSession) -> Void) {
+        self.tap = ModeKeyTap(ScrollKeys(), cancelKey: cancelKey)
+        self.onEnd = onEnd
     }
 
-    /// Install the tap and begin intercepting. Returns `false` and
-    /// fires `onExit` immediately if the tap can't be installed
-    /// (missing AX grant).
-    @discardableResult
-    public func start() -> Bool {
-        guard keyTap == nil else { return true }
-        let tap = KeyTap { [weak self] keyCode, flags, char in
-            guard let self else { return false }
-            return MainActor.assumeIsolated {
-                self.handle(keyCode: keyCode, flags: flags, char: char)
-            }
+    public func perform(_ action: ScrollKeys.Action) {
+        guard case .scroll(let motion, let count) = action else { return }
+        log.line("scroll: count=\(count) \(motion)")
+        let n = Int32(count)
+        switch motion {
+        case .notchDown: scroll(by: -Self.notch * n)
+        case .notchUp: scroll(by: Self.notch * n)
+        case .halfDown: scroll(by: -Self.screenHeight() / 2 * n)
+        case .halfUp: scroll(by: Self.screenHeight() / 2 * n)
+        case .pageDown: scroll(by: -Self.screenHeight() * n)
+        case .pageUp: scroll(by: Self.screenHeight() * n)
+        case .top: jump(toTop: true)
+        case .bottom: jump(toTop: false)
         }
-        guard tap.install() else {
-            log.line("scroll: keytap install failed — bailing")
-            onExit()
-            return false
-        }
-        keyTap = tap
-        log.line("scroll: mode entered")
-        return true
-    }
-
-    public func stop() {
-        keyTap?.uninstall()
-        keyTap = nil
-        lastG = nil
-        countBuf = ""
-        log.line("scroll: mode exited")
-    }
-
-    /// Returns `true` to swallow the keypress, `false` to let it
-    /// through. Esc + the recognised motion keys swallow; anything
-    /// else exits scroll mode and lets the key through so the user
-    /// isn't stuck.
-    private func handle(
-        keyCode: CGKeyCode, flags: CGEventFlags, char: String
-    ) -> Bool {
-        // Esc — exit silently, clearing any pending count.
-        if keyCode == cancelKeyCode {
-            stop()
-            onExit()
-            return true
-        }
-
-        let ctrl = flags.contains(.maskControl)
-        let shift = flags.contains(.maskShift)
-        let ch = char.first
-
-        // Digit buffering — only when no modifiers are held. A bare
-        // leading `0` is unmapped (matches vim's "0 = start of line"
-        // semantics, which doesn't translate to scrolling); the
-        // unmapped path drops out of scroll mode like any other
-        // unknown key. Once the buffer is non-empty, `0` is a
-        // legitimate digit (`10`, `20`, …).
-        if !ctrl, !shift, let c = ch, c.isASCII, c.isNumber,
-           !(c == "0" && countBuf.isEmpty) {
-            countBuf.append(c)
-            log.debug("scroll: count buffer=\"\(countBuf)\"")
-            return true
-        }
-
-        switch (ctrl, shift, ch) {
-        case (false, false, "j"):
-            return fireNotch(direction: -1, label: "j")
-        case (false, false, "k"):
-            return fireNotch(direction: +1, label: "k")
-        case (false, false, "d"), (true, false, "d"):
-            return fireHalf(direction: -1, label: ctrl ? "ctrl-d" : "d")
-        case (false, false, "u"), (true, false, "u"):
-            return fireHalf(direction: +1, label: ctrl ? "ctrl-u" : "u")
-        case (true, false, "f"):
-            return fireFull(direction: -1, label: "ctrl-f")
-        case (true, false, "b"):
-            return fireFull(direction: +1, label: "ctrl-b")
-        case (false, true, "g"):
-            // Shift+g → bottom. Consume any pending count so a stray
-            // prefix doesn't leak forward; counts don't multiply
-            // "go to bottom".
-            consumeCount(for: "G")
-            jump(toTop: false)
-            return true
-        case (false, false, "g"):
-            // Lowercase g: if pressed twice within the chord window
-            // → top. The first g primes WITHOUT consuming countBuf
-            // — `5gg` keeps the `5` alive across the chord even
-            // though we'll ignore it on the dispatch.
-            let now = CACurrentMediaTime()
-            if let prev = lastG, now - prev < Self.chordWindow {
-                lastG = nil
-                consumeCount(for: "gg")
-                jump(toTop: true)
-            } else {
-                lastG = now
-            }
-            return true
-        case (true, _, _):
-            // Ctrl + unrecognised letter → exit + pass through, so
-            // the user's system shortcuts (Ctrl+C, Ctrl+A, …) keep
-            // working. Don't carry the count out of the mode.
-            countBuf = ""
-            stop()
-            onExit()
-            return false
-        default:
-            countBuf = ""
-            stop()
-            onExit()
-            return false
-        }
-    }
-
-    /// Resolve the pending count, log the motion, and clear the
-    /// buffer. Returns the value to multiply the motion by; `gg`
-    /// and `G` call it for the log + buffer-clear side effects
-    /// and ignore the value (hence `@discardableResult`).
-    /// Always >= 1 (a parsed `0` shouldn't ever land here because
-    /// the bare-zero guard in `handle` rejects it).
-    @discardableResult
-    private func consumeCount(for label: String) -> Int {
-        let parsed = Int(countBuf) ?? 1
-        let n = max(1, min(parsed, Self.maxCount))
-        log.line("scroll: count=\(n) \(label)")
-        countBuf = ""
-        return n
-    }
-
-    private func fireNotch(direction: Int32, label: String) -> Bool {
-        let n = consumeCount(for: label)
-        scroll(by: direction * Self.notch * Int32(n))
-        return true
-    }
-
-    private func fireHalf(direction: Int32, label: String) -> Bool {
-        let n = consumeCount(for: label)
-        scroll(by: direction * Self.halfScreenHeight() * Int32(n))
-        return true
-    }
-
-    private func fireFull(direction: Int32, label: String) -> Bool {
-        let n = consumeCount(for: label)
-        scroll(by: direction * Self.fullScreenHeight() * Int32(n))
-        return true
     }
 
     /// Synthesise a wheel scroll event in pixel units. `delta > 0`
@@ -241,24 +105,8 @@ public final class ScrollMode {
         }
     }
 
-    private static func halfScreenHeight() -> Int32 {
-        let h = NSScreen.main?.frame.height ?? 800
-        return Int32(h / 2)
-    }
-
-    /// Full-screen height for `Ctrl+f` / `Ctrl+b` (issue #56). Falls
-    /// back to 800 when no main screen is reachable (headless test
-    /// runners, deferred display detach) — same defensive default
-    /// as the half-screen helper.
-    private static func fullScreenHeight() -> Int32 {
-        let h = NSScreen.main?.frame.height ?? 800
-        return Int32(h)
-    }
-
-    private static func resolveCancelKeyCode(_ name: String) -> CGKeyCode {
-        if let kc = HotkeyMonitor.keyCode(for: name) {
-            return CGKeyCode(kc)
-        }
-        return 53
+    /// 800 when no screen is reachable, as in a headless test run.
+    private static func screenHeight() -> Int32 {
+        Int32(NSScreen.main?.frame.height ?? 800)
     }
 }

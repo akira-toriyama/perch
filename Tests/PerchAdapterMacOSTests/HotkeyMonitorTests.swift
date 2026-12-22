@@ -4,7 +4,7 @@ import XCTest
 final class HotkeyMonitorTests: XCTestCase {
 
     /// Every name that appears in `HotkeyMonitor.keyCode(for:)`
-    /// — and the cancel-key vocabulary `OverlayWindow` depends on —
+    /// — and the cancel-key vocabulary `ModeKeyTap` depends on —
     /// must resolve to a non-nil keycode. A change that drops one
     /// of these silently breaks `[hotkey].active` / `[hotkey].cancel`
     /// for users who'd been relying on it.

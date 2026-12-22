@@ -37,12 +37,14 @@ flowchart TB
   subgraph CORE["PerchCore — pure logic"]
     SOURCE["UIElementSource (port)"]
     LABELER["Labeler"]
+    MODEKEYS["ModeKeys / KeyVocabulary"]
     LOG["Log"]
   end
   subgraph ADAPTER["PerchAdapterMacOS — AX + AppKit + Carbon"]
     AXENUM["AX 5-stage filter chain"]
     HOTKEY["HotkeyMonitor (Carbon RegisterEventHotKey)"]
-    KEYTAP["KeyTap (CGEventTap)"]
+    KEYTAP["ModeKeyTap / KeyTap (CGEventTap)"]
+    SESSION["ModeSession (HintMode)"]
     OVERLAY["OverlayWindow / OverlayCanvas / HintPainter"]
     PRESS["AXUIElementPerformAction (kAXPressAction)"]
   end
@@ -55,9 +57,12 @@ flowchart TB
   CTRL --> AXENUM
   AXENUM --> SOURCE
   SOURCE --> LABELER
-  LABELER --> OVERLAY
+  LABELER --> SESSION
+  SESSION --> OVERLAY
   USER -.keystrokes.-> KEYTAP
-  KEYTAP --> CTRL
+  KEYTAP -->|KeyPress| MODEKEYS
+  MODEKEYS -->|KeyReply| SESSION
+  SESSION --> CTRL
   CTRL -->|unique-match| PRESS
   PRESS -.AXPress.-> USER
   SYNTH -.tests.-> SOURCE
@@ -71,7 +76,8 @@ flowchart TB
 **The pure-logic layer.** CoreGraphics is OK; AppKit / AX / Carbon never enter.
 Unit-verifiable with XCTest.
 - Location: [`Sources/PerchCore/`](../Sources/PerchCore/)
-- Contains: `Models`, the `UIElementSource` protocol, `Labeler`, `Log`
+- Contains: `Models`, the `UIElementSource` protocol, `Labeler`, `ModeKeys` and
+  the [[key vocabulary]] of each mode, `Log`
   (`Controller` is app-layer [`Sources/PerchApp/`](../Sources/PerchApp/);
   config parsing is the external swift-toml-edit `Toml`)
 - **Don't call it:** domain layer, business logic
@@ -160,12 +166,44 @@ event, so the space would land in a focused text field).
 - **Don't call it:** activation hotkey, global hotkey (OK as the generic term)
 
 ### KeyTap
-The `CGEventTap` used to **capture keys during hint mode**. Captures keys
-system-wide, returns `nil` to swallow them, and never activates perch. The
+The `CGEventTap` used to **capture keys while a mode is up**. Captures keys
+system-wide, returns `nil` to swallow them, and never activates perch. A mode
+reaches it through `ModeKeyTap`, which joins it to the mode's [[key vocabulary]]
+and is the one place that resolves `[hotkey].cancel` and `[overlay].peek-key`. The
 reason `NSApp.activate` + an `NSEvent` local monitor are not used: it avoids
 the UX oddity of focus being "lifted from under the user's feet".
 - Code: [`Sources/PerchAdapterMacOS/KeyTap.swift`](../Sources/PerchAdapterMacOS/KeyTap.swift)
 - **Don't call it:** key listener, key handler
+
+### KeyPress
+One key press as the modes read it: the key code, the modifiers, `typed` (the
+character with the held modifiers) and `bare` (the character without them).
+[[label]]s and commands match by `bare`; the query of [[SearchMode]] takes
+`typed`.
+- Code: [`Sources/PerchCore/KeyPress.swift`](../Sources/PerchCore/KeyPress.swift)
+- **Don't call it:** key event, keystroke (OK as the generic term)
+
+### key vocabulary
+**What the keys of one mode mean**, as a pure state machine in `PerchCore`: a
+`KeyVocabulary` such as `HintKeys` or `ScrollKeys`. `ModeKeys` wraps it with the
+keys that mean the same in every mode (cancel, peek, Ctrl) and answers each
+[[KeyPress]] with a `KeyReply`.
+- Code: [`Sources/PerchCore/ModeKeys.swift`](../Sources/PerchCore/ModeKeys.swift)
+- **Don't call it:** key bindings, key map, key handler
+
+### ModeSession
+**One mode that is up**: the protocol with the start and the stop that every
+mode shares. `Controller` holds at most one, which is what makes the modes
+mutually exclusive. The stop runs the mode's `close()` before it removes the
+tap.
+- Code: [`Sources/PerchAdapterMacOS/ModeSession.swift`](../Sources/PerchAdapterMacOS/ModeSession.swift)
+- **Don't call it:** mode controller, active mode object
+
+### HintMode
+The [[ModeSession]] of one activation of hint, regional or vision mode. It
+performs what `HintKeys` decides and draws through `OverlayWindow`.
+- Code: [`Sources/PerchAdapterMacOS/HintMode.swift`](../Sources/PerchAdapterMacOS/HintMode.swift)
+- **Don't call it:** overlay session, label mode
 
 ### OverlayWindow / OverlayCanvas / HintPainter
 The **only UI surface** that draws hints. A two-layer canvas: an `NSPanel`
@@ -190,7 +228,7 @@ painter.
 ### miss flash
 The UI feedback that flashes the overlay red for 200ms while keeping the
 unmatched keystroke in `typed`.
-- Driven by: `flashThenCancel` in `OverlayWindow`
+- Driven by: `OverlayWindow.playMiss`
 - **Don't call it:** error flash, red flash
 
 ### theme palette
@@ -274,7 +312,7 @@ The auxiliary UI that draws a ⌃⌥⇧⌘ glyph (+ optionally the action verb "
 "Right" / "Focus" / "Chain") in each pill's top-right corner while a modifier
 is held during hint mode.
 - Config: `[overlay].show-modifier-badge` (off / glyph / action)
-- Driven by: `HintPainter.drawModifierBadge` + `KeyTap.onFlagsChanged`
+- Driven by: `HintPainter.drawModifierBadge` + `ModeKeyTap`'s `onModifiers`
 - **Don't call it:** modifier glyph, action label
 
 ### ParticleDriver
@@ -409,7 +447,7 @@ UI (Safari's `Develop > Empty Caches`, …) from the keyboard. Entry:
 - **Don't call it:** menu launcher, command palette
 
 ### chord-suffix action mode
-Issue #57 + #70 + #72. The OverlayWindow state machine offering
+Issue #57 + #70 + #72. The part of `HintKeys` offering
 **modifier-free alternative action selection** after a bare resolve (no
 modifier). Enabled when `[chord].leader` (default empty = OFF) is non-empty.
 Two phases: `<leader><action-char>`.
@@ -458,7 +496,7 @@ queue).
 ### NudgeMode (arrow-nudge cursor)
 Issue #68 (M4-γ). The **last-mile pixel adjustment** after
 `overlay --grid` / `overlay --rgrid`. No OverlayWindow (the cursor is the
-visual feedback); KeyTap alone interprets arrows + modifier steps (bare 1 /
+visual feedback); `NudgeKeys` alone interprets arrows + modifier steps (bare 1 /
 Shift 10 / Alt 100 / Cmd screen edge) and drives
 `CGWarpMouseCursorPosition` + a `mouseMoved` `CGEvent` (so hover updates).
 `space` / `Enter` click → exit (modifier picks the button: bare left / Shift
@@ -586,8 +624,8 @@ rejects). Designed so a typo can never break hint mode.
 A `[behavior."<bundle-id>"]` section **overrides `[behavior]`'s `roles` /
 `min-size` / `auto-click-on-unique` per bundle id**. Unset keys fall back to
 the global values, so adding a section never erases the other keys (an
-extension of the typo-tolerance policy). `AXUIElementSource.enumerate` and
-`OverlayWindow` resolve against the frontmost bundle via
+extension of the typo-tolerance policy). `AXUIElementSource.enumerate`,
+`HintMode` and `OverlayCanvas` resolve against the frontmost bundle via
 `PerchConfig.effectiveX(for:)`.
 - **Don't call it:** per-bundle config, app-specific settings
 

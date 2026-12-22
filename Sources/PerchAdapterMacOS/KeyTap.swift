@@ -14,74 +14,46 @@
 // The tap is install/uninstalled per overlay show — perch is not a
 // long-lived keyboard interceptor.
 
-import ApplicationServices
+import AppKit
 import CoreGraphics
 import Foundation
 import PerchCore
 
-public final class KeyTap: @unchecked Sendable {
+/// What a mode does with the keyboard's events. `keyDown` and `keyUp` return
+/// whether the event reaches the app; nil means that every event of that kind
+/// does. `modifiers` only watches: a held modifier always reaches the app, or
+/// Cmd-Tab would stop working while a mode is up.
+struct KeyHandlers: Sendable {
+    var keyDown: @Sendable (KeyPress) -> Bool
+    var keyUp: (@Sendable (CGKeyCode) -> Bool)?
+    var modifiers: (@Sendable (CGEventFlags) -> Void)?
+}
 
-    /// Callback receives (`keyCode`, modifier `flags`, lowercased
-    /// typed character). The character is what the user actually
-    /// typed under the current keyboard layout (so "a" on QWERTY,
-    /// "q" on AZERTY for the same physical position) — that's what
-    /// users think in. Return `true` to swallow the event, `false`
-    /// to let it through to the underlying app. Callers typically
-    /// let modifier-held events through so the user can still
-    /// Cmd-Q / Cmd-Tab while the overlay is up.
-    fileprivate let onKeyDown: @Sendable (CGKeyCode, CGEventFlags, String) -> Bool
-    /// Optional keyUp callback. When non-nil, the tap also
-    /// subscribes to keyUp events and forwards them here. Return
-    /// `true` to swallow (matches keyDown semantics — used by the
-    /// hold-to-peek path so an unmatched keyUp doesn't leak into
-    /// the focused field). Default behaviour without this callback
-    /// is unchanged: keyUp events flow straight to the underlying
-    /// app — that's what the other modes (scroll / search / grid)
-    /// want.
-    fileprivate let onKeyUp: (@Sendable (CGKeyCode) -> Bool)?
-    /// Optional modifier-state callback. Fires on `.flagsChanged`
-    /// events (the user pressed / released Cmd / Shift / Alt /
-    /// Ctrl WITHOUT typing a letter). Used by the modifier-badge
-    /// path to repaint pills the moment a modifier is held —
-    /// otherwise the badge wouldn't appear until the next keyDown.
-    /// Always passive: flagsChanged events are not swallowed (no
-    /// "swallow" return value), so the modifier reaches the
-    /// underlying app normally.
-    fileprivate let onFlagsChanged: (@Sendable (CGEventFlags) -> Void)?
+/// Where the key events come from: `KeyTap`, or a stand-in in a test.
+protocol KeyEventSource: AnyObject, Sendable {
+    /// False when the source cannot deliver events.
+    func install(_ handlers: KeyHandlers) -> Bool
+    func uninstall()
+}
 
+final class KeyTap: KeyEventSource, @unchecked Sendable {
+
+    private var handlers: KeyHandlers?
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
 
-    public init(
-        onKeyDown: @escaping @Sendable (CGKeyCode, CGEventFlags, String) -> Bool,
-        onKeyUp: (@Sendable (CGKeyCode) -> Bool)? = nil,
-        onFlagsChanged: (@Sendable (CGEventFlags) -> Void)? = nil
-    ) {
-        self.onKeyDown = onKeyDown
-        self.onKeyUp = onKeyUp
-        self.onFlagsChanged = onFlagsChanged
-    }
-
     deinit { uninstall() }
 
-    /// Install the tap. Returns `false` if creation failed (caller
-    /// should fall back gracefully — usually a missing Accessibility
-    /// grant). Idempotent: re-installing while already up is a no-op.
-    @discardableResult
-    public func install() -> Bool {
+    /// Does nothing when the tap is already installed. Creating it fails
+    /// without the Accessibility grant.
+    func install(_ handlers: KeyHandlers) -> Bool {
         guard tap == nil else { return true }
+        self.handlers = handlers
 
-        // Subscribe to keyUp only when the caller wants it — the
-        // other modes (scroll / search / grid / drag / nudge) don't,
-        // and a no-op subscription is wasted dispatch.
-        var mask: CGEventMask
-            = CGEventMask(1 << CGEventType.keyDown.rawValue)
-        if onKeyUp != nil {
-            mask |= CGEventMask(1 << CGEventType.keyUp.rawValue)
-        }
-        if onFlagsChanged != nil {
-            mask |= CGEventMask(1 << CGEventType.flagsChanged.rawValue)
-        }
+        var types: [CGEventType] = [.keyDown]
+        if handlers.keyUp != nil { types.append(.keyUp) }
+        if handlers.modifiers != nil { types.append(.flagsChanged) }
+        let mask = types.reduce(CGEventMask(0)) { $0 | 1 << $1.rawValue }
         let userInfo = Unmanaged.passUnretained(self).toOpaque()
 
         guard let port = CGEvent.tapCreate(
@@ -90,62 +62,9 @@ public final class KeyTap: @unchecked Sendable {
             options: .defaultTap,
             eventsOfInterest: mask,
             callback: { _, type, event, userInfo in
-                guard let userInfo = userInfo else {
-                    return Unmanaged.passUnretained(event)
-                }
-                // System can disable a tap that takes too long;
-                // re-enable on its own probe events. (Otherwise the
-                // tap silently dies under load and the user gets a
-                // stale overlay.)
-                if type == .tapDisabledByTimeout
-                    || type == .tapDisabledByUserInput {
-                    let kt = Unmanaged<KeyTap>
-                        .fromOpaque(userInfo).takeUnretainedValue()
-                    if let p = kt.tap {
-                        CGEvent.tapEnable(tap: p, enable: true)
-                    }
-                    return Unmanaged.passUnretained(event)
-                }
-                if type == .keyDown {
-                    let kt = Unmanaged<KeyTap>
-                        .fromOpaque(userInfo).takeUnretainedValue()
-                    let kc = CGKeyCode(
-                        event.getIntegerValueField(.keyboardEventKeycode))
-                    let flags = event.flags
-                    var length = 0
-                    var buf = [UniChar](repeating: 0, count: 4)
-                    event.keyboardGetUnicodeString(
-                        maxStringLength: 4,
-                        actualStringLength: &length,
-                        unicodeString: &buf)
-                    let str = String(
-                        utf16CodeUnits: buf, count: length).lowercased()
-                    if kt.onKeyDown(kc, flags, str) {
-                        return nil           // swallow
-                    }
-                }
-                if type == .keyUp {
-                    let kt = Unmanaged<KeyTap>
-                        .fromOpaque(userInfo).takeUnretainedValue()
-                    if let cb = kt.onKeyUp {
-                        let kc = CGKeyCode(
-                            event.getIntegerValueField(.keyboardEventKeycode))
-                        if cb(kc) {
-                            return nil           // swallow
-                        }
-                    }
-                }
-                if type == .flagsChanged {
-                    let kt = Unmanaged<KeyTap>
-                        .fromOpaque(userInfo).takeUnretainedValue()
-                    // Never swallow — flagsChanged is purely
-                    // observational here; the modifier itself
-                    // still needs to reach the underlying app
-                    // (otherwise Cmd-Tab while overlay is up
-                    // would stop working).
-                    kt.onFlagsChanged?(event.flags)
-                }
-                return Unmanaged.passUnretained(event)
+                guard let userInfo else { return Unmanaged.passUnretained(event) }
+                let tap = Unmanaged<KeyTap>.fromOpaque(userInfo).takeUnretainedValue()
+                return tap.reachesApp(type, event) ? Unmanaged.passUnretained(event) : nil
             },
             userInfo: userInfo
         ) else {
@@ -161,7 +80,27 @@ public final class KeyTap: @unchecked Sendable {
         return true
     }
 
-    public func uninstall() {
+    private func reachesApp(_ type: CGEventType, _ event: CGEvent) -> Bool {
+        switch type {
+        case .tapDisabledByTimeout, .tapDisabledByUserInput:
+            // The system disables a tap that answers too slowly. Left like
+            // that, the overlay would stay up and hear no key.
+            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            return true
+        case .keyDown:
+            return handlers?.keyDown(KeyPress(event)) ?? true
+        case .keyUp:
+            let code = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
+            return handlers?.keyUp?(code) ?? true
+        case .flagsChanged:
+            handlers?.modifiers?(event.flags)
+            return true
+        default:
+            return true
+        }
+    }
+
+    func uninstall() {
         if let src = runLoopSource {
             CFRunLoopRemoveSource(CFRunLoopGetCurrent(), src, .commonModes)
             runLoopSource = nil
@@ -171,5 +110,31 @@ public final class KeyTap: @unchecked Sendable {
             CFMachPortInvalidate(port)
             tap = nil
         }
+    }
+}
+
+extension KeyPress {
+    /// Reads a keyDown event. Main thread only: it asks AppKit for the
+    /// current keyboard layout.
+    init(_ event: CGEvent) {
+        var length = 0
+        var units = [UniChar](repeating: 0, count: 4)
+        event.keyboardGetUnicodeString(
+            maxStringLength: units.count, actualStringLength: &length, unicodeString: &units)
+        let typed = String(utf16CodeUnits: units, count: length).lowercased()
+        // With no modifier held `typed` is already bare. Asking the layout
+        // then would be wrong for an event that carries its own text, as a
+        // text expander posts: its key code means nothing.
+        let changesText: CGEventFlags =
+            [.maskShift, .maskControl, .maskAlternate, .maskCommand]
+        let bare = event.flags.isDisjoint(with: changesText)
+            ? nil
+            : NSEvent(cgEvent: event)?.characters(byApplyingModifiers: [])
+        self.init(
+            code: CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode)),
+            flags: event.flags,
+            typed: typed,
+            bare: bare?.lowercased() ?? typed,
+            time: CACurrentMediaTime())
     }
 }
