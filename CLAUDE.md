@@ -428,7 +428,7 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
     session で組み立てた古い文字列が、後の、ウィンドウでない copyTitle に漏れることはない。
 
   アプリは `.activationPolicy == .regular` に絞るので、UI の無い背景のツール（ユーザーが切り替えられるウィンドウを持たない
-  もの）が一覧を膨らませることはない。アプリごとの除外は、hint mode と同じ設定項目の `[behavior].exclude-apps` が受け持つ。
+  もの）が一覧を膨らませることはない。アプリごとの除外は、hint mode と同じ設定項目の `[exclude].apps` が受け持つ。
 
 ### log
 

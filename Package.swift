@@ -75,9 +75,9 @@ let package = Package(
         // swift-toml-edit 3.x, sill <= 8.0.x requires 2.x — so the two lines
         // move TOGETHER or `swift package resolve` fails. Dependabot ignores
         // akira-toriyama/*, so nothing else will warn about this.
-        // Floor 10.5.0 = the first tag with `ScreenCoords` (sill#261), the
-        // conversion between CG and AppKit coordinates. 10.3.0 was the first
-        // with `DaemonKit` (sill#249), the link
+        // Floor 10.5.0 = the first tag with `ScreenCoords`, the conversion
+        // between CG and AppKit coordinates, and `Glob` (sill#261). 10.3.0
+        // was the first with `DaemonKit` (sill#249), the link
         // between the daemon and its CLI (liveness by a locked
         // /tmp/perch.lock, the DNC post, the status file). 10.0.0 is the
         // CLIKit major (sill#246): perch's command line is one
@@ -115,6 +115,8 @@ let package = Package(
                 // by PERCH_DEBUG) here, so every layer reaches it without
                 // crossing the layer rules.
                 .product(name: "LogKit", package: "sill"),
+                // Glob: the family's `*` / `?` match, for `[exclude].apps`.
+                .product(name: "Glob", package: "sill"),
                 // ScreenCoords: a rect between CG and AppKit coordinates, for
                 // `OverlayArea`. It imports no AppKit.
                 .product(name: "ScreenCoords", package: "sill"),

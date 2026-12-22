@@ -366,7 +366,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             log.debug("ax: no frontmost app")
             return []
         }
-        if config.behavior.excludeApps.contains(bundleID) {
+        if config.behavior.excludes(bundleID) {
             log.debug("ax: excluded app \(bundleID)")
             return []
         }
@@ -474,7 +474,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             guard app.activationPolicy == .regular,
                   let bundleID = app.bundleIdentifier
             else { continue }
-            if config.behavior.excludeApps.contains(bundleID) { continue }
+            if config.behavior.excludes(bundleID) { continue }
             let pid = app.processIdentifier
             let appName = app.localizedName ?? bundleID
 
@@ -697,7 +697,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             log.debug("ax: no frontmost app")
             return nil
         }
-        if config.behavior.excludeApps.contains(bundleID) {
+        if config.behavior.excludes(bundleID) {
             log.debug("ax: excluded app \(bundleID)")
             return nil
         }
