@@ -3,9 +3,9 @@
 // the grid lands the cursor close, `overlay --nudge` walks it the rest
 // of the way with arrow keys + step-size modifiers.
 //
-// No overlay panel — the cursor is the visual feedback. Just a
-// `KeyTap` (like `ScrollMode`) that intercepts arrows + space /
-// Enter / Esc for the duration of the mode. The user "sees" the
+// No overlay panel — the cursor is the visual feedback. `NudgeKeys`
+// in Core intercepts arrows + space / Enter for the duration of the
+// mode. The user "sees" the
 // mode by watching the cursor move; if they want to confirm,
 // `/tmp/perch.status` carries the mode name.
 //
@@ -37,104 +37,25 @@ import Foundation
 import PerchCore
 
 @MainActor
-public final class NudgeMode {
+public final class NudgeMode: ModeSession {
 
-    private var keyTap: KeyTap?
-    private var cancelKeyCode: CGKeyCode = 53
-    private let onExit: () -> Void
+    public let name = "nudge"
+    public let tap: ModeKeyTap<NudgeKeys>
+    public let onEnd: (any ModeSession) -> Void
 
-    /// Step sizes in px. `large` is intentionally huge — when the
-    /// user wants "jump to edge", we don't need to compute screen
-    /// bounds; macOS clamps the warped position to the global
-    /// screen union, so 10000 reaches the edge in one shot. Same
-    /// trick the existing `ScrollMode` uses for `gg` / `G`.
-    private static let stepSmall: CGFloat = 1
-    private static let stepMedium: CGFloat = 10
-    private static let stepLarge: CGFloat = 100
-    private static let stepEdge: CGFloat = 10_000
-
-    public init(cancelKey: String, onExit: @escaping () -> Void) {
-        self.cancelKeyCode = Self.resolveCancelKeyCode(cancelKey)
-        self.onExit = onExit
+    public init(cancelKey: String, onEnd: @escaping (any ModeSession) -> Void) {
+        self.tap = ModeKeyTap(NudgeKeys(), cancelKey: cancelKey)
+        self.onEnd = onEnd
     }
 
-    @discardableResult
-    public func start() -> Bool {
-        guard keyTap == nil else { return true }
-        let tap = KeyTap { [weak self] kc, flags, char in
-            guard let self else { return false }
-            return MainActor.assumeIsolated {
-                self.handle(kc: kc, flags: flags, char: char)
-            }
+    public func perform(_ action: NudgeKeys.Action) {
+        switch action {
+        case .move(let offset):
+            nudge(by: offset)
+        case .click(let button):
+            click(button)
+            end()
         }
-        guard tap.install() else {
-            log.line("nudge: keytap install failed — bailing")
-            onExit()
-            return false
-        }
-        keyTap = tap
-        log.line("nudge: mode entered")
-        return true
-    }
-
-    public func stop() {
-        keyTap?.uninstall()
-        keyTap = nil
-        log.line("nudge: mode exited")
-    }
-
-    private func handle(
-        kc: CGKeyCode, flags: CGEventFlags, char: String
-    ) -> Bool {
-        if kc == cancelKeyCode {
-            stop()
-            onExit()
-            return true
-        }
-        // Ctrl reserved for user shortcuts.
-        if flags.contains(.maskControl) {
-            stop()
-            onExit()
-            return false
-        }
-        // Arrow keys → cursor movement.
-        if let dir = Self.arrowDirection(kc) {
-            let step = Self.stepFor(flags: flags)
-            nudge(dx: dir.x * step, dy: dir.y * step)
-            return true
-        }
-        // Space / Return → click + exit. Modifier picks the button.
-        if kc == 49 || kc == 36 || kc == 76 {
-            clickAtCursor(flags: flags)
-            stop()
-            onExit()
-            return true
-        }
-        // Anything else → exit + let through so the user can type
-        // freely after the click lands.
-        stop()
-        onExit()
-        return false
-    }
-
-    /// Map an arrow keycode to a unit-direction vector. CG global
-    /// coords have top-left origin (y grows downward), so `↑` is
-    /// `(0, -1)`.
-    private static func arrowDirection(_ kc: CGKeyCode) -> (x: CGFloat, y: CGFloat)? {
-        switch kc {
-        case 123: return (-1, 0)        // Left
-        case 124: return (+1, 0)        // Right
-        case 125: return (0, +1)        // Down
-        case 126: return (0, -1)        // Up
-        default: return nil
-        }
-    }
-
-    private static func stepFor(flags: CGEventFlags) -> CGFloat {
-        if flags.contains(.maskCommand)   { return stepEdge }
-        if flags.contains(.maskAlternate) { return stepLarge }
-        if flags.contains(.maskShift)     { return stepMedium }
-        return stepSmall
     }
 
     /// Read current cursor position via `CGEvent(source:)?.location`
@@ -146,46 +67,39 @@ public final class NudgeMode {
         CGEvent(source: nil)?.location ?? .zero
     }
 
-    private func nudge(dx: CGFloat, dy: CGFloat) {
+    private func nudge(by offset: CGVector) {
         let from = currentCursor()
-        let target = CGPoint(x: from.x + dx, y: from.y + dy)
+        let target = CGPoint(x: from.x + offset.dx, y: from.y + offset.dy)
         warpAndHover(target: target)
         log.line("nudge: (\(Int(from.x)),\(Int(from.y))) → "
                  + "(\(Int(target.x)),\(Int(target.y)))")
     }
 
-    /// Click whichever button the modifier picks. Bare → left,
-    /// Shift → right, Cmd → middle. Esc / Alt aren't routed here
-    /// (Esc cancels in `handle(...)`, Alt is reserved for step
-    /// size on arrow keys).
-    private func clickAtCursor(flags: CGEventFlags) {
+    private func click(_ button: CGMouseButton) {
         let at = currentCursor()
-        let kind: (down: CGEventType, up: CGEventType, button: CGMouseButton)
-        if flags.contains(.maskCommand) {
-            kind = (.otherMouseDown, .otherMouseUp, .center)
-        } else if flags.contains(.maskShift) {
-            kind = (.rightMouseDown, .rightMouseUp, .right)
-        } else {
-            kind = (.leftMouseDown, .leftMouseUp, .left)
+        let kind: (down: CGEventType, up: CGEventType) = switch button {
+        case .left: (.leftMouseDown, .leftMouseUp)
+        case .right: (.rightMouseDown, .rightMouseUp)
+        default: (.otherMouseDown, .otherMouseUp)
         }
         guard let src = CGEventSource(stateID: .hidSystemState),
               let down = CGEvent(
                 mouseEventSource: src,
                 mouseType: kind.down,
                 mouseCursorPosition: at,
-                mouseButton: kind.button),
+                mouseButton: button),
               let up = CGEvent(
                 mouseEventSource: src,
                 mouseType: kind.up,
                 mouseCursorPosition: at,
-                mouseButton: kind.button)
+                mouseButton: button)
         else {
             log.line("nudge: click CGEvent create failed")
             return
         }
         down.post(tap: .cghidEventTap)
         up.post(tap: .cghidEventTap)
-        log.line("nudge: \(kind.button) click @ "
+        log.line("nudge: button \(button.rawValue) click @ "
                  + "(\(Int(at.x)),\(Int(at.y)))")
     }
 
@@ -207,12 +121,5 @@ public final class NudgeMode {
                 mouseButton: .left)
         else { return }
         move.post(tap: .cghidEventTap)
-    }
-
-    private static func resolveCancelKeyCode(_ name: String) -> CGKeyCode {
-        if let kc = HotkeyMonitor.keyCode(for: name) {
-            return CGKeyCode(kc)
-        }
-        return 53
     }
 }

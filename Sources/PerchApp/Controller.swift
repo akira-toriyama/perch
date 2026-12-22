@@ -4,19 +4,18 @@
 // runs the full flow:
 //   1. source.enumerate()         AX walk in the adapter
 //   2. Labeler.assign → hints     pure logic in Core
-//   3. overlay.show(hints)        installs KeyTap (CGEventTap),
-//                                  paints panel, returns immediately
-//                                  — keypresses come back via the
-//                                  onResolve / onCancel callbacks
+//   3. HintMode.start()           paints the overlay, installs its
+//                                  KeyTap (CGEventTap), returns
+//                                  immediately — a resolved label
+//                                  comes back via onResolve
 //   4. on resolve →
 //      source.act(id:as: action)  dispatches the chosen HintAction
 //                                  (press / rightClick / focus /
 //                                  copyTitle, picked by which
 //                                  modifier was held)
 //
-// `ScrollMode` and `SearchMode` are parallel orchestrations sharing
-// the same single-KeyTap rule: only one mode is up at a time.
-// `cancel()` tears down whichever is active.
+// Every mode is a `ModeSession`, and `mode` holds the only one that is
+// up. `enter(_:)` and `cancel()` are the only ways to change it.
 
 import AppKit
 import CoreGraphics
@@ -29,19 +28,6 @@ import PerchAdapterMacOS
 @MainActor
 final class Controller {
 
-    /// Which overlay-based mode currently owns the `OverlayWindow`.
-    /// `hint` and `regional` share the same overlay + label /
-    /// resolution pipeline (`runHintFlow`), so a single enum is
-    /// enough to tell them apart for the toggle / switch logic in
-    /// `activate()` / `enterRegionalMode()`. `nil` when no
-    /// overlay-based mode is up; scroll / search modes have their
-    /// own typed nullables (`scroll` / `search`) and are NOT tracked
-    /// here.
-    enum ActiveMode {
-        case hint
-        case regional
-    }
-
     private(set) var config: PerchConfig
     private let source: AXUIElementSource
     private let overlay: OverlayWindow
@@ -52,36 +38,9 @@ final class Controller {
     // set). Holding it as Optional keeps the type checker happy and
     // matches its lifecycle (only set while the daemon is running).
     private var hotkey: HotkeyMonitor?
-    /// Which (if any) overlay-based mode is currently up. `nil`
-    /// when the overlay is hidden. Replaces the old `active: Bool`
-    /// — distinguishing hint vs regional matters for the toggle
-    /// path (`--regional` while regional is up should cancel;
-    /// `--regional` while hint is up should switch).
-    private var activeMode: ActiveMode?
-    /// Set when scroll mode owns the KeyTap. Mutually exclusive
-    /// with the overlay-based modes — Controller tears down
-    /// whichever is active before starting another.
-    private var scroll: ScrollMode?
-    /// Set when search mode owns the KeyTap. Mutually exclusive
-    /// with the overlay-based modes and scroll.
-    private var search: SearchMode?
-    /// Set when grid mode (issue #66 / M4-α) owns the KeyTap.
-    /// Mutually exclusive with every other mode. Tracked
-    /// separately from `search` because the rendering surface
-    /// (GridCanvas vs SearchCanvas) and dispatch (CGEvent mouse
-    /// vs AX action) diverge enough that conflating them would
-    /// mean special-case logic in every teardown path.
-    private var grid: GridMode?
-    /// Set when nudge mode (issue #68 / M4-γ) owns the KeyTap.
-    /// No overlay panel — the cursor is the only visual feedback.
-    /// Mutually exclusive with every other mode.
-    private var nudge: NudgeMode?
-    /// Set when drag mode (issue #69 / M4-δ) owns the KeyTap.
-    /// Holds a system-level `leftMouseDown` while active (the
-    /// `.dragging` phase) — `cancel()` and the safety paths in
-    /// `DragMode.stop()` MUST release before tearing down to
-    /// avoid stranding the mouseDown. Mutually exclusive.
-    private var drag: DragMode?
+    /// The mode that is up, until it ends by itself or another one takes its
+    /// place.
+    private var mode: (any ModeSession)?
 
     /// The sill FileWatch watcher on `~/.config/perch/config.toml`,
     /// which calls `reload(cause: "fs")` once per save so users don't
@@ -103,7 +62,7 @@ final class Controller {
         self.configWatcher = configWatcher
         self.source = AXUIElementSource(config: config)
         self.sound = SoundPlayer(config: config)
-        self.overlay = OverlayWindow(config: config, sound: sound)
+        self.overlay = OverlayWindow(config: config)
     }
 
     func start() {
@@ -193,66 +152,45 @@ final class Controller {
         }
     }
 
-    /// Programmatic cancel — used by the `--cancel` IPC command.
-    /// Tears down whichever mode owns the KeyTap (hint / regional
-    /// / scroll / search). Idempotent; no-op when nothing is active.
+    /// End the mode that is up, if any.
     func cancel() {
-        if activeMode != nil {
-            overlay.hide()
-            activeMode = nil
-        }
-        if let s = scroll {
-            s.stop()
-            scroll = nil
-        }
-        if let s = search {
-            s.stop()
-            search = nil
-        }
-        if let g = grid {
-            g.stop()
-            grid = nil
-        }
-        if let n = nudge {
-            n.stop()
-            nudge = nil
-        }
-        if let d = drag {
-            d.stop()
-            drag = nil
-        }
+        mode?.stop()
+        mode = nil
     }
 
-    /// Enter scroll mode. Mutually exclusive with every other mode.
-    /// **Toggle semantics**: invoking `--scroll` while scroll mode
-    /// is already up cancels (the guarantee CLAUDE.md states: a second
-    /// invocation while the mode is up cancels, on the same path as
-    /// `--cancel`). The pre-cleanup is necessary so a transition
-    /// like `--scroll` while hint mode is up tears hint down and
-    /// then starts scroll — no toggle in that case.
+    /// End the mode that is up and start `session` in its place. `status` is
+    /// written when it starts.
+    private func enter(_ session: any ModeSession, status: String?) {
+        cancel()
+        mode = session
+        if session.start(), let status { writeStatus(reason: status) }
+    }
+
+    /// The `onEnd` of every mode.
+    private func ended(_ session: any ModeSession) {
+        if mode === session { mode = nil }
+    }
+
+    /// The toggle rule: the verb of the mode that is up ends it. True when
+    /// `kind` was up.
+    private func toggledOff<Mode: ModeSession>(_ kind: Mode.Type) -> Bool {
+        guard mode is Mode else { return false }
+        cancel()
+        return true
+    }
+
     func enterScrollMode() {
-        if scroll != nil {
-            cancel()
-            return
-        }
-        cancel()                            // tear down any other mode
-        let sm = ScrollMode(cancelKey: config.hotkey.cancel) { [weak self] in
-            Task { @MainActor [weak self] in self?.scroll = nil }
-        }
-        if sm.start() {
-            scroll = sm
-            writeStatus(reason: "scroll mode")
-        }
+        if toggledOff(ScrollMode.self) { return }
+        enter(ScrollMode(
+            cancelKey: config.hotkey.cancel,
+            onEnd: { [weak self] in self?.ended($0) }), status: "scroll mode")
     }
 
     /// Enter search mode. Same mutual-exclusion + toggle rules as
     /// scroll mode. Resolves to a `(UIElement, HintAction)` tuple
     /// just like hint mode so the dispatch path is shared.
     func enterSearchMode() {
-        if search != nil {
-            cancel()
-            return
-        }
+        if toggledOff(SearchMode.self) { return }
         startSearchSession(
             renderMode: .pillsOverElements,
             enumerator: { $0.enumerate() },
@@ -268,10 +206,7 @@ final class Controller {
     /// `--search`. `.pressContinuous` re-enters menu mode so the
     /// user can chain menu commands.
     func enterMenuMode() {
-        if search != nil {
-            cancel()
-            return
-        }
+        if toggledOff(SearchMode.self) { return }
         startSearchSession(
             renderMode: .verticalList,
             enumerator: { $0.enumerateMenu() },
@@ -290,10 +225,7 @@ final class Controller {
     /// Same mutual-exclusion + toggle semantics as the other
     /// SearchMode-driven flows.
     func enterWindowMode() {
-        if search != nil {
-            cancel()
-            return
-        }
+        if toggledOff(SearchMode.self) { return }
         startSearchSession(
             renderMode: .verticalList,
             enumerator: { $0.enumerateWindows() },
@@ -330,15 +262,11 @@ final class Controller {
             _ = source.act(id: hint.element.id, as: .press)
             return
         }
-        cancel()
-        let gm = GridMode(
+        enter(GridMode(
             config: config,
             maxDepth: config.grid.maxDepth,
             initialFrame: f,
             sound: sound,
-            onExit: { [weak self] in
-                Task { @MainActor [weak self] in self?.grid = nil }
-            },
             onReenter: { [weak self] in
                 // Re-entry on .pressContinuous would re-open the
                 // nested grid with the SAME picked frame. Plausible
@@ -347,11 +275,8 @@ final class Controller {
                 // re-entry callback. Deferred — re-entry just falls
                 // through to the standard rgrid scope.
                 self?.enterRecursiveGridMode()
-            })
-        if gm.start() {
-            grid = gm
-            writeStatus(reason: "nested-grid mode")
-        }
+            },
+            onEnd: { [weak self] in self?.ended($0) }), status: "nested-grid mode")
     }
 
     /// Vision-OCR hint mode (issue #73 / M5) — captures the main
@@ -362,22 +287,11 @@ final class Controller {
     /// in the AX layer. Dispatch is `CGEvent` mouse synth at the
     /// recognised centroid.
     func enterVisionMode() {
-        // Same overlay-based flow as hint / regional. Use
-        // `runHintFlow` so labels, dispatch, and toggle semantics
-        // come for free.
-        if activeMode == .hint || activeMode == .regional {
-            overlay.hide()
-            activeMode = nil
-        }
-        if let s = scroll { s.stop(); scroll = nil }
-        if let s = search { s.stop(); search = nil }
-        if let g = grid { g.stop(); grid = nil }
-        if let n = nudge { n.stop(); nudge = nil }
-        if let d = drag { d.stop(); drag = nil }
+        cancel()
         runHintFlow(
             elements: source.enumerateVision(),
             modeLabel: "vision",
-            mode: .hint,
+            kind: .hint,
             reenter: { [weak self] in self?.enterVisionMode() })
     }
 
@@ -388,20 +302,10 @@ final class Controller {
     /// Esc is a safety release — fires mouseUp before exiting so
     /// we don't strand a mouseDown in the system input queue.
     func enterDragMode() {
-        if drag != nil {
-            cancel()
-            return
-        }
-        cancel()
-        let dm = DragMode(
+        if toggledOff(DragMode.self) { return }
+        enter(DragMode(
             cancelKey: config.hotkey.cancel,
-            onExit: { [weak self] in
-                Task { @MainActor [weak self] in self?.drag = nil }
-            })
-        if dm.start() {
-            drag = dm
-            writeStatus(reason: "drag mode")
-        }
+            onEnd: { [weak self] in self?.ended($0) }), status: "drag mode")
     }
 
     /// Arrow-nudge mode (issue #68 / M4-γ) — last-mile pixel
@@ -409,20 +313,10 @@ final class Controller {
     /// close. No overlay (cursor is the feedback); KeyTap-only
     /// like `ScrollMode`. Toggle on second invocation.
     func enterNudgeMode() {
-        if nudge != nil {
-            cancel()
-            return
-        }
-        cancel()
-        let nm = NudgeMode(
+        if toggledOff(NudgeMode.self) { return }
+        enter(NudgeMode(
             cancelKey: config.hotkey.cancel,
-            onExit: { [weak self] in
-                Task { @MainActor [weak self] in self?.nudge = nil }
-            })
-        if nm.start() {
-            nudge = nm
-            writeStatus(reason: "nudge mode")
-        }
+            onEnd: { [weak self] in self?.ended($0) }), status: "nudge mode")
     }
 
     /// Recursive grid (issue #67 / M4-β) — `--grid` with a
@@ -446,23 +340,13 @@ final class Controller {
         statusReason: String,
         reenter: @escaping () -> Void
     ) {
-        if grid != nil {
-            cancel()
-            return
-        }
-        cancel()            // tear down any other active mode
-        let gm = GridMode(
+        if toggledOff(GridMode.self) { return }
+        enter(GridMode(
             config: config,
             maxDepth: maxDepth,
             sound: sound,
-            onExit: { [weak self] in
-                Task { @MainActor [weak self] in self?.grid = nil }
-            },
-            onReenter: reenter)
-        if gm.start() {
-            grid = gm
-            writeStatus(reason: "\(statusReason) mode")
-        }
+            onReenter: reenter,
+            onEnd: { [weak self] in self?.ended($0) }), status: "\(statusReason) mode")
     }
 
     /// Emoji picker (issue #55) — `SearchMode` over the curated
@@ -474,10 +358,7 @@ final class Controller {
     /// `Cmd+V` approach. `.pressContinuous` re-enters for
     /// multiple-emoji insertion in a row.
     func enterEmojiMode() {
-        if search != nil {
-            cancel()
-            return
-        }
+        if toggledOff(SearchMode.self) { return }
         startSearchSession(
             renderMode: .verticalList,
             enumerator: { $0.enumerateEmoji() },
@@ -502,16 +383,14 @@ final class Controller {
         reenter: @escaping () -> Void
     ) {
         cancel()
-        let sm = SearchMode(
-            source: source,
+        enter(SearchMode(
+            elements: enumerator(source),
             config: config,
             renderMode: renderMode,
             sound: sound,
-            enumerator: enumerator,
             onResolve: { [weak self] element, action in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
-                    self.search = nil
                     _ = self.source.act(id: element.id, as: action)
                     self.writeStatus(
                         reason: "\(statusReason) → \(action.rawValue)")
@@ -520,40 +399,25 @@ final class Controller {
                     }
                 }
             },
-            onExit: { [weak self] in
-                Task { @MainActor [weak self] in self?.search = nil }
-            })
-        if sm.start() {
-            search = sm
-            writeStatus(reason: "\(statusReason) mode")
-        }
+            onEnd: { [weak self] in self?.ended($0) }), status: "\(statusReason) mode")
+    }
+
+    /// Whether the hint overlay is up as `kind`, waiting for a label. A
+    /// resolved hint that still plays its effect no longer counts.
+    private func isLabeling(_ kind: HintMode.Kind) -> Bool {
+        guard let hint = mode as? HintMode else { return false }
+        return hint.kind == kind && !hint.isResolved
     }
 
     private func activate() {
-        // Scroll / search / grid / nudge are mutually exclusive
-        // with the overlay-based modes — tear them down first.
-        if let s = scroll { s.stop(); scroll = nil }
-        if let s = search { s.stop(); search = nil }
-        if let g = grid { g.stop(); grid = nil }
-        if let n = nudge { n.stop(); nudge = nil }
-        if let d = drag { d.stop(); drag = nil }
-        // Toggle: a second hotkey press (or `overlay --activate`) while
-        // hint mode is up cancels and returns.
-        if activeMode == .hint {
-            overlay.hide()
-            activeMode = nil
-            return
-        }
-        // Switching from regional (overlay also up) to hint: tear
-        // down the regional overlay first, then enter hint freshly.
-        if activeMode == .regional {
-            overlay.hide()
-            activeMode = nil
-        }
+        // A second hotkey press (or `overlay --activate`) cancels.
+        let again = isLabeling(.hint)
+        cancel()
+        if again { return }
         runHintFlow(
             elements: source.enumerate(),
             modeLabel: "activate",
-            mode: .hint,
+            kind: .hint,
             reenter: { [weak self] in self?.activate() })
     }
 
@@ -576,38 +440,29 @@ final class Controller {
     /// (Cmd+Shift) re-enters regional so the user can copy several
     /// region titles in a row.
     func enterRegionalMode() {
-        if let s = scroll { s.stop(); scroll = nil }
-        if let s = search { s.stop(); search = nil }
-        if activeMode == .regional {
-            overlay.hide()
-            activeMode = nil
-            return
-        }
-        if activeMode == .hint {
-            overlay.hide()
-            activeMode = nil
-        }
+        let again = isLabeling(.regional)
+        cancel()
+        if again { return }
         runHintFlow(
             elements: source.enumerateRegions(),
             modeLabel: "regional",
-            mode: .regional,
+            kind: .regional,
             reenter: { [weak self] in self?.enterRegionalMode() })
     }
 
     /// Shared between `activate()` (hint mode) and
     /// `enterRegionalMode()` (#34). `elements` is whatever the
     /// caller's enumerator produced; the rest of the pipeline
-    /// (Labeler → OverlayWindow.show → onResolve dispatch) is
-    /// identical. `modeLabel` distinguishes the log lines so log
-    /// triage can tell the modes apart. `mode` is the `ActiveMode`
-    /// to record while the overlay is up (so toggle / switch logic
-    /// in the entry points can read it back). `reenter` runs on
+    /// (Labeler → HintMode → onResolve dispatch) is identical.
+    /// `modeLabel` distinguishes the log lines so log triage can
+    /// tell the modes apart. `kind` says which verb ends the mode
+    /// when it is used again. `reenter` runs on
     /// `.pressContinuous` so each mode re-enters itself rather
     /// than always falling back to hint mode.
     private func runHintFlow(
         elements: [UIElement],
         modeLabel: String,
-        mode: ActiveMode,
+        kind: HintMode.Kind,
         reenter: @escaping () -> Void
     ) {
         guard !elements.isEmpty else {
@@ -620,7 +475,6 @@ final class Controller {
             alphabet: config.labels.alphabet,
             prioritiseCenter: config.labels.prioritiseCenter,
             screenSize: screen)
-        activeMode = mode
         log.line("\(modeLabel): \(hints.count) hint(s)")
         // Pass through the bundle id that `enumerate()` just resolved
         // (per `AXUIElementSource.lastEnumeratedBundleID`), NOT a
@@ -630,12 +484,15 @@ final class Controller {
         // `roles` / `min-size` apply to (say) Chrome while
         // `auto-click-on-unique` resolved against Word's override.
         sound.playActivate()
-        overlay.show(
+        enter(HintMode(
+            kind: kind,
             hints: hints,
             bundleID: source.lastEnumeratedBundleID,
+            config: config,
+            overlay: overlay,
+            sound: sound,
             onResolve: { [weak self] hint, action in
                 guard let self else { return }
-                self.activeMode = nil
                 // M5+ (#74): nested-grid chord intercepts BEFORE
                 // dispatch. Only fires when the picked element is
                 // large enough to subdivide meaningfully; for
@@ -661,10 +518,7 @@ final class Controller {
                     DispatchQueue.main.async { reenter() }
                 }
             },
-            onCancel: { [weak self] in
-                self?.activeMode = nil
-                log.debug("overlay: cancelled")
-            })
+            onEnd: { [weak self] in self?.ended($0) }), status: nil)
     }
 
     /// Subscribe to app-activation notifications so we can pre-warm

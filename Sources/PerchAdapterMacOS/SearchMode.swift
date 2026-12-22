@@ -18,11 +18,7 @@
 //   enter                                     ⇒ activate match[0]
 //   esc / configured cancel key               ⇒ exit silently
 //
-// 1..9 disambiguation: when the user has narrowed enough that
-// they want to PICK, they press a digit. To keep query-entry of
-// digits possible too, we resolve digit→match ONLY when there's
-// a non-empty current match list; if the matches are empty the
-// digit is treated as a query character.
+// `SearchKeys` in Core decides what each key does.
 //
 // Visual: a centered "🔍 query" pill at the top of the screen +
 // one digit-labelled pill per match, positioned over the AX
@@ -53,52 +49,36 @@ public enum SearchRenderMode: Sendable {
 }
 
 @MainActor
-public final class SearchMode {
+public final class SearchMode: ModeSession {
 
-    private let source: AXUIElementSource
-    private let config: PerchConfig
-    private let enumerator: (AXUIElementSource) -> [UIElement]
-    private let renderMode: SearchRenderMode
+    public let name = "search"
+    // No peek key: a query may hold a space.
+    public let tap: ModeKeyTap<SearchKeys>
+    public let onEnd: (any ModeSession) -> Void
+
     private let sound: SoundPlayer?
     private let onResolve: (UIElement, HintAction) -> Void
-    private let onExit: () -> Void
 
     private let panel: NSPanel
     private let canvas: SearchCanvas
-    private var keyTap: KeyTap?
-    private var cancelKeyCode: CGKeyCode = 53        // Esc
-    // Note: hold-to-peek is intentionally not wired here. Search
-    // modes treat every printable character (including space) as a
-    // query char, so a "press to peek" interaction would conflict
-    // with typing a query that contains a space. Hint / grid modes
-    // (where peek makes sense) wire it in their own KeyTap handlers.
 
-    /// Cached enumeration — captured once on entry so per-keystroke
-    /// filtering doesn't re-walk the AX tree (slow on big apps,
-    /// would also re-shuffle ids).
-    private var elements: [UIElement] = []
-    private var query: String = ""
-    private var matches: [UIElement] = []
-    private static let topN = 9
-
+    /// `elements` are the candidates for the whole session: reading them
+    /// again on each key would be slow and would change their ids.
     public init(
-        source: AXUIElementSource,
+        elements: [UIElement],
         config: PerchConfig,
-        renderMode: SearchRenderMode = .pillsOverElements,
-        sound: SoundPlayer? = nil,
-        enumerator: @escaping (AXUIElementSource) -> [UIElement]
-            = { $0.enumerate() },
+        renderMode: SearchRenderMode,
+        sound: SoundPlayer?,
         onResolve: @escaping (UIElement, HintAction) -> Void,
-        onExit: @escaping () -> Void
+        onEnd: @escaping (any ModeSession) -> Void
     ) {
-        self.source = source
-        self.config = config
-        self.renderMode = renderMode
+        self.tap = ModeKeyTap(
+            SearchKeys(elements: elements, synonyms: config.search.synonyms),
+            cancelKey: config.hotkey.cancel)
         self.sound = sound
-        self.enumerator = enumerator
         self.onResolve = onResolve
-        self.onExit = onExit
-        self.cancelKeyCode = Self.resolveCancelKeyCode(config.hotkey.cancel)
+        self.onEnd = onEnd
+        log.line("search: \(elements.count) elements")
 
         let frame = OverlayCoords.unionFrame()
         let p = NSPanel(
@@ -127,125 +107,34 @@ public final class SearchMode {
         self.canvas = cv
     }
 
-    @discardableResult
-    public func start() -> Bool {
-        elements = enumerator(source)
+    public func open() {
         let union = OverlayCoords.unionFrame()
         panel.setFrame(union, display: false)
         canvas.frame = NSRect(origin: .zero, size: union.size)
         canvas.unionFrame = union
         canvas.primaryHeight = OverlayCoords.primaryHeight()
-        recompute()
+        refresh()
         panel.orderFrontRegardless()
         sound?.playActivate()
-
-        let tap = KeyTap { [weak self] kc, flags, char in
-            guard let self else { return false }
-            return MainActor.assumeIsolated {
-                self.handle(kc: kc, flags: flags, char: char)
-            }
-        }
-        guard tap.install() else {
-            log.line("search: keytap install failed — bailing")
-            panel.orderOut(nil)
-            onExit()
-            return false
-        }
-        keyTap = tap
-        log.line("search: mode entered (\(elements.count) elements)")
-        return true
     }
 
-    public func stop() {
-        keyTap?.uninstall()
-        keyTap = nil
+    public func close() {
         panel.orderOut(nil)
-        elements.removeAll(keepingCapacity: true)
-        matches.removeAll(keepingCapacity: true)
-        query = ""
-        log.line("search: mode exited")
     }
 
-    private func handle(
-        kc: CGKeyCode, flags: CGEventFlags, char: String
-    ) -> Bool {
-        // Esc — exit silently.
-        if kc == cancelKeyCode {
-            stop()
-            onExit()
-            return true
+    public func perform(_ action: SearchKeys.Action) {
+        switch action {
+        case .refresh:
+            refresh()
+        case .pick(let element, let action):
+            sound?.playMatch()
+            end()
+            onResolve(element, action)
         }
-        // Ctrl-anything → exit + pass through.
-        if flags.contains(.maskControl) {
-            stop()
-            onExit()
-            return false
-        }
-        // Enter / Return — pick the first match if any.
-        if kc == 36 || kc == 76 {           // kVK_Return, kVK_ANSI_KeypadEnter
-            if let first = matches.first {
-                fire(first, flags: flags)
-            }
-            return true
-        }
-        // Backspace.
-        if kc == 51 {
-            if !query.isEmpty { query.removeLast() }
-            recompute()
-            return true
-        }
-
-        guard let ch = char.first else { return true }
-        // Digit 1..9 with non-empty matches → pick.
-        if let d = ch.wholeNumberValue, d >= 1, d <= 9,
-           !matches.isEmpty, d <= matches.count {
-            fire(matches[d - 1], flags: flags)
-            return true
-        }
-        // Otherwise append to query.
-        if ch.isLetter || ch.isNumber || ch.isPunctuation
-            || ch.isSymbol || ch == " " {
-            query.append(ch)
-            recompute()
-            return true
-        }
-        // Unknown key — let it through to be safe.
-        stop()
-        onExit()
-        return false
     }
 
-    private func fire(_ element: UIElement, flags: CGEventFlags) {
-        sound?.playMatch()
-        stop()
-        onResolve(element, HintAction(flags: flags))
-    }
-
-    private func recompute() {
-        // Split on whitespace into AND'd tokens.
-        //   "f b"  matches "Foo Bar" and "Foo's Big Idea", not
-        //          "foobar" (no second token to find).
-        //   "foo"  is one token — fuzzy subsequence, so "f" alone
-        //          still surfaces everything that used to substring-
-        //          match (no regression vs the pre-#53 filter).
-        // `split(whereSeparator:)` drops empty tokens, so a
-        // trailing space doesn't introduce an unmatchable "".
-        let tokens = query
-            .split(whereSeparator: { $0.isWhitespace })
-            .map(String.init)
-        let ranked = SearchFilter.rank(
-            tokens: tokens,
-            elements: elements,
-            synonyms: config.search.synonyms)
-        matches = ranked.prefix(Self.topN).map(\.element)
-        canvas.present(query: query, matches: matches)
-    }
-
-    private static func resolveCancelKeyCode(_ name: String) -> CGKeyCode {
-        if let kc = HotkeyMonitor.keyCode(for: name) {
-            return CGKeyCode(kc)
-        }
-        return 53
+    private func refresh() {
+        canvas.present(query: tap.vocabulary.query, matches: tap.vocabulary.matches)
     }
 }
 
