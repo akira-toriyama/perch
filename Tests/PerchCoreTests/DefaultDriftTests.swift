@@ -23,7 +23,8 @@ final class DefaultDriftTests: XCTestCase {
 
         // [hotkey] (active is bespoke grammar — covered elsewhere)
         XCTAssertEqual(r.hotkey.cancel, d.hotkey.cancel)
-        // [labels] (alphabet is bespoke)
+        // [labels]
+        XCTAssertEqual(r.labels.alphabet, d.labels.alphabet)
         XCTAssertEqual(r.labels.prioritiseCenter, d.labels.prioritiseCenter)
         // [overlay] uniform scalars (theme / modifier-badge are bespoke)
         XCTAssertEqual(r.overlay.accent, d.overlay.accent)
@@ -50,7 +51,9 @@ final class DefaultDriftTests: XCTestCase {
         XCTAssertEqual(r.sound.unmatch, d.sound.unmatch)
         XCTAssertEqual(r.sound.activate, d.sound.activate)
         XCTAssertEqual(r.sound.volume, d.sound.volume)
-        // [behavior] uniform scalars (roles / web-roles / per-app are bespoke)
+        // [behavior] (per-app is bespoke)
+        XCTAssertEqual(r.behavior.roles, d.behavior.roles)
+        XCTAssertEqual(r.behavior.webRoles, d.behavior.webRoles)
         XCTAssertEqual(r.behavior.autoClickOnUnique, d.behavior.autoClickOnUnique)
         XCTAssertEqual(r.behavior.minSize, d.behavior.minSize)
         XCTAssertEqual(r.behavior.excludeApps, d.behavior.excludeApps)
@@ -64,7 +67,8 @@ final class DefaultDriftTests: XCTestCase {
         XCTAssertEqual(r.grid.recursiveRows, d.grid.recursiveRows)
         XCTAssertEqual(r.grid.maxDepth, d.grid.maxDepth)
         XCTAssertEqual(r.grid.nestMinSize, d.grid.nestMinSize)
-        // [chord] (leader is bespoke)
+        // [chord]
+        XCTAssertEqual(r.chord.leader, d.chord.leader)
         XCTAssertEqual(r.chord.timeoutMs, d.chord.timeoutMs)
     }
 }

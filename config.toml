@@ -201,8 +201,8 @@ peek-key = "space"
 #   "action"  — show glyph + verb: "⌘ Copy", "⇧ Right", "⌥ Focus",
 #               "⌘⇧ Chain". Highest legibility, slightly wider badge.
 #
-# Back-compat: `true` and `false` still parse (→ "glyph" / "off")
-# so older configs keep working.
+# Quote the value: a bare `true` / `false` falls back to "off" with a
+# warning in the log.
 show-modifier-badge = "off"
 
 
