@@ -92,10 +92,8 @@ final class HintPainter: NSView {
     private var modifierFlags: CGEventFlags = []
 
     /// The resolved sill `EffectSpec` for the configured border preset,
-    /// or nil when the effect is `off`/unknown. Resolved ONCE in
-    /// `updateConfig` (via sill's shared `borderEffectFor` catalog) so a
-    /// `.random` border settles on a single kind for the overlay's
-    /// lifetime instead of re-rolling on every repaint.
+    /// or nil when the effect is `off`/unknown. `updateConfig` looks it up
+    /// in sill's shared `borderEffectFor` catalog.
     private var borderSpec: EffectSpec?
 
     /// Whether the border is mid hue-cycle. The OverlayCanvas cycle
@@ -110,11 +108,9 @@ final class HintPainter: NSView {
 
     func updateConfig(_ cfg: PerchConfig) {
         config = cfg
-        // Resolve the border preset to its sill `EffectSpec` ONCE here —
-        // `.random` settles on a single kind for the overlay's lifetime
-        // instead of re-rolling every repaint, and the name maps straight
-        // onto sill's shared catalog (`.off`/unknown → nil → no border).
-        borderSpec = borderEffectFor(cfg.border.effect.resolvingRandom().rawValue)
+        // The name maps straight onto sill's shared catalog
+        // (`.off`/unknown → nil → no border).
+        borderSpec = borderEffectFor(cfg.border.effect.rawValue)
         needsDisplay = true
     }
 

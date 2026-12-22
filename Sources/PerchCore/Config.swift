@@ -399,7 +399,7 @@ public struct BehaviorOverrides: Sendable, Equatable {
     public let roles: [String]?
     public let minSize: Double?
     public let autoClickOnUnique: Bool?
-    public let appearEffect: AppearEffect?
+    public var appearEffect: AppearEffect?
     public let matchEffect: MatchEffect?
     public let unmatchEffect: UnmatchEffect?
     public let narrowEffect: MatchEffect?
@@ -468,6 +468,22 @@ public struct PerchConfig: Sendable {
         var copy = self
         copy.overlay.theme = theme
         copy.overlay.customThemeName = customName
+        return copy
+    }
+
+    /// This config with `random` rolled to one kind in the two effects that
+    /// last for a whole activation: `[overlay.effect].appear`, its per-app
+    /// overrides included, and `[overlay.border].effect`. `match`, `unmatch`
+    /// and `narrow` keep `random`, because each is rolled when it plays.
+    public func rolledForActivation() -> PerchConfig {
+        var copy = self
+        copy.effect.appear = effect.appear.resolvingRandom()
+        copy.border.effect = border.effect.resolvingRandom()
+        copy.behavior.perApp = behavior.perApp.mapValues { app in
+            var app = app
+            app.appearEffect = app.appearEffect?.resolvingRandom()
+            return app
+        }
         return copy
     }
 

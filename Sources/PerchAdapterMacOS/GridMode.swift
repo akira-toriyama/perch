@@ -188,6 +188,8 @@ public final class GridMode {
         canvas.frame = NSRect(origin: .zero, size: union.size)
         canvas.unionFrame = union
         canvas.primaryHeight = OverlayCoords.primaryHeight()
+        // The per-app effects do not apply: the grid belongs to no app.
+        canvas.beginActivation(bundleID: nil)
         // Force fresh appear-effect on entry — `present()` checks
         // `pills.isEmpty` for the entrance trigger.
         canvas.clear()

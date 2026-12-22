@@ -42,7 +42,11 @@ final class OverlayCanvas: NSView {
     /// `canvasCGTopY = primaryHeight - unionFrame.maxY`.
     var primaryHeight: CGFloat = 0
 
-    private var config: PerchConfig
+    /// The config as loaded, `random` included.
+    private var loadedConfig: PerchConfig
+    /// What this activation draws with: `loadedConfig` with the `random` of
+    /// `appear` and of the border rolled, so neither changes between frames.
+    private(set) var config: PerchConfig
     private let placement: PillPlacement
     private let particleDriver: ParticleDriver
     private let ghostDriver: GhostDriver
@@ -54,7 +58,15 @@ final class OverlayCanvas: NSView {
     /// (e.g. `[behavior."com.figma.Desktop"] match-effect = "off"`)
     /// wins over the global default. nil for app-agnostic modes
     /// (grid / search) — lookups then return the global default.
-    var activeBundleID: String?
+    private var activeBundleID: String?
+
+    /// Start an activation over `bundleID`. Call it before the first
+    /// `present`: it rolls the `random` effects that last for the activation.
+    func beginActivation(bundleID: String?) {
+        activeBundleID = bundleID
+        config = loadedConfig.rolledForActivation()
+        painter.updateConfig(config)
+    }
 
     /// Per-app overlay-effect lookups. Each consults
     /// `behavior.perApp[bundleID]` first and falls back to the
@@ -97,7 +109,8 @@ final class OverlayCanvas: NSView {
         config: PerchConfig,
         placement: PillPlacement = .elementTopLeft
     ) {
-        self.config = config
+        self.loadedConfig = config
+        self.config = config.rolledForActivation()
         self.placement = placement
         // Blur subview is the bottom layer. Mask is rebuilt each
         // layout pass to match the current pill rects so only those
@@ -128,7 +141,7 @@ final class OverlayCanvas: NSView {
         painter.owner = self
         // Painter starts with nil config — push the initial one so
         // the first `present` lands on a populated painter.
-        painter.updateConfig(config)
+        painter.updateConfig(self.config)
     }
 
     @available(*, unavailable)
@@ -145,8 +158,9 @@ final class OverlayCanvas: NSView {
 
     func updateConfig(_ cfg: PerchConfig) {
         let wasBlur = config.overlay.blurEnabled
-        config = cfg
-        painter.updateConfig(cfg)
+        loadedConfig = cfg
+        config = cfg.rolledForActivation()
+        painter.updateConfig(config)
         // Toggle blur subview in place when the knob flips.
         if cfg.overlay.blurEnabled != wasBlur {
             if cfg.overlay.blurEnabled {
@@ -189,8 +203,7 @@ final class OverlayCanvas: NSView {
 
         self.typed = typed
         self.state = .idle
-        let kind = config.overlay.animEnabled
-            ? effectiveAppear().resolvingRandom() : .off
+        let kind = config.overlay.animEnabled ? effectiveAppear() : .off
         pills = hints.enumerated().map { idx, h in
             // Cascade staggers entrance by pill index — 30ms per
             // pill is enough to read as "wave" without the last
@@ -763,8 +776,7 @@ final class OverlayCanvas: NSView {
     /// canvas (PR #16).
     private func layoutPills() {
         // Compute per-pill appear state for this tick.
-        let kind = config.overlay.animEnabled
-            ? effectiveAppear().resolvingRandom() : .off
+        let kind = config.overlay.animEnabled ? effectiveAppear() : .off
         let now = CACurrentMediaTime()
         var anyInFlight = false
         for i in pills.indices {

@@ -172,9 +172,7 @@ public final class OverlayWindow {
         self.onResolve = onResolve
         self.onCancel = onCancel
         self.activeBundleID = bundleID
-        // Forward to the canvas so its `effective*` lookups can
-        // resolve per-app effect overrides for this session.
-        canvas.activeBundleID = bundleID
+        canvas.beginActivation(bundleID: bundleID)
 
         // Re-evaluate the screen union every show() so a display
         // disconnect / reconnect between shows is reflected.
