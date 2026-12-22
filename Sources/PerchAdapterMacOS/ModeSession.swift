@@ -1,7 +1,7 @@
 import PerchCore
 
 /// One activation of a mode: it holds the keyboard from `start()` until it
-/// ends, and is not started again. The Controller keeps at most one.
+/// ends, and is not started again. `CurrentMode` keeps at most one.
 @MainActor
 public protocol ModeSession: AnyObject {
     associatedtype Keys: KeyVocabulary
@@ -13,6 +13,9 @@ public protocol ModeSession: AnyObject {
     /// last effect, or because the tap could not be installed. `stop()` does
     /// not call it.
     var onEnd: (any ModeSession) -> Void { get }
+    /// The mode has done its work and only plays its last effect. Its verb
+    /// enters it again then, instead of ending it.
+    var isResolved: Bool { get }
 
     /// Show what the mode shows. Runs before the tap is installed.
     func open()
@@ -27,6 +30,7 @@ public protocol ModeSession: AnyObject {
 }
 
 extension ModeSession {
+    public var isResolved: Bool { false }
     public func open() {}
     public func peek(_ hidden: Bool) {}
     public func close() {}

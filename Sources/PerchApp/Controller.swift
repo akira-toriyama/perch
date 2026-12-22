@@ -1,6 +1,7 @@
 // Orchestrator. Owns the hotkey monitor, AX source, overlay, and
-// the live config snapshot. The hotkey trampoline (Carbon callback,
-// also `perch overlay --activate` over DNC) lands on `activate()`, which
+// the live config. Every way into a mode is a command: the hotkey, a
+// client's `perch overlay --<verb>` over DNC and a Cmd+Shift re-entry all
+// call `run(_:)`, and `CurrentMode` keeps at most one mode up. `.activate`
 // runs the full flow:
 //   1. source.enumerate()         AX walk in the adapter
 //   2. Labeler.assign → hints     pure logic in Core
@@ -13,9 +14,6 @@
 //                                  (press / rightClick / focus /
 //                                  copyTitle, picked by which
 //                                  modifier was held)
-//
-// Every mode is a `ModeSession`, and `mode` holds the only one that is
-// up. `enter(_:)` and `cancel()` are the only ways to change it.
 
 import AppKit
 import CoreGraphics
@@ -39,9 +37,7 @@ final class Controller {
     // set). Holding it as Optional keeps the type checker happy and
     // matches its lifecycle (only set while the daemon is running).
     private var hotkey: HotkeyMonitor?
-    /// The mode that is up, until it ends by itself or another one takes its
-    /// place.
-    private var mode: (any ModeSession)?
+    private let mode = CurrentMode<ControlCommand>()
 
     /// The sill FileWatch watcher on `~/.config/perch/config.toml`,
     /// which calls `reload(cause: "fs")` once per save so users don't
@@ -63,9 +59,9 @@ final class Controller {
         // The hotkey callback is @Sendable + nonisolated (Carbon
         // dispatches it from the main thread but Swift 6 sees it as
         // task-isolated). Hop explicitly onto the main actor so the
-        // @MainActor-isolated `activate()` is callable.
+        // @MainActor-isolated `run(_:)` is callable.
         let monitor = HotkeyMonitor { [weak self] in
-            Task { @MainActor in self?.activate() }
+            Task { @MainActor in self?.run(.activate) }
         }
         monitor.install(combo: config.hotkey.active)
         self.hotkey = monitor
@@ -107,107 +103,64 @@ final class Controller {
         sound.updateConfig(config)
     }
 
-    /// End the mode that is up, if any.
-    func cancel() {
-        mode?.stop()
-        mode = nil
+    /// The switch is exhaustive, so a command that the CLI can post and the
+    /// daemon does not handle cannot compile.
+    private func run(_ command: ControlCommand) {
+        switch command {
+        case .reload:   reload(cause: "ipc")
+        case .quit:
+            // Reverse the renderer-AX wake on every Chromium / Electron
+            // app we touched, so perch doesn't leak
+            // `AXEnhancedUserInterface = true` past its own lifetime (#33).
+            source.clearRendererWake()
+            exit(0)
+        case .cancel:   mode.end()
+        case .activate: enterHints(command) { $0.enumerate() }
+        case .regional: enterHints(command) { $0.enumerateRegions() }
+        case .vision:   enterHints(command) { $0.enumerateVision() }
+        case .search:   enterSearch(command, .pillsOverElements) { $0.enumerate() }
+        case .menu:     enterSearch(command, .verticalList) { $0.enumerateMenu() }
+        case .windows:  enterSearch(command, .verticalList) { $0.enumerateWindows() }
+        case .emoji:    enterSearch(command, .verticalList) { $0.enumerateEmoji() }
+        case .grid:     enterGrid(command, maxDepth: 1)
+        case .rgrid:    enterGrid(command, maxDepth: config.grid.maxDepth)
+        case .scroll:
+            enter(command) { ScrollMode(cancelKey: config.hotkey.cancel, onEnd: $0) }
+        case .nudge:
+            enter(command) { NudgeMode(cancelKey: config.hotkey.cancel, onEnd: $0) }
+        case .drag:
+            enter(command) { DragMode(cancelKey: config.hotkey.cancel, onEnd: $0) }
+        }
     }
 
-    /// End the mode that is up and start `session` in its place. `status` is
-    /// written when it starts.
-    private func enter(_ session: any ModeSession, status: String?) {
-        cancel()
-        mode = session
-        if session.start(), let status { writeStatus(reason: status) }
+    private func enter(
+        _ command: ControlCommand,
+        _ make: (_ onEnd: @escaping (any ModeSession) -> Void) -> any ModeSession
+    ) {
+        if mode.enter(command, make) {
+            writeStatus(reason: "\(command.rawValue) mode")
+        }
     }
 
-    /// The `onEnd` of every mode.
-    private func ended(_ session: any ModeSession) {
-        if mode === session { mode = nil }
+    /// `frame` is divided instead of all the screens: the element of a chord
+    /// `g`. Cmd+Shift there enters `--rgrid` over all the screens again.
+    private func enterGrid(
+        _ command: ControlCommand, maxDepth: Int, frame: CGRect? = nil
+    ) {
+        enter(command) { onEnd in
+            GridMode(
+                config: config,
+                maxDepth: maxDepth,
+                initialFrame: frame,
+                sound: sound,
+                onReenter: { [weak self] in self?.run(command) },
+                onEnd: onEnd)
+        }
     }
 
-    /// The toggle rule: the verb of the mode that is up ends it. True when
-    /// `kind` was up.
-    private func toggledOff<Mode: ModeSession>(_ kind: Mode.Type) -> Bool {
-        guard mode is Mode else { return false }
-        cancel()
-        return true
-    }
-
-    func enterScrollMode() {
-        if toggledOff(ScrollMode.self) { return }
-        enter(ScrollMode(
-            cancelKey: config.hotkey.cancel,
-            onEnd: { [weak self] in self?.ended($0) }), status: "scroll mode")
-    }
-
-    /// Enter search mode. Same mutual-exclusion + toggle rules as
-    /// scroll mode. Resolves to a `(UIElement, HintAction)` tuple
-    /// just like hint mode so the dispatch path is shared.
-    func enterSearchMode() {
-        if toggledOff(SearchMode.self) { return }
-        startSearchSession(
-            renderMode: .pillsOverElements,
-            enumerator: { $0.enumerate() },
-            statusReason: "search",
-            reenter: { [weak self] in self?.enterSearchMode() })
-    }
-
-    /// Menu-bar search (issue #52) — reuses `SearchMode`'s query
-    /// pipeline against `source.enumerateMenu()` and renders matches
-    /// as a centred vertical list (menu items have no on-screen
-    /// frame, so the per-pill placement of `--search` doesn't
-    /// apply). Same mutual-exclusion + toggle semantics as
-    /// `--search`. `.pressContinuous` re-enters menu mode so the
-    /// user can chain menu commands.
-    func enterMenuMode() {
-        if toggledOff(SearchMode.self) { return }
-        startSearchSession(
-            renderMode: .verticalList,
-            enumerator: { $0.enumerateMenu() },
-            statusReason: "menu",
-            reenter: { [weak self] in self?.enterMenuMode() })
-    }
-
-    /// Cross-app window switcher (issue #54) — enumerates every
-    /// window across every running app, surfaces matches as a
-    /// `.verticalList` (same render as `--menu` since windows
-    /// have no useful on-screen frame for the picker), and on
-    /// resolve dispatches `kAXRaiseAction` + `NSRunningApplication.
-    /// activate(...)` (handled adapter-side in `act(id:as:)` when
-    /// the element role is `Window`). `.pressContinuous` re-enters
-    /// the picker so the user can raise several windows in a row.
-    /// Same mutual-exclusion + toggle semantics as the other
-    /// SearchMode-driven flows.
-    func enterWindowMode() {
-        if toggledOff(SearchMode.self) { return }
-        startSearchSession(
-            renderMode: .verticalList,
-            enumerator: { $0.enumerateWindows() },
-            statusReason: "windows",
-            reenter: { [weak self] in self?.enterWindowMode() })
-    }
-
-    /// Coordinate grid (issue #66 / M4-α) — the explicit AX-bypass
-    /// fallback for Figma canvas / Photoshop / web `<canvas>` and
-    /// other UIs where hint mode can't see the target. Divides the
-    /// screen union into `[grid].cols × [grid].rows` cells, labels
-    /// each via `Labeler.assign(...)`, and warps the cursor +
-    /// synthesises a `CGEvent` mouse click on resolve. Modifier-
-    /// driven action mapping: bare → left click, Shift → right,
-    /// Cmd → warp only, Cmd+Shift → click + re-enter for chained
-    /// operations. Mutually exclusive with every other mode.
-    func enterGridMode() {
-        startGridSession(maxDepth: 1, statusReason: "grid",
-                         reenter: { [weak self] in self?.enterGridMode() })
-    }
-
-    /// Bridge from hint-mode `.nestedGrid` chord to GridMode
-    /// scoped to the picked element's frame. Small elements
-    /// (`frame.size < [grid].nest-min-size` on either axis) fall
-    /// back to AXPress — subdividing a button-sized element with
-    /// another grid is meaningless.
-    private func enterNestedGridFor(hint: Hint) {
+    /// Chord `g`: the recursive grid inside the element of `hint`. To divide
+    /// an element as small as a button is meaningless, so it is pressed.
+    private func enterNestedGrid(in hint: Hint) {
         let f = hint.element.frame
         let threshold = CGFloat(config.grid.nestMinSize)
         if f.width < threshold || f.height < threshold {
@@ -217,263 +170,82 @@ final class Controller {
             _ = source.act(id: hint.element.id, as: .press)
             return
         }
-        enter(GridMode(
-            config: config,
-            maxDepth: config.grid.maxDepth,
-            initialFrame: f,
-            sound: sound,
-            onReenter: { [weak self] in
-                // Re-entry on .pressContinuous would re-open the
-                // nested grid with the SAME picked frame. Plausible
-                // workflow ("click 5 spots inside this textarea")
-                // but adds the requirement to carry `f` across the
-                // re-entry callback. Deferred — re-entry just falls
-                // through to the standard rgrid scope.
-                self?.enterRecursiveGridMode()
-            },
-            onEnd: { [weak self] in self?.ended($0) }), status: "nested-grid mode")
+        enterGrid(.rgrid, maxDepth: config.grid.maxDepth, frame: f)
     }
 
-    /// Vision-OCR hint mode (issue #73 / M5) — captures the main
-    /// display, runs `VNRecognizeTextRequest`, surfaces each
-    /// recognised text region as a hint. The fallback layer when
-    /// even grid is too coarse — the user wants to click the
-    /// **specific text** they see, regardless of what's behind it
-    /// in the AX layer. Dispatch is `CGEvent` mouse synth at the
-    /// recognised centroid.
-    func enterVisionMode() {
-        cancel()
-        runHintFlow(
-            elements: source.enumerateVision(),
-            modeLabel: "vision",
-            kind: .hint,
-            reenter: { [weak self] in self?.enterVisionMode() })
-    }
-
-    /// Drag mode (issue #69 / M4-δ) — keyboard-driven drag-and-
-    /// drop. Enters in `.positioning` (cursor free, no button
-    /// held); `d` grabs (mouseDown); arrows move cursor + fire
-    /// mouseDragged; `d` / space / Enter releases (mouseUp + exit).
-    /// Esc is a safety release — fires mouseUp before exiting so
-    /// we don't strand a mouseDown in the system input queue.
-    func enterDragMode() {
-        if toggledOff(DragMode.self) { return }
-        enter(DragMode(
-            cancelKey: config.hotkey.cancel,
-            onEnd: { [weak self] in self?.ended($0) }), status: "drag mode")
-    }
-
-    /// Arrow-nudge mode (issue #68 / M4-γ) — last-mile pixel
-    /// adjustment after `--grid` / `--rgrid` lands the cursor
-    /// close. No overlay (cursor is the feedback); KeyTap-only
-    /// like `ScrollMode`. Toggle on second invocation.
-    func enterNudgeMode() {
-        if toggledOff(NudgeMode.self) { return }
-        enter(NudgeMode(
-            cancelKey: config.hotkey.cancel,
-            onEnd: { [weak self] in self?.ended($0) }), status: "nudge mode")
-    }
-
-    /// Recursive grid (issue #67 / M4-β) — `--grid` with a
-    /// configurable subdivision budget. Each label pick drills
-    /// into the chosen cell instead of clicking immediately, up to
-    /// `[grid].max-depth` levels. `space` / `Enter` clicks at the
-    /// current cell center (terminate early); `Backspace` pops one
-    /// level. Pixel-precision tool for AX-blind UIs — three drills
-    /// on a 4K screen lands inside a ~5px region.
-    func enterRecursiveGridMode() {
-        startGridSession(
-            maxDepth: config.grid.maxDepth,
-            statusReason: "rgrid",
-            reenter: { [weak self] in self?.enterRecursiveGridMode() })
-    }
-
-    /// Shared `GridMode` builder. Toggle-on-second-press semantics
-    /// match the rest of the mode-entry methods.
-    private func startGridSession(
-        maxDepth: Int,
-        statusReason: String,
-        reenter: @escaping () -> Void
+    /// The modes that filter what `read` returns by a typed query.
+    private func enterSearch(
+        _ command: ControlCommand,
+        _ renderMode: SearchRenderMode,
+        _ read: (AXUIElementSource) -> [UIElement]
     ) {
-        if toggledOff(GridMode.self) { return }
-        enter(GridMode(
-            config: config,
-            maxDepth: maxDepth,
-            sound: sound,
-            onReenter: reenter,
-            onEnd: { [weak self] in self?.ended($0) }), status: "\(statusReason) mode")
-    }
-
-    /// Emoji picker (issue #55) — `SearchMode` over the curated
-    /// `EmojiTable` (~400 entries; see [Sources/PerchCore/EmojiTable.swift]).
-    /// `.press` types the chosen glyph at the focused field's
-    /// caret via `CGEvent.keyboardSetUnicodeString` (handled
-    /// adapter-side when the id has the `"emoji:"` prefix) —
-    /// pasteboard stays untouched, unlike the synthetic
-    /// `Cmd+V` approach. `.pressContinuous` re-enters for
-    /// multiple-emoji insertion in a row.
-    func enterEmojiMode() {
-        if toggledOff(SearchMode.self) { return }
-        startSearchSession(
-            renderMode: .verticalList,
-            enumerator: { $0.enumerateEmoji() },
-            statusReason: "emoji",
-            reenter: { [weak self] in self?.enterEmojiMode() })
-    }
-
-    /// Shared builder for the two SearchMode-driven flows
-    /// (`--search` and `--menu`). They differ only in:
-    ///   - which `UIElementSource` method to enumerate from
-    ///     (`enumerate` vs `enumerateMenu`),
-    ///   - how matches are painted (pills over frames vs vertical
-    ///     list),
-    ///   - which mode to re-enter on `.pressContinuous`.
-    /// Everything else — KeyTap install, mutual-exclusion against
-    /// the other modes, status write, dispatch via `source.act` —
-    /// is identical.
-    private func startSearchSession(
-        renderMode: SearchRenderMode,
-        enumerator: @escaping (AXUIElementSource) -> [UIElement],
-        statusReason: String,
-        reenter: @escaping () -> Void
-    ) {
-        cancel()
-        enter(SearchMode(
-            elements: enumerator(source),
-            config: config,
-            renderMode: renderMode,
-            sound: sound,
-            onResolve: { [weak self] element, action in
-                Task { @MainActor [weak self] in
-                    guard let self else { return }
-                    _ = self.source.act(id: element.id, as: action)
-                    self.writeStatus(
-                        reason: "\(statusReason) → \(action.rawValue)")
-                    if action == .pressContinuous {
-                        DispatchQueue.main.async { reenter() }
+        enter(command) { onEnd in
+            SearchMode(
+                elements: read(source),
+                config: config,
+                renderMode: renderMode,
+                sound: sound,
+                onResolve: { [weak self] element, action in
+                    Task { @MainActor [weak self] in
+                        guard let self else { return }
+                        _ = self.source.act(id: element.id, as: action)
+                        self.writeStatus(
+                            reason: "\(command.rawValue) → \(action.rawValue)")
+                        self.enterAgain(command, after: action)
                     }
-                }
-            },
-            onEnd: { [weak self] in self?.ended($0) }), status: "\(statusReason) mode")
-    }
-
-    /// Whether the hint overlay is up as `kind`, waiting for a label. A
-    /// resolved hint that still plays its effect no longer counts.
-    private func isLabeling(_ kind: HintMode.Kind) -> Bool {
-        guard let hint = mode as? HintMode else { return false }
-        return hint.kind == kind && !hint.isResolved
-    }
-
-    private func activate() {
-        // A second hotkey press (or `overlay --activate`) cancels.
-        let again = isLabeling(.hint)
-        cancel()
-        if again { return }
-        runHintFlow(
-            elements: source.enumerate(),
-            modeLabel: "activate",
-            kind: .hint,
-            reenter: { [weak self] in self?.activate() })
-    }
-
-    /// Regional hint mode (#34) — Surfingkeys' `L` equivalent on
-    /// macOS. Labels large `Group` / `Article` / `Section` /
-    /// `SplitGroup` / `ScrollArea` / `Outline` / `Image` containers
-    /// (frame >= the configured `[regional].min-width / min-height`
-    /// floor, `kAXPressAction` not required) instead of every
-    /// clickable leaf. Same overlay + dispatch path as hint mode;
-    /// only `source.enumerateRegions()` substitutes for
-    /// `source.enumerate()`.
-    ///
-    /// **Toggle semantics**: a second `--regional` while regional
-    /// is already up cancels (matches the doc-stated invariant
-    /// "second invocation while the mode is up cancels"). Switching
-    /// from hint or scroll / search to regional tears the prior
-    /// mode down and enters regional. The user resolves a region
-    /// with the same action-mode modifiers (Cmd → copyTitle,
-    /// Shift → rightClick, Alt → focus); `.pressContinuous`
-    /// (Cmd+Shift) re-enters regional so the user can copy several
-    /// region titles in a row.
-    func enterRegionalMode() {
-        let again = isLabeling(.regional)
-        cancel()
-        if again { return }
-        runHintFlow(
-            elements: source.enumerateRegions(),
-            modeLabel: "regional",
-            kind: .regional,
-            reenter: { [weak self] in self?.enterRegionalMode() })
-    }
-
-    /// Shared between `activate()` (hint mode) and
-    /// `enterRegionalMode()` (#34). `elements` is whatever the
-    /// caller's enumerator produced; the rest of the pipeline
-    /// (Labeler → HintMode → onResolve dispatch) is identical.
-    /// `modeLabel` distinguishes the log lines so log triage can
-    /// tell the modes apart. `kind` says which verb ends the mode
-    /// when it is used again. `reenter` runs on
-    /// `.pressContinuous` so each mode re-enters itself rather
-    /// than always falling back to hint mode.
-    private func runHintFlow(
-        elements: [UIElement],
-        modeLabel: String,
-        kind: HintMode.Kind,
-        reenter: @escaping () -> Void
-    ) {
-        guard !elements.isEmpty else {
-            log.line("\(modeLabel): no labelable elements — dismissing")
-            return
+                },
+                onEnd: onEnd)
         }
-        let screen = NSScreen.main?.frame.size ?? .zero
-        let hints = Labeler.assign(
-            elements: elements,
-            alphabet: config.labels.alphabet,
-            prioritiseCenter: config.labels.prioritiseCenter,
-            screenSize: screen)
-        log.line("\(modeLabel): \(hints.count) hint(s)")
-        // Pass through the bundle id that `enumerate()` just resolved
-        // (per `AXUIElementSource.lastEnumeratedBundleID`), NOT a
-        // freshly-re-resolved `NSWorkspace.frontmostApplication`. The
-        // two would normally agree, but a focus switch between
-        // `enumerate()` and this line would otherwise let per-app
-        // `roles` / `min-size` apply to (say) Chrome while
-        // `auto-click-on-unique` resolved against Word's override.
-        sound.playActivate()
-        enter(HintMode(
-            kind: kind,
-            hints: hints,
-            bundleID: source.lastEnumeratedBundleID,
-            config: config,
-            overlay: overlay,
-            sound: sound,
-            onResolve: { [weak self] hint, action in
-                guard let self else { return }
-                // M5+ (#74): nested-grid chord intercepts BEFORE
-                // dispatch. Only fires when the picked element is
-                // large enough to subdivide meaningfully; for
-                // smaller picks fall through to AXPress.
-                if action == .nestedGrid {
-                    self.enterNestedGridFor(hint: hint)
+    }
+
+    /// The modes that put a hint on each element that `read` returns.
+    private func enterHints(
+        _ command: ControlCommand,
+        _ read: (AXUIElementSource) -> [UIElement]
+    ) {
+        let label = command.rawValue
+        mode.enter(command) { onEnd in
+            let elements = read(source)
+            guard !elements.isEmpty else {
+                log.line("\(label): no labelable elements — dismissing")
+                return nil
+            }
+            let hints = Labeler.assign(
+                elements: elements,
+                alphabet: config.labels.alphabet,
+                prioritiseCenter: config.labels.prioritiseCenter,
+                screenSize: NSScreen.main?.frame.size ?? .zero)
+            log.line("\(label): \(hints.count) hint(s)")
+            sound.playActivate()
+            return HintMode(
+                hints: hints,
+                // Not the frontmost app of this moment: the focus can move
+                // while the elements are read, and the overrides of another
+                // app would apply.
+                bundleID: source.lastEnumeratedBundleID,
+                config: config,
+                overlay: overlay,
+                sound: sound,
+                onResolve: { [weak self] hint, action in
+                    guard let self else { return }
+                    if action == .nestedGrid {
+                        self.enterNestedGrid(in: hint)
+                    } else {
+                        _ = self.source.act(id: hint.element.id, as: action)
+                    }
                     self.writeStatus(
-                        reason: "\(modeLabel) → "
-                            + "\(hint.keys) (nestedGrid)")
-                    return
-                }
-                _ = self.source.act(id: hint.element.id, as: action)
-                self.writeStatus(
-                    reason: "\(modeLabel) → "
-                        + "\(hint.keys) (\(action.rawValue))")
-                // Continuous-follow: after firing, re-enter the
-                // SAME mode immediately so the user can chain
-                // actions (open 5 links, copy 3 region titles, …)
-                // without re-pressing the trigger between each.
-                // Deferred to the next runloop tick so the
-                // dispatched AX action lands before we re-enumerate.
-                if action == .pressContinuous {
-                    DispatchQueue.main.async { reenter() }
-                }
-            },
-            onEnd: { [weak self] in self?.ended($0) }), status: nil)
+                        reason: "\(label) → \(hint.keys) (\(action.rawValue))")
+                    self.enterAgain(command, after: action)
+                },
+                onEnd: onEnd)
+        }
+    }
+
+    /// Cmd+Shift enters the same mode again. On the next turn of the run
+    /// loop, so that the action lands before the elements are read again.
+    private func enterAgain(_ command: ControlCommand, after action: HintAction) {
+        guard action == .pressContinuous else { return }
+        DispatchQueue.main.async { [weak self] in self?.run(command) }
     }
 
     /// Subscribe to app-activation notifications so we can pre-warm
@@ -513,10 +285,9 @@ final class Controller {
         }
     }
 
-    /// One control command from a client (see `ControlCommand`). The
-    /// switch is exhaustive, so a command the CLI can post and the
-    /// daemon does not handle cannot compile; a wire string this build
-    /// does not know (a newer client) is logged and ignored.
+    /// One control command from a client (see `ControlCommand`). A wire
+    /// string this build does not know (a newer client) is logged and
+    /// ignored.
     private func handleControl(_ wire: String) {
         if wire.hasPrefix(ControlCommand.themePrefix) {
             let name = String(wire.dropFirst(ControlCommand.themePrefix.count))
@@ -532,32 +303,7 @@ final class Controller {
             return
         }
         log.line("controller: \(command.verb) received")
-        switch command {
-        case .reload:   reload(cause: "ipc")
-        case .quit:
-            // Reverse the renderer-AX wake on every Chromium / Electron
-            // app we touched, so perch doesn't leak
-            // `AXEnhancedUserInterface = true` past its own lifetime (#33).
-            source.clearRendererWake()
-            exit(0)
-        // Same entry point the hotkey trampoline calls. Symmetric: a
-        // second --activate while the overlay is up cancels (matches the
-        // Carbon hotkey's behaviour).
-        case .activate: activate()
-        // Tears down whichever mode is up; a no-op otherwise.
-        case .cancel:   cancel()
-        case .scroll:   enterScrollMode()
-        case .search:   enterSearchMode()
-        case .regional: enterRegionalMode()
-        case .menu:     enterMenuMode()
-        case .windows:  enterWindowMode()
-        case .emoji:    enterEmojiMode()
-        case .grid:     enterGridMode()
-        case .rgrid:    enterRecursiveGridMode()
-        case .nudge:    enterNudgeMode()
-        case .drag:     enterDragMode()
-        case .vision:   enterVisionMode()
-        }
+        run(command)
     }
 
     private func writeStatus(reason: String) {

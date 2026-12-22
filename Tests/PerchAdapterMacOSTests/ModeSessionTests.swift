@@ -7,62 +7,16 @@ import PerchCore
 @MainActor
 struct ModeSessionTests {
 
-    /// Everything that happened, in order. The tests run it on the main
-    /// actor only.
-    private final class Journal: @unchecked Sendable {
-        var lines: [String] = []
-    }
-
-    private final class FakeTap: KeyEventSource, @unchecked Sendable {
-        let journal: Journal
-        let works: Bool
-        var handlers: KeyHandlers?
-        init(_ journal: Journal, works: Bool) {
-            self.journal = journal
-            self.works = works
-        }
-        func install(_ handlers: KeyHandlers) -> Bool {
-            journal.lines.append("install")
-            self.handlers = handlers
-            return works
-        }
-        func uninstall() {
-            journal.lines.append("uninstall")
-        }
-    }
-
-    private struct Letters: KeyVocabulary {
-        mutating func press(_ key: KeyPress) -> KeyReply<String> {
-            key.bare == "x" ? .leave : .perform(key.bare)
-        }
-    }
-
-    private final class Mode: ModeSession {
-        let name = "test"
-        let tap: ModeKeyTap<Letters>
-        let onEnd: (any ModeSession) -> Void
-        let journal: Journal
-        init(_ journal: Journal, _ source: FakeTap, cancelKey: String, peekKey: String, badge: Bool) {
-            self.journal = journal
-            self.tap = ModeKeyTap(
-                Letters(), cancelKey: cancelKey, peekKey: peekKey,
-                onModifiers: badge ? { _ in journal.lines.append("modifiers") } : nil,
-                source: source)
-            self.onEnd = { _ in journal.lines.append("onEnd") }
-        }
-        func open() { journal.lines.append("open") }
-        func close() { journal.lines.append("close") }
-        func peek(_ hidden: Bool) { journal.lines.append("peek \(hidden)") }
-        func perform(_ action: String) { journal.lines.append("perform \(action)") }
-    }
-
     private let journal = Journal()
 
     private func make(
         works: Bool = true, cancelKey: String = "esc", peekKey: String = "", badge: Bool = false
-    ) -> (Mode, FakeTap) {
+    ) -> (FakeMode, FakeTap) {
         let tap = FakeTap(journal, works: works)
-        return (Mode(journal, tap, cancelKey: cancelKey, peekKey: peekKey, badge: badge), tap)
+        let mode = FakeMode(
+            journal, tap, cancelKey: cancelKey, peekKey: peekKey, badge: badge,
+            onEnd: { [journal] _ in journal.lines.append("onEnd") })
+        return (mode, tap)
     }
 
     private func key(_ ch: String, code: CGKeyCode = 0xff) -> KeyPress {

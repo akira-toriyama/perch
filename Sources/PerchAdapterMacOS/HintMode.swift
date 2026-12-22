@@ -8,19 +8,12 @@ import PerchCore
 @MainActor
 public final class HintMode: ModeSession {
 
-    /// Which verb ends this mode when it is used again.
-    public enum Kind: Sendable {
-        case hint
-        case regional
-    }
-
-    public let kind: Kind
     public let name = "overlay"
     public let onEnd: (any ModeSession) -> Void
     public let tap: ModeKeyTap<HintKeys>
 
-    /// The action was handed over. Until the match effect ends the mode still
-    /// holds the keys, but for the user it is done.
+    /// The action was handed over. The mode holds the keys until the match
+    /// effect ends.
     public private(set) var isResolved = false
 
     private let hints: [Hint]
@@ -35,7 +28,6 @@ public final class HintMode: ModeSession {
 
     /// `bundleID` is the app that the hints were read from, for its overrides.
     public init(
-        kind: Kind,
         hints: [Hint],
         bundleID: String?,
         config: PerchConfig,
@@ -44,7 +36,6 @@ public final class HintMode: ModeSession {
         onResolve: @escaping (Hint, HintAction) -> Void,
         onEnd: @escaping (any ModeSession) -> Void
     ) {
-        self.kind = kind
         self.hints = hints
         self.bundleID = bundleID
         self.chordTimeout = .milliseconds(max(50, config.chord.timeoutMs))
