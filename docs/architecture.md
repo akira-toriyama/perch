@@ -157,8 +157,9 @@ The disjoint invariant is the same trick Vimium uses (see
 
 With `prioritise-center = true`, elements closer to the middle of
 `area` get the earlier (home-row) letters. `area` is the display
-with the focused window for hints, and the rectangle being divided
-for each level of a grid. The reorder only
+with the focused window for hints, the primary display for the hints
+of `--vision`, and the rectangle being divided for each level of a
+grid. The reorder only
 affects letter assignment, not the input ordering — the test
 suite pins this contract.
 
