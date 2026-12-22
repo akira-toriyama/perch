@@ -1188,16 +1188,15 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
     /// usually one Unicode scalar). `kAXMenuItemCmdModifiers` is
     /// a Carbon-style bitmask with an unusual convention:
     ///
-    ///   bit 0 (1)  →  ⌃ Control
+    ///   bit 0 (1)  →  ⇧ Shift
     ///   bit 1 (2)  →  ⌥ Option
-    ///   bit 2 (4)  →  ⇧ Shift
+    ///   bit 2 (4)  →  ⌃ Control
     ///   bit 3 (8)  →  **no command** (cmd is implied unless this
     ///                  bit is set)
     ///
     /// So `kAXMenuItemCmdModifiers == 0` means `⌘<char>`, not
-    /// "no modifiers". This matches Carbon's `kMenuShiftModifier`
-    /// / `kMenuNoCommandModifier` constants documented for
-    /// `CGEventCreateKeyboardEvent` & friends.
+    /// "no modifiers". The bits are those of `AXMenuItemModifiers`
+    /// in HIServices.
     ///
     /// Items that bind via `kAXMenuItemCmdVirtualKey` /
     /// `kAXMenuItemCmdGlyph` (function keys, Tab, arrow keys, …)
@@ -1214,9 +1213,9 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         // appending (not prepending) keeps "⌘⇧N" wrong; "⇧⌘N"
         // right.
         var glyphs = ""
-        if mods & 1 != 0 { glyphs += "⌃" }
+        if mods & 4 != 0 { glyphs += "⌃" }
         if mods & 2 != 0 { glyphs += "⌥" }
-        if mods & 4 != 0 { glyphs += "⇧" }
+        if mods & 1 != 0 { glyphs += "⇧" }
         if mods & 8 == 0 { glyphs += "⌘" }
         return glyphs + char.uppercased()
     }
