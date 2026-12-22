@@ -38,9 +38,27 @@ protocol KeyEventSource: AnyObject, Sendable {
 
 final class KeyTap: KeyEventSource, @unchecked Sendable {
 
-    private var handlers: KeyHandlers?
+    var handlers: KeyHandlers?
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
+    private let answersLater: Bool
+    private let send: (CGEvent) -> Void
+
+    /// With `answersLater`, a keyDown is swallowed, and its handler runs when
+    /// the callback has returned. A mode that holds a mouse button needs
+    /// this: when the button is released before the callback of a key with a
+    /// modifier returns, it stays down in the combined session state until
+    /// the next release, whichever thread posts it (macOS 26.5, measured on
+    /// 2026-12-22). `send` then posts the key when the handler gives it to
+    /// the app. Only an answer that ends the mode may give it, or this tap
+    /// would get the key again.
+    init(
+        answersLater: Bool = false,
+        send: @escaping (CGEvent) -> Void = { $0.post(tap: .cghidEventTap) }
+    ) {
+        self.answersLater = answersLater
+        self.send = send
+    }
 
     deinit { uninstall() }
 
@@ -80,7 +98,7 @@ final class KeyTap: KeyEventSource, @unchecked Sendable {
         return true
     }
 
-    private func reachesApp(_ type: CGEventType, _ event: CGEvent) -> Bool {
+    func reachesApp(_ type: CGEventType, _ event: CGEvent) -> Bool {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             // The system disables a tap that answers too slowly. Left like
@@ -88,7 +106,15 @@ final class KeyTap: KeyEventSource, @unchecked Sendable {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return true
         case .keyDown:
-            return handlers?.keyDown(KeyPress(event)) ?? true
+            guard answersLater, let key = event.copy() else {
+                return handlers?.keyDown(KeyPress(event)) ?? true
+            }
+            nonisolated(unsafe) let held = key
+            DispatchQueue.main.async {
+                // No handlers: a key before this one has ended the mode.
+                if self.handlers?.keyDown(KeyPress(held)) ?? true { self.send(held) }
+            }
+            return false
         case .keyUp:
             let code = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
             return handlers?.keyUp?(code) ?? true
@@ -101,6 +127,7 @@ final class KeyTap: KeyEventSource, @unchecked Sendable {
     }
 
     func uninstall() {
+        handlers = nil
         if let src = runLoopSource {
             CFRunLoopRemoveSource(CFRunLoopGetCurrent(), src, .commonModes)
             runLoopSource = nil

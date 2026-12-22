@@ -298,7 +298,9 @@ CGEvent ─ KeyTap ─→ KeyPress ─ ModeKeys ─→ KeyReply ─→ ModeSessi
 `[hotkey].cancel` and `[overlay].peek-key`. `ModeSession` is the start and the
 stop that every mode shares. Its stop calls the mode's `close()` before it
 removes the tap, so drag mode releases the mouse button while no key can reach
-the app.
+the app. Drag mode handles a key after the tap's callback has returned
+(`KeyTap(answersLater:)` says why). When a key ends the mode and is meant for
+the app, the tap posts that key again.
 
 ## Multi-screen + display-coord conversion
 
