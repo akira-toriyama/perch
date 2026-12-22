@@ -46,7 +46,7 @@ again each time a panel is shown.
 |---|---|
 | `[hotkey].active` (`shift+space`) or `overlay --activate` labels every clickable element of the frontmost app's focused window | the hotkey does not reach the app; a second press cancels |
 | Labels use `[labels].alphabet`; one letter while the elements fit, else one and two letters that never share a prefix | the alphabet of length N labels at most N² elements (576 by default); the elements past that get no pill |
-| `prioritise-center` gives the first letters to the elements nearest the screen centre | |
+| `prioritise-center` gives the first letters to the elements nearest the centre of the display with the focused window | in a grid, to the cells nearest the centre of the level. From the second level on this failed in the baseline, §9 |
 | Typing narrows the pills; the typed prefix is drawn in the accent colour | Backspace removes one letter |
 | `auto-click-on-unique` resolves when one candidate is left | global and per app |
 | A resolved pill acts while its match effect plays, so the effect never delays the click | |
@@ -58,7 +58,7 @@ again each time a panel is shown.
 | Ctrl with any other key cancels and reaches the app | `peek-key` peeks with Ctrl held too |
 | Chord: with `[chord].leader` set, a bare resolve waits with only the winning pill shown. Leader, then `c` copy title · `o` reveal in Finder · `u` copy URL · `s` speak · `m` Cmd-click · `h` Shift-click · `d` double-click · `t` triple-click · `g` grid inside the element | the timeout, or any other key, presses; that key reaches the app; `esc` drops the press |
 | `--regional` labels large containers at least `[regional].min-width` × `min-height`, pressable or not | same pills, keys and effects |
-| `--vision` labels every text region that Apple Vision reads on the main display and clicks its centre | needs Screen Recording; without it, no pill. Shift right-clicks, Alt moves the pointer only, Cmd copies nothing |
+| `--vision` labels every text region that Apple Vision reads on the primary display and clicks its centre | needs Screen Recording; without it, no pill. Shift right-clicks, Alt moves the pointer only, Cmd copies nothing |
 | Hints work on a secondary display | the panel covers the union of all screens |
 
 ## 3. The pill
@@ -175,7 +175,8 @@ A row above states what perch is meant to do. In these cases the baseline does
 something else, and the replacement follows the row. Seen on 2026-12-22 in a
 macOS 26.5 VM: one display, US keyboard layout, Calculator in front, the release
 build from `./package.sh`. What follows a † was read from the source and not
-run.
+run. The rows about two displays were run with a second, virtual display of
+1280 × 1024 pt above, below and to the left of the VM's 1024 × 768 pt one.
 
 | Where | What happens |
 |---|---|
@@ -191,6 +192,11 @@ run.
 | `--vision` twice | The second one reads the screen again and does not cancel. `--vision`, then `--activate`, only cancels. `CurrentMode` fixes it: `--vision` is a mode with its own verb. |
 | `--menu`, then `--windows` | The menu list closes and the window list does not open. The same holds for `--search` with `--emoji`, and for `--grid` with `--rgrid`. † And for any two of the four search verbs. `CurrentMode` fixes it: it compares the verbs, not the class of the mode. |
 | grid, Cmd+Shift + the label | The cell is clicked and the mode ends without entering again. `ModeSession` fixes it: the mode has ended before it is entered again. |
+| `--rgrid`, from the second level on | `a` is on a cell at the edge of the level, not on its middle one. † The grid of chord `g` too. `Labeler.assign` fixes it: it takes the area that is labelled, not its size alone. |
+| two displays, the grid | With the second display above, below, or at the left and taller, a label moves the pointer to a place off its cell, 1024 pt off with the display above. † A second display whose top edge is level with the primary one is not affected if it is no taller. `OverlayArea` fixes it: the cells are cut from the frame in CG coordinates. |
+| two displays, hints with the focused window on the second one | The top of that display gets no hint, in a strip as high as the difference between the two displays' heights: 20 of Calculator's 25 buttons are labelled. `OverlayCoords` fixes it: it converts with the height of the primary display. |
+| two displays, `--vision` with the focused window on the second one | The pills are spread by the ratio of the two displays' widths, because the primary display is captured at the size of the other one. `OverlayCoords.primaryScreen` fixes it, and `VisionCoords` needs no pixel size. |
+| two displays, every overlay | macOS draws the one panel on one display only, the one that holds the larger part of it. The pills of a window on the other display are not seen. With the second display above, macOS also puts the panel 768 pt too high, and with it at the left the panel of the grid 1280 pt too far left, so the pills are off by that. The clicks are not. |
 | `pill-shape = "underline"` with the blur on | The frost still has the shape of a pill. † Under `square` and `circle` too. |
 | † `random` for `appear` and for the border | One kind is picked when the config loads and kept until the next load. With `appear-effect = "random"` for one app, every frame picks another kind. `PerchConfig.rolledForActivation` fixes both: it picks once per activation. |
 
@@ -218,7 +224,9 @@ in both.
 - Extreme inputs: 576 pills, a one-letter and a two-letter label side by side, an
   element at the screen's right edge, a 64-character menu path, an empty query,
   a query with no match, `font-size` 8 and 32.
-- Two displays, with the secondary one above, below and left of the primary.
+- Two displays, with the secondary one above, below and left of the primary. In
+  the VM, CoreGraphics' private `CGVirtualDisplay` class adds the second one, and
+  `CGConfigureDisplayOrigin` places it.
 - The VM gate of the surface is added in the same pull request. capsule's `perch`
   profile covers hint mode's activation, config and hot reload; it types no key
   and compares no pixel.

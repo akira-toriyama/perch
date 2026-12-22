@@ -88,7 +88,7 @@ Controller.run(.activate)
   ▼
 Labeler.assign(elements, alphabet,
                prioritiseCenter,
-               screenSize) → [Hint]      ← pure logic, fully tested
+               area) → [Hint]            ← pure logic, fully tested
   │
   ▼
 CurrentMode.enter → HintMode.start()  ← installs the tap
@@ -155,8 +155,10 @@ assigns one or two-letter labels from a configurable alphabet:
 The disjoint invariant is the same trick Vimium uses (see
 参考資料 → 着想 in [CLAUDE.md](../CLAUDE.md)).
 
-With `prioritise-center = true`, elements closer to the screen
-midpoint get the earlier (home-row) letters. The reorder only
+With `prioritise-center = true`, elements closer to the middle of
+`area` get the earlier (home-row) letters. `area` is the display
+with the focused window for hints, and the rectangle being divided
+for each level of a grid. The reorder only
 affects letter assignment, not the input ordering — the test
 suite pins this contract.
 
@@ -304,20 +306,28 @@ the app.
 
 The overlay panel covers the **union of every connected
 NSScreen** — not just `NSScreen.main` — so a hint over a window
-on a secondary display still lands on a canvas pixel. AX
-positions arrive in CG global coordinates anchored to the
-*primary* display's top-left; the canvas-local mapping is:
-
-```
-canvas_x = CG_x − unionFrame.minX
-canvas_y = CG_y − (primaryHeight − unionFrame.maxY)
-```
-
-When the primary IS the topmost screen the Y offset is 0 and
-the formula collapses to the single-screen identity, so the
-multi-screen path is a strict superset. The union is
-recomputed on every `show()` so a display
+on a secondary display still lands on a canvas pixel. macOS draws
+the panel on one display only, so the user does not see the pills
+on the other ones ([capabilities.md](capabilities.md) §9). The
+union is recomputed on every `show()` so a display
 disconnect / reconnect between activations is reflected.
+
+`OverlayArea` (PerchCore) holds the union in two coordinate systems:
+
+- `appKitFrame`, with y up from the bottom of the *primary* display:
+  the frame of the panel.
+- `cgFrame`, with y down from the top of the *primary* display: AX
+  positions, mouse events and grid cells. `local(_:)` subtracts its
+  origin, which gives the position in the canvas.
+
+On one display the two frames are equal, so code that uses the wrong
+one looks right there. `OverlayAreaTests` holds the arrangements of
+two displays in which they differ.
+
+`OverlayCoords` (PerchAdapterMacOS) is where these frames are read
+from `NSScreen`. The conversion is sill's `ScreenCoords`, which needs
+the height of the primary display. `NSScreen.main` is the display with
+the focused window, so its height is the wrong one to pass.
 
 ### Y-axis gotcha (lesson learned)
 
