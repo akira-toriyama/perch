@@ -79,6 +79,25 @@ struct GridKeysTests {
         #expect(keys.type("a") == .perform(.click(.leftClick, frame: cell, label: "a")))
     }
 
+    /// The first letter of the alphabet goes to the middle cell of every level,
+    /// wherever on the desktop that level lies.
+    @Test(arguments: [
+        CGRect(x: 0, y: 0, width: 1440, height: 900),
+        CGRect(x: -1920, y: -180, width: 3360, height: 1080),
+        CGRect(x: 700, y: 600, width: 300, height: 90),
+    ])
+    func theMiddleCellGetsTheFirstLetter(_ frame: CGRect) throws {
+        var keys = GridKeys(
+            frame: frame, maxDepth: 3, cols: 3, rows: 3,
+            labels: LabelsConfig(alphabet: "asdfghjkl", prioritiseCenter: true))
+        func middle() -> String? { keys.hints.first { $0.element.id == "grid:1:1" }?.keys }
+        #expect(middle() == "a")
+        let corner = try #require(keys.hints.last)
+        #expect(corner.element.id == "grid:2:2")
+        #expect(keys.type(corner.keys) == .perform(.drill))
+        #expect(middle() == "a")
+    }
+
     @Test func aLetterOfNoLabelQuitsAndAnyOtherKeyLeaves() {
         var letter = keys()
         #expect(letter.press(.us("x")) == .quit)

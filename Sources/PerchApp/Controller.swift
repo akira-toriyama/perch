@@ -214,7 +214,7 @@ final class Controller {
                 elements: elements,
                 alphabet: config.labels.alphabet,
                 prioritiseCenter: config.labels.prioritiseCenter,
-                screenSize: NSScreen.main?.frame.size ?? .zero)
+                area: OverlayCoords.focusedDisplayFrame() ?? .zero)
             log.line("\(label): \(hints.count) hint(s)")
             sound.playActivate()
             return HintMode(

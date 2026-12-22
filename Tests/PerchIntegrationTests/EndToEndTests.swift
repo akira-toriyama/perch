@@ -23,7 +23,7 @@ final class EndToEndTests: XCTestCase {
         let hints = Labeler.assign(
             elements: enumerated, alphabet: "asdf",
             prioritiseCenter: false,
-            screenSize: CGSize(width: 1000, height: 1000))
+            area: CGRect(x: 0, y: 0, width: 1000, height: 1000))
         XCTAssertEqual(hints.count, 4)
         XCTAssertEqual(hints.map(\.keys), ["a", "s", "d", "f"])
 
