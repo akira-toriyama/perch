@@ -28,7 +28,8 @@ import PerchAdapterMacOS
 @MainActor
 final class Controller {
 
-    private(set) var config: PerchConfig
+    private var live: LiveConfig
+    private var config: PerchConfig { live.config }
     private let source: AXUIElementSource
     private let overlay: OverlayWindow
     private let sound: SoundPlayer
@@ -50,15 +51,8 @@ final class Controller {
     /// as long as the daemon runs.
     private let configWatcher: FileWatcher
 
-    /// `perch overlay --theme <name>` session override. When non-nil,
-    /// `effectiveConfig()` swaps in this theme (built-in or custom
-    /// palette name) — applied to all activations until `daemon --reload`
-    /// or `overlay --theme ''` (empty) clears it. Cleared on reload so the
-    /// user's expectation of "reload = clean slate" holds.
-    private var themeOverride: String?
-
     init(config: PerchConfig, configWatcher: FileWatcher) {
-        self.config = config
+        self.live = LiveConfig(file: config)
         self.configWatcher = configWatcher
         self.source = AXUIElementSource(config: config)
         self.sound = SoundPlayer(config: config)
@@ -97,59 +91,20 @@ final class Controller {
         for w in PerchConfig.loadWarnings(configSource) { log.line(w) }
         let new = PerchConfig.load()
         let hotkeyChanged = new.hotkey.active != config.hotkey.active
-        config = new
-        // Reload = clean slate. A live `overlay --theme` override doesn't
-        // survive a config reload — matches the "reload resets state"
-        // user expectation, and prevents the surprising scenario of
-        // editing `theme = "hacker"` in the file and not seeing
-        // hacker take effect because an old override still wins.
-        themeOverride = nil
-        let eff = effectiveConfig()
-        source.updateConfig(eff)
-        overlay.updateConfig(eff)
-        sound.updateConfig(eff)
+        live = LiveConfig(file: new)
+        configChanged()
         if hotkeyChanged {
             hotkey?.install(combo: new.hotkey.active)
         }
         writeStatus(reason: "reload")
     }
 
-    /// Set / clear the runtime theme override. Empty `name` clears.
-    /// Resolves the override (built-in or custom palette name) and
-    /// pushes the modified config to source / overlay / sound so
-    /// the next activation paints with the new theme.
-    private func applyThemeOverride(_ name: String) {
-        let trimmed = name.trimmingCharacters(in: .whitespaces).lowercased()
-        themeOverride = trimmed.isEmpty ? nil : trimmed
-        let eff = effectiveConfig()
-        source.updateConfig(eff)
-        overlay.updateConfig(eff)
-        sound.updateConfig(eff)
-        if let t = themeOverride {
-            writeStatus(reason: "theme override → \(t)")
-        } else {
-            writeStatus(reason: "theme override cleared")
-        }
-    }
-
-    /// Apply `themeOverride` (when set) on top of `config`, returning
-    /// the snapshot the adapter layer should see. Unknown names log +
-    /// return config as-is — perch's loud typo-rejection for the CLI
-    /// surface.
-    private func effectiveConfig() -> PerchConfig {
-        guard let override = themeOverride else { return config }
-        switch ThemeSelection(
-            override, customPalettes: config.overlay.customPalettes) {
-        case .builtin(let name):
-            return config.withTheme(name, customName: nil)
-        case .custom(let name):
-            return config.withTheme("system", customName: name)
-        case .unknown(let hint):
-            log.line("controller: --theme=\"\(override)\" — no matching "
-                     + "built-in or [overlay.themes.\(override)] palette; "
-                     + "ignoring" + (hint.map { " (\($0))" } ?? ""))
-            return config
-        }
+    /// Hand the config to everything that keeps a copy. A mode reads `config`
+    /// when it is entered.
+    private func configChanged() {
+        source.updateConfig(config)
+        overlay.updateConfig(config)
+        sound.updateConfig(config)
     }
 
     /// End the mode that is up, if any.
@@ -566,7 +521,10 @@ final class Controller {
         if wire.hasPrefix(ControlCommand.themePrefix) {
             let name = String(wire.dropFirst(ControlCommand.themePrefix.count))
             log.line("controller: --theme=\(name) received")
-            applyThemeOverride(name)
+            live.overrideTheme(name)
+            configChanged()
+            writeStatus(reason: live.themeOverride.map { "theme override → \($0)" }
+                        ?? "theme override cleared")
             return
         }
         guard let command = ControlCommand(rawValue: wire) else {
