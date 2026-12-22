@@ -393,6 +393,8 @@ canonical PR(s) on the GitHub project board (`perch roadmap`).
 
 ## References
 
+- [capabilities.md](capabilities.md) — what every overlay does, the
+  baseline that the move onto sill is measured against
 - [CLAUDE.md](../CLAUDE.md) — non-obvious constraints to read
   before editing (the side-table-clearing policy, the disjoint
   prefix invariant, NSPanel non-activating-style rationale, …)
