@@ -70,6 +70,16 @@ else
   DIR="$HOME/.local/bin"
 fi
 
+# Leave any other `perch` in charge: Homebrew's link, or a wrapper that builds from
+# source. A link in $DIR would hide it or replace it. Only a link into this checkout is
+# this script's own, to be made again.
+for found in ${(f)"$(whence -pa perch)"} "$DIR"/perch(N-.); do
+  if [[ "$(readlink "$found")" != "$PWD/"* ]]; then
+    echo "perch is already installed: $found (nothing linked)"
+    exit 0
+  fi
+done
+
 if (( DRY_RUN )); then
   echo "[dry-run] would ensure dir exists: $DIR"
   echo "[dry-run] would link: $DIR/perch -> $BIN"
