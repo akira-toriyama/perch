@@ -15,12 +15,10 @@
 # stroke / facet use to keep their Accessibility grant alive across
 # rebuilds.
 #
-# Homebrew note: the install-time `brew` subprocess may not be able
-# to reach the login keychain (sandbox + non-interactive). The
-# Homebrew formula tries this script first and falls back to ad-hoc
-# with a LOUD warning if it can't. Users who want persistent grants
-# across `brew upgrade perch` should run this script + `brew
-# reinstall perch` once.
+# Homebrew note: the formula does not run this script and always signs
+# ad-hoc, because an install cannot reach the login keychain. It ships
+# this script under `$(brew --prefix)/share/perch/`; its caveats give
+# the commands that sign the installed Perch.app with the identity.
 set -e
 cd "$(dirname "$0")"
 
@@ -32,11 +30,10 @@ KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
 # and stops at a SecurityAgent dialog in a GUI session, so a LaunchAgent's rebuild
 # hangs (chord, Tart VM, macOS 26.5, 2026-11-07).
 #
-# A usable key stays a silent no-op: capsule's verify.sh runs this script on every
-# verify of the perch profile, unattended, with its output in a log, and stops the
-# run if it fails. A keychain locked in this session shows no partition_id entry,
-# which reads as "no". No early exit in the awk: closing the pipe would SIGPIPE
-# security, and under pipefail that would turn into "no".
+# A usable key needs no password, so a second run changes nothing. A keychain
+# locked in this session shows no partition_id entry, which reads as "no". No early
+# exit in the awk: closing the pipe would SIGPIPE security, and under pipefail that
+# would turn into "no".
 key_allows_codesign() {
   security dump-keychain -a "$KEYCHAIN" 2>/dev/null | awk -v cn="$CN" '
     /^keychain: /                             { key = 0; named = 0 }
@@ -53,7 +50,7 @@ key_allows_codesign() {
 
 # The list takes the keychain's password, which security(1) reads from the terminal
 # (its -k is deprecated), so someone has to be there to see the prompt: stderr
-# counts, as verify.sh leaves stdin on a person's terminal with the prompt in its
+# counts, as a caller may leave stdin on a person's terminal with the prompt in its
 # log. -l because without it the list of every signing key in the keychain is
 # replaced. A wrong password exits 1 and changes nothing, so a run that finds the
 # identity present still has to come through here.
