@@ -24,8 +24,8 @@ perch は最前面のネイティブアプリの、クリックできる要素�
 ## build と実行
 
 ```sh
-swift build                  # compile (CommandLineTools works)
-swift test                   # tests — needs Xcode (XCTest); fails on CLT
+swift build                  # compile
+swift test                   # tests
 .build/debug/perch --help    # smoke test
 .build/debug/perch config --validate
 ./run.sh                     # debug → Perch-dev.app + log tail (dev loop)
@@ -35,8 +35,8 @@ swift test                   # tests — needs Xcode (XCTest); fails on CLT
 ./stop.sh                    # kill every running instance
 ```
 
-XCTest の制約は stroke / facet と同じ — CommandLineTools だけではテストを実行できないので、テストは CI に任せる。
-手元での合格の基準は `swift build`。
+commit の前に、`swift build` と `swift test` の両方を手元で通す。どの toolchain で動くかと、`no such module 'XCTest'`
+で落ちたときの直し方は、hub の [docs/swift-toolchain.md](https://github.com/akira-toriyama/.github/blob/main/docs/swift-toolchain.md) にある。
 
 `@main enum PerchApp` は [Sources/PerchApp/Main.swift](Sources/PerchApp/Main.swift) にある（`main.swift` の
 top-level code では **ない**）。`PerchAppTests` の `@testable import PerchApp` が、daemon を起動せずに動くように
