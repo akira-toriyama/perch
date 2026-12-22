@@ -92,10 +92,8 @@ final class HintPainter: NSView {
     private var modifierFlags: CGEventFlags = []
 
     /// The resolved sill `EffectSpec` for the configured border preset,
-    /// or nil when the effect is `off`/unknown. Resolved ONCE in
-    /// `updateConfig` (via sill's shared `borderEffectFor` catalog) so a
-    /// `.random` border settles on a single kind for the overlay's
-    /// lifetime instead of re-rolling on every repaint.
+    /// or nil when the effect is `off`/unknown. `updateConfig` looks it up
+    /// in sill's shared `borderEffectFor` catalog.
     private var borderSpec: EffectSpec?
 
     /// Whether the border is mid hue-cycle. The OverlayCanvas cycle
@@ -110,11 +108,9 @@ final class HintPainter: NSView {
 
     func updateConfig(_ cfg: PerchConfig) {
         config = cfg
-        // Resolve the border preset to its sill `EffectSpec` ONCE here —
-        // `.random` settles on a single kind for the overlay's lifetime
-        // instead of re-rolling every repaint, and the name maps straight
-        // onto sill's shared catalog (`.off`/unknown → nil → no border).
-        borderSpec = borderEffectFor(cfg.border.effect.resolvingRandom().rawValue)
+        // The name maps straight onto sill's shared catalog
+        // (`.off`/unknown → nil → no border).
+        borderSpec = borderEffectFor(cfg.border.effect.rawValue)
         needsDisplay = true
     }
 
@@ -576,7 +572,7 @@ final class HintPainter: NSView {
         case .glyph:
             text = glyph
         case .action:
-            text = "\(glyph) \(Self.actionVerb(flags: flags))"
+            text = "\(glyph) \(Self.verb(for: HintAction(flags: flags)))"
         }
         let font = NSFont.systemFont(ofSize: 10, weight: .semibold)
         let attr = NSAttributedString(string: text, attributes: [
@@ -589,18 +585,16 @@ final class HintPainter: NSView {
         attr.draw(at: origin)
     }
 
-    /// Short verb naming the action that will fire on resolve given
-    /// the held modifier flags. Mirrors OverlayWindow.actionFor —
-    /// keep in sync. Two-letter for `Chain` (Cmd+Shift) is
-    /// intentional so the badge stays compact.
-    private static func actionVerb(flags: CGEventFlags) -> String {
-        if flags.contains(.maskCommand) && flags.contains(.maskShift) {
-            return "Chain"            // pressContinuous
+    /// Short verb naming the action that will fire on resolve. Empty for
+    /// the plain press and for the actions that no modifier selects.
+    private static func verb(for action: HintAction) -> String {
+        switch action {
+        case .pressContinuous: return "Chain"
+        case .copyTitle:       return "Copy"
+        case .focus:           return "Focus"
+        case .rightClick:      return "Right"
+        default:               return ""
         }
-        if flags.contains(.maskCommand)   { return "Copy" }
-        if flags.contains(.maskAlternate) { return "Focus" }
-        if flags.contains(.maskShift)     { return "Right" }
-        return ""
     }
 
     /// Per-pill geometry resolved from `[overlay].pill-shape`. The

@@ -399,7 +399,7 @@ public struct BehaviorOverrides: Sendable, Equatable {
     public let roles: [String]?
     public let minSize: Double?
     public let autoClickOnUnique: Bool?
-    public let appearEffect: AppearEffect?
+    public var appearEffect: AppearEffect?
     public let matchEffect: MatchEffect?
     public let unmatchEffect: UnmatchEffect?
     public let narrowEffect: MatchEffect?
@@ -468,6 +468,22 @@ public struct PerchConfig: Sendable {
         var copy = self
         copy.overlay.theme = theme
         copy.overlay.customThemeName = customName
+        return copy
+    }
+
+    /// This config with `random` rolled to one kind in the two effects that
+    /// last for a whole activation: `[overlay.effect].appear`, its per-app
+    /// overrides included, and `[overlay.border].effect`. `match`, `unmatch`
+    /// and `narrow` keep `random`, because each is rolled when it plays.
+    public func rolledForActivation() -> PerchConfig {
+        var copy = self
+        copy.effect.appear = effect.appear.resolvingRandom()
+        copy.border.effect = border.effect.resolvingRandom()
+        copy.behavior.perApp = behavior.perApp.mapValues { app in
+            var app = app
+            app.appearEffect = app.appearEffect?.resolvingRandom()
+            return app
+        }
         return copy
     }
 
@@ -631,26 +647,16 @@ public struct PerchConfig: Sendable {
         // resolved into a sill ThemeSpec.
         let customPalettes = parseCustomPalettes(doc, warn: warn)
 
-        // Resolve [overlay].theme: raw string first, then check custom
-        // palettes, then sill's canonical name set. `random` resolves
-        // to a concrete name HERE (session-stable); an unknown name
-        // clamps silently to "system" per the TOML clamp-don't-reject
-        // rule (the loud-rejection path is the `overlay --theme` CLI override
-        // in Controller).
-        let rawTheme = (doc["overlay"]?["theme"]?.asString)
-            .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
-            ?? ""
+        // An unknown theme name clamps silently to "system" per the TOML
+        // clamp-don't-reject rule (the loud-rejection path is the
+        // `overlay --theme` CLI override in Controller).
         let theme: String
         let customThemeName: String?
-        if !rawTheme.isEmpty, customPalettes[rawTheme] != nil {
-            // Custom palette wins — store the name, leave theme on
-            // "system" so the built-in resolver can't accidentally
-            // hide the custom palette later.
-            customThemeName = rawTheme
-            theme = "system"
-        } else {
-            customThemeName = nil
-            theme = perchCanonicalThemeName(rawTheme) ?? "system"
+        switch ThemeSelection(doc["overlay"]?["theme"]?.asString ?? "",
+                              customPalettes: customPalettes) {
+        case .builtin(let name): (theme, customThemeName) = (name, nil)
+        case .custom(let name):  (theme, customThemeName) = ("system", name)
+        case .unknown:           (theme, customThemeName) = ("system", nil)
         }
         // show-modifier-badge is a string enum. A bare TOML bool (the
         // pre-PR #96 type) has no string to parse: it lands on .off + a

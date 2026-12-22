@@ -9,7 +9,7 @@
 // pure layer is reusable by a non-facet Core.
 //
 // What stays perch-side here:
-//   * the THEME-NAME bridge (`perchThemeSpec` / `perchCanonicalThemeName`)
+//   * the THEME-NAME bridge (`perchThemeSpec` / `ThemeSelection`)
 //     that adapts sill's spec to perch's pill — adding the one
 //     app-specific overlay sill deliberately omits: the frosted-pill
 //     translucency (`perchPillAlpha`), plus perch's own dark-pill
@@ -78,52 +78,82 @@ public let perchSystemSpec = ThemeSpec(
 /// Resolve a canonical theme name into the `ThemeSpec` perch renders:
 /// sill's authoritative palette plus perch's one app-specific overlay,
 /// the frosted-pill translucency (`backgroundAlpha`). `system` returns
-/// perch's own dark-pill spec. The name is assumed already canonical
-/// (validated + `random`-resolved at config parse via
-/// `perchCanonicalThemeName`), so a miss on sill's failable `paletteFor`
-/// is a perch bug — crash loud rather than paint a wrong theme.
+/// perch's own dark-pill spec. The name must come from `ThemeSelection`:
+/// any other name traps in sill's `paletteForCanonical`.
 public func perchThemeSpec(_ name: String) -> ThemeSpec {
-    let n = name.lowercased()
-    if n == "system" { return perchSystemSpec }
-    guard var spec = paletteFor(n) else {       // sill canonical palette
-        preconditionFailure("perch: unknown theme name '\(name)' reached perchThemeSpec")
-    }
+    if name == "system" { return perchSystemSpec }
+    var spec = paletteForCanonical(name)
     spec.backgroundAlpha = perchPillAlpha(for: spec)  // perch frost overlay
     return spec
 }
 
-/// Validate a raw `[overlay].theme` / `overlay --theme ''` value against sill's
-/// `canonicalThemeNames`, returning the canonical name or `nil` for an
-/// unknown name so the caller can clamp to `system` + log. `random`
-/// resolves HERE to a concrete name (excluding `system` / `random`) so
-/// the chosen theme is stable for the session; `system` and the
-/// built-ins pass through.
-public func perchCanonicalThemeName(_ raw: String) -> String? {
-    let t = raw.trimmingCharacters(in: .whitespaces).lowercased()
-    if t.isEmpty { return nil }
-    if t == "random" {
-        let pool = canonicalThemeNames.filter { $0 != "random" && $0 != "system" }
-        return pool.randomElement() ?? "terminal"
+/// What a raw `[overlay].theme` / `overlay --theme` value selects. Built in
+/// Core because PerchApp doesn't link Palette.
+public enum ThemeSelection: Sendable, Equatable {
+    /// A concrete catalog name. `random` is already rolled to one, so the
+    /// theme stays the same until the value is read again.
+    case builtin(String)
+    /// The name of a `[overlay.themes.<name>]` palette.
+    case custom(String)
+    /// No theme has this name. `hint` says why, or which name is close.
+    case unknown(hint: String?)
+
+    public init(_ raw: String, customPalettes: [String: ThemeSpec]) {
+        switch classifyThemeName(raw, extras: customPalettes.keys.sorted()) {
+        case .canonical(let name) where customPalettes[name] != nil:
+            self = .custom(name)
+        case .canonical("random"):
+            self = .builtin(concreteRandomThemeName())
+        case .canonical(let name):
+            self = .builtin(name)
+        case .retired(let tombstone):
+            self = .unknown(hint: tombstone.story)
+        case .unknown(let suggestion):
+            self = .unknown(hint: suggestion.map { "did you mean \"\($0)\"?" })
+        }
     }
-    // Membership + normalization delegate to sill's shared mechanism
-    // (`random` was intercepted above, so its passthrough is unreachable).
-    return canonical(t)
 }
 
-/// "Did you mean" hint for an unknown theme name — sill's `suggest(_:)`
-/// surfaced through PerchCore so PerchApp (which doesn't link Palette)
-/// can enrich its loud CLI reject. `nil` when nothing is close enough.
-public func perchThemeNameSuggestion(_ raw: String) -> String? { suggest(raw) }
+// MARK: - Config tokens
 
-/// Death-certificate note for a RETIRED catalog name — sill's
-/// `RetiredTheme` tombstone surfaced through PerchCore (same reason as
-/// `perchThemeNameSuggestion`: PerchApp doesn't link Palette). The
-/// truthful story for a name that was once perfectly correct, where the
-/// Levenshtein hint would fabricate a guess. `nil` when never retired.
-public func perchRetiredThemeNote(_ raw: String) -> String? {
-    guard let tomb = retiredTheme(raw) else { return nil }
-    let alt = tomb.tryInstead.map { " — try \"\($0)\"" } ?? ""
-    return "retired from the sill catalog in \(tomb.retiredIn) (\(tomb.reason))" + alt
+/// A config value spelled by its raw value, such as `pill-shape = "tag"`.
+public protocol ConfigToken: RawRepresentable, CaseIterable, Equatable, Sendable
+where RawValue == String {
+    /// The spellings `parse` accepts besides the raw values.
+    static var aliases: [(spelling: String, value: Self)] { get }
+}
+
+extension ConfigToken {
+    public static var aliases: [(spelling: String, value: Self)] { [] }
+
+    /// Every spelling `parse` accepts, lowercase — the key's enum domain in
+    /// the schema.
+    static var acceptedSpellings: [String] {
+        allCases.map(\.rawValue) + aliases.map(\.spelling)
+    }
+
+    /// Parse a raw value or an alias, trimmed and case-insensitive; nil on
+    /// anything else.
+    public static func parse(_ s: String) -> Self? {
+        let t = s.trimmingCharacters(in: .whitespaces).lowercased()
+        return Self(rawValue: t) ?? aliases.first { $0.spelling == t }?.value
+    }
+}
+
+/// An effect kind whose `random` stands for one of the others.
+public protocol RandomizableEffect: ConfigToken {
+    static var off: Self { get }
+    static var random: Self { get }
+}
+
+extension RandomizableEffect {
+    /// Roll `random` to a concrete kind — never `off`, so `random` always
+    /// shows something. Every other kind passes through.
+    public func resolvingRandom() -> Self {
+        guard self == .random else { return self }
+        let pool = Self.allCases.filter { $0 != .random && $0 != .off }
+        return pool.randomElement() ?? .off
+    }
 }
 
 /// What the modifier-badge corner annotation shows when a modifier
@@ -134,31 +164,16 @@ public func perchRetiredThemeNote(_ raw: String) -> String? {
 ///   - `.action` — glyph + a short action verb (`⌘ Copy`, `⇧ Right`,
 ///     `⌥ Focus`, `⌘⇧ Chain`) so the user reads exactly what the
 ///     resolve will do
-public enum ModifierBadgeStyle: String, Sendable, CaseIterable {
+public enum ModifierBadgeStyle: String, ConfigToken {
     case off
     case glyph
     case action
 
-    /// The quoted bool spellings `parse` accepts besides the case names,
-    /// from when the key was a bool.
-    private static let boolSpellings: [(spelling: String, style: ModifierBadgeStyle)] = [
+    /// The quoted bool spellings, from when the key was a bool.
+    public static let aliases: [(spelling: String, value: ModifierBadgeStyle)] = [
         ("true", .glyph), ("false", .off), ("yes", .glyph), ("no", .off),
         ("on", .glyph), ("1", .glyph), ("0", .off),
     ]
-
-    /// Every spelling `parse` accepts, lowercase — the key's enum domain in
-    /// the schema.
-    static var acceptedSpellings: [String] {
-        allCases.map(\.rawValue) + boolSpellings.map(\.spelling)
-    }
-
-    /// Parse a case name or a quoted bool spelling, trimmed and
-    /// case-insensitive; nil on anything else.
-    public static func parse(_ s: String) -> ModifierBadgeStyle? {
-        let t = s.trimmingCharacters(in: .whitespaces).lowercased()
-        return ModifierBadgeStyle(rawValue: t)
-            ?? boolSpellings.first { $0.spelling == t }?.style
-    }
 }
 
 /// Pill geometry preset. The historical perch shape is `.pill`
@@ -172,17 +187,12 @@ public enum ModifierBadgeStyle: String, Sendable, CaseIterable {
 /// `.circle` is best for single-character labels (the natural
 /// case at the top of perch's alphabet). The painter falls back
 /// to `.pill` for 2+ char labels so geometry never crops the text.
-public enum PillShape: String, Sendable, CaseIterable {
+public enum PillShape: String, ConfigToken {
     case pill                 // 10pt rounded rect — historical default
     case square               // sharp-corner rect (1pt corner)
     case circle               // 1-char only; falls back to .pill for 2+
     case underline            // bar under text, no body
     case tag = "tag"          // pill + small triangle pointing at element
-
-    public static func parse(_ s: String) -> PillShape? {
-        let t = s.trimmingCharacters(in: .whitespaces).lowercased()
-        return PillShape(rawValue: t)
-    }
 }
 
 /// What perch does to the resolving (winning) pill on hint match.
@@ -196,7 +206,7 @@ public enum PillShape: String, Sendable, CaseIterable {
 /// **not** lengthen the duration — perch's UX guidance is "AXPress
 /// fires within ~150ms of the resolve" and the effect rides on top
 /// of that window.
-public enum MatchEffect: String, Sendable, CaseIterable {
+public enum MatchEffect: String, RandomizableEffect {
     /// Default — pill vanishes the instant the hint resolves.
     case off
     /// Pill fades to alpha 0 over 120ms.
@@ -224,20 +234,6 @@ public enum MatchEffect: String, Sendable, CaseIterable {
     case confetti
     /// Pick a random non-`none` non-`random` kind each resolve.
     case random
-
-    public static func parse(_ s: String) -> MatchEffect? {
-        let t = s.trimmingCharacters(in: .whitespaces).lowercased()
-        return MatchEffect(rawValue: t)
-    }
-
-    /// Resolve `.random` to a concrete kind. Excludes `.off` (so
-    /// random never collapses to no animation) and `.random` itself.
-    /// Other cases pass through unchanged.
-    public func resolvingRandom() -> MatchEffect {
-        guard self == .random else { return self }
-        let pool = MatchEffect.allCases.filter { $0 != .random && $0 != .off }
-        return pool.randomElement() ?? .fade
-    }
 }
 
 /// What perch does when the user types a key that doesn't match
@@ -245,7 +241,7 @@ public enum MatchEffect: String, Sendable, CaseIterable {
 /// **red flash** is the baseline — `unmatch` layers an additional
 /// motion on top so the user FEELS the miss (motion is faster to
 /// process than color).
-public enum UnmatchEffect: String, Sendable, CaseIterable {
+public enum UnmatchEffect: String, RandomizableEffect {
     case off
     /// Pills shake horizontally ±4pt over 200ms (3 oscillations).
     case shake
@@ -268,17 +264,6 @@ public enum UnmatchEffect: String, Sendable, CaseIterable {
     case confetti
     /// Pick a random non-`none` non-`random` kind each miss.
     case random
-
-    public static func parse(_ s: String) -> UnmatchEffect? {
-        let t = s.trimmingCharacters(in: .whitespaces).lowercased()
-        return UnmatchEffect(rawValue: t)
-    }
-
-    public func resolvingRandom() -> UnmatchEffect {
-        guard self == .random else { return self }
-        let pool = UnmatchEffect.allCases.filter { $0 != .random && $0 != .off }
-        return pool.randomElement() ?? .shake
-    }
 }
 
 /// Entrance animation for the hint pills — symmetric with
@@ -291,7 +276,7 @@ public enum UnmatchEffect: String, Sendable, CaseIterable {
 /// `effectDurationScale` lengthens the entrance window; cascade
 /// uses the duration as the PER-PILL window — total time is
 /// `duration + perPillDelay * pillCount`.
-public enum AppearEffect: String, Sendable, CaseIterable {
+public enum AppearEffect: String, RandomizableEffect {
     /// No appear animation — pills paint at full size, no delay.
     case off
     /// 150ms scale-in 0.85 → 1.0 ease-out cubic — the historical
@@ -309,19 +294,6 @@ public enum AppearEffect: String, Sendable, CaseIterable {
     case bloom
     /// Pick a random non-`none` non-`random` kind each activation.
     case random
-
-    public static func parse(_ s: String) -> AppearEffect? {
-        let t = s.trimmingCharacters(in: .whitespaces).lowercased()
-        return AppearEffect(rawValue: t)
-    }
-
-    public func resolvingRandom() -> AppearEffect {
-        guard self == .random else { return self }
-        let pool = AppearEffect.allCases.filter {
-            $0 != .random && $0 != .off
-        }
-        return pool.randomElement() ?? .pop
-    }
 }
 
 /// Neon border preset for the pill perimeter. The case names map
@@ -332,7 +304,7 @@ public enum AppearEffect: String, Sendable, CaseIterable {
 /// 1.10). Layered on top of the theme palette; the theme picks pill
 /// body colors, this picks the border's identity. Off by default —
 /// every pill keeps the existing 1pt accent-tinted hairline.
-public enum BorderEffect: String, Sendable, CaseIterable {
+public enum BorderEffect: String, RandomizableEffect {
     case off
     case neon                   // electric cyan on blue base
     case cyber                  // teal / aqua matrix
@@ -340,19 +312,6 @@ public enum BorderEffect: String, Sendable, CaseIterable {
     case kawaii                 // soft pastels
     case rainbow                // full-spectrum hue rotation
     case random                 // pick a non-off non-random kind at activation
-
-    public static func parse(_ s: String) -> BorderEffect? {
-        let t = s.trimmingCharacters(in: .whitespaces).lowercased()
-        return BorderEffect(rawValue: t)
-    }
-
-    /// Resolve `.random` to a concrete effect, excluding `.off`
-    /// (so random never collapses to no border) and itself.
-    public func resolvingRandom() -> BorderEffect {
-        guard self == .random else { return self }
-        let pool = BorderEffect.allCases.filter { $0 != .random && $0 != .off }
-        return pool.randomElement() ?? .neon
-    }
 }
 
 /// Overall magnitude scaler for `match` / `unmatch` effects — sill

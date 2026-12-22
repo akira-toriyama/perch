@@ -102,7 +102,7 @@ overrides each channel for one app.
 | `slide-left`, `slide-right` | match, unmatch, narrow | 160 pt and fade out | 0.18 / 0.2 / 0.18 s |
 | `vibrate` | match, unmatch, narrow | 3 pt buzz on both axes, damped; on match and narrow, opacity 1 → 0.4 | 0.2 / 0.2 / 0.18 s |
 | `fireworks`, `confetti` | match, unmatch | 14 / 18 particles per pill, at most 30 at a higher intensity, that fall and fade; `narrow` plays `fade` instead | 0.22 / 0.2 s |
-| `random` | all | one of the kinds above, never `off`; `appear` picks when the config loads, the others each time | |
+| `random` | all | one of the kinds above, never `off`; `appear` picks once per activation, the others each time they play | |
 
 Moving kinds use an ease-out cubic curve. A ghost keeps its place and its label
 while it leaves, and is drawn above the pills; particles are above the ghosts.
@@ -190,7 +190,7 @@ run.
 | `--menu`, then `--windows` | The menu list closes and the window list does not open. † The same holds for any two of the four search verbs, and for `--grid` with `--rgrid`. |
 | grid, Cmd+Shift + the label | The cell is clicked and the mode ends without entering again. |
 | `pill-shape = "underline"` with the blur on | The frost still has the shape of a pill. † Under `square` and `circle` too. |
-| † `appear-effect = "random"` for one app | Every frame picks another kind. |
+| † `random` for `appear` and for the border | One kind is picked when the config loads and kept until the next load. With `appear-effect = "random"` for one app, every frame picks another kind. `PerchConfig.rolledForActivation` fixes both: it picks once per activation. |
 
 ## 10. Distribution paths
 

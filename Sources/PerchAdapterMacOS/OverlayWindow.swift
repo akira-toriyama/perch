@@ -172,9 +172,7 @@ public final class OverlayWindow {
         self.onResolve = onResolve
         self.onCancel = onCancel
         self.activeBundleID = bundleID
-        // Forward to the canvas so its `effective*` lookups can
-        // resolve per-app effect overrides for this session.
-        canvas.activeBundleID = bundleID
+        canvas.beginActivation(bundleID: bundleID)
 
         // Re-evaluate the screen union every show() so a display
         // disconnect / reconnect between shows is reflected.
@@ -303,14 +301,14 @@ public final class OverlayWindow {
         // Control-held is reserved for the user's own shortcuts
         // (Ctrl-C, system shortcuts, etc.) — bail without swallowing.
         // Cmd / Alt / Shift are repurposed as action modifiers (see
-        // `actionFor(flags:)`), so they DON'T cancel.
+        // `HintAction(flags:)`), so they DON'T cancel.
         if flags.contains(.maskControl) {
             let cb = onCancel
             hide()
             cb?()
             return false
         }
-        let action = Self.actionFor(flags: flags)
+        let action = HintAction(flags: flags)
 
         // Backspace — drop the last typed character.
         if keyCode == 51 {
@@ -574,30 +572,6 @@ public final class OverlayWindow {
 
     private func filtered() -> [Hint] {
         Labeler.filter(hints: hints, prefix: typed)
-    }
-
-    /// Map the modifier flags held while the user typed the
-    /// resolving letter to a `HintAction`. Ctrl is filtered out at
-    /// the call site (it cancels). Bare keypress → `.press`.
-    ///
-    /// Precedence (top wins when multiple modifiers are held):
-    ///   Cmd + Shift → .pressContinuous (continuous-follow / `cf`)
-    ///   Cmd alone   → .copyTitle
-    ///   Alt         → .focus
-    ///   Shift alone → .rightClick
-    ///   bare        → .press
-    ///
-    /// `.pressContinuous` must come BEFORE the plain Cmd check —
-    /// `flags.contains(.maskCommand)` is true under either, and we
-    /// want the more specific combo to win.
-    private static func actionFor(flags: CGEventFlags) -> HintAction {
-        if flags.contains(.maskCommand) && flags.contains(.maskShift) {
-            return .pressContinuous
-        }
-        if flags.contains(.maskCommand)   { return .copyTitle }
-        if flags.contains(.maskAlternate) { return .focus }
-        if flags.contains(.maskShift)     { return .rightClick }
-        return .press
     }
 
     /// Translate a config key name into a CGKeyCode for the

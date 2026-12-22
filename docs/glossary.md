@@ -136,8 +136,8 @@ perch keeps looking at the original AX target.
 - no modifier → `.press` (default = `AXUIElementPerformAction(kAXPressAction)`)
 - Cmd → `.copyTitle` / Alt → `.focus` / Shift → `.rightClick`
 - Ctrl is **cancel** (protects system shortcuts)
-- Resolution logic: `actionFor(flags:)` in
-  [`OverlayWindow.swift`](../Sources/PerchAdapterMacOS/OverlayWindow.swift)
+- Resolution logic: `HintAction(flags:)` in
+  [`Models.swift`](../Sources/PerchCore/Models.swift)
 - **Don't call it:** modifier mode, chord, modifier combination
 
 ### unique-match

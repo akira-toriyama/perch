@@ -262,8 +262,7 @@ extension PerchConfig {
     private static var overlayEffectSection: Sec {
         .init("overlay.effect", doc: "Hint-flow animations (appear / "
                 + "match / unmatch / narrow) plus shared knobs.", fields: [
-                .enumStrResolved("appear", \.appear, AppearEffect.parse,
-                    resolve: { $0.resolvingRandom() },
+                .enumStr("appear", \.appear, AppearEffect.parse,
                     domain: AppearEffect.allCases.map(\.rawValue),
                     default: PerchConfig.default.effect.appear.rawValue,
                     doc: "Entrance animation as the overlay appears: off / "
@@ -300,8 +299,7 @@ extension PerchConfig {
     private static var overlayBorderSection: Sec {
         .init("overlay.border", doc: "Neon-border preset around each pill.",
                   fields: [
-                .enumStrResolved("effect", \.borderEffect, BorderEffect.parse,
-                    resolve: { $0.resolvingRandom() },
+                .enumStr("effect", \.borderEffect, BorderEffect.parse,
                     domain: BorderEffect.allCases.map(\.rawValue),
                     default: PerchConfig.default.border.effect.rawValue,
                     doc: "Border preset: off / neon / cyber / vapor / kawaii / "
@@ -640,23 +638,6 @@ private extension ConfigSchema.Field where Root == PerchConfig.Staged {
         .init(key: key, kind: .scalar(.string),
               apply: { c, v in
                   if let s = v.asString, let e = parse(s) { c[keyPath: kp] = e }
-              },
-              domain: domain, def: .string(def), doc: doc)
-    }
-
-    /// String → enum via `parse`, then `resolve` (e.g. `resolvingRandom`)
-    /// before write — the appear / border-effect shape.
-    static func enumStrResolved<E>(
-        _ key: String, _ kp: WritableKeyPath<Root, E>,
-        _ parse: @escaping (String) -> E?,
-        resolve: @escaping (E) -> E,
-        domain: [String], default def: String, doc: String? = nil
-    ) -> Self {
-        .init(key: key, kind: .scalar(.string),
-              apply: { c, v in
-                  if let s = v.asString, let e = parse(s) {
-                      c[keyPath: kp] = resolve(e)
-                  }
               },
               domain: domain, def: .string(def), doc: doc)
     }

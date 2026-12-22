@@ -137,6 +137,24 @@ public enum HintAction: String, Sendable, CaseIterable {
     /// because grid entry requires runtime resources (panels,
     /// KeyTap) that the adapter doesn't own.
     case nestedGrid
+
+    /// The action that the modifiers held on the resolving key select, in
+    /// hint mode and in every search mode. Cmd+Shift comes before Cmd, whose
+    /// flag it also holds. Ctrl selects nothing: it cancels the mode before
+    /// a key resolves.
+    public init(flags: CGEventFlags) {
+        if flags.isSuperset(of: [.maskCommand, .maskShift]) {
+            self = .pressContinuous
+        } else if flags.contains(.maskCommand) {
+            self = .copyTitle
+        } else if flags.contains(.maskAlternate) {
+            self = .focus
+        } else if flags.contains(.maskShift) {
+            self = .rightClick
+        } else {
+            self = .press
+        }
+    }
 }
 
 /// Parsed `[hotkey].active` value.
