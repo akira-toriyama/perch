@@ -402,6 +402,8 @@ The five-stage filter of AX enumeration. Each stage exists to kill one
 3. `supportsPress`
 4. `insideWindow` (Quartz bounds clamped to visibleFrame)
 5. `dedupNearOverlaps`
+
+Stages 4 and 5 look only at frames: they are `ElementFilter` in PerchCore.
 - Details: [docs/architecture.md](architecture.md) "AX filter chain"
 - **Don't call it:** ax pipeline, element filter
 
@@ -481,10 +483,10 @@ genuine multi-click; the cursor does jump).
 ### AX shortcut annotation
 Issue #58. Draws each `overlay --menu` pill's **AX-bound keyboard shortcut**
 (`⌘Q` / `⇧⌘N` etc., macOS-standard glyph order `⌃⌥⇧⌘<key>`) in a dimmed
-colour at the pill's right edge. `AXUIElementSource.readMenuShortcut(_)` reads
-`AXMenuItemCmdChar` + `AXMenuItemCmdModifiers` (a Carbon-style bitmask:
-bit3=NoCommand, hence `mods & 8 == 0` means ⌘ included) and stores it in
-`UIElement.shortcut`. `SearchCanvas.pillTextParts(...)` falls back to an empty
+colour at the pill's right edge. `AXUIElementSource` reads `AXMenuItemCmdChar`
+and `AXMenuItemCmdModifiers`, `MenuItemText.shortcut` writes them out (⌘ is
+included unless the `noCommand` bit is set), and `UIElement.shortcut` holds the
+result. `SearchCanvas.pillTextParts(...)` falls back to an empty
 gutter both for opt-out (`[overlay].show-shortcuts = false`) and for
 shortcut-less items (most of them) — row width is unified to the rows that
 have shortcuts, so the Spotlight-style alignment never breaks.
@@ -585,6 +587,7 @@ copyTitle is the main use) are shared with hint mode. Entry:
 The per-enumeration filter knob handed to `AXUIElementSource`'s AX walker:
 `nativeRoles` / `webRoles` / `minWidth` / `minHeight` / `requirePress`. Hint
 mode and regional mode share the same walker; only the policy differs.
+- Location: [`Sources/PerchCore/WalkPolicy.swift`](../Sources/PerchCore/WalkPolicy.swift)
 - **Don't call it:** walk options, walker config
 
 ### SearchRenderMode
@@ -642,7 +645,7 @@ extension of the typo-tolerance policy). `AXUIElementSource.enumerate`,
 ### WebArea discovery
 **Promotes any bundle where the walker observed an `AXWebArea` to a runtime
 allow-list** (`AXUIElementSource.discoveredWebBundles`). Targets
-WKWebView-embedding apps missing from the static `chromiumPrefixes` (Books,
+WKWebView-embedding apps missing from `RendererWake.chromiumPrefixes` (Books,
 Mac App Store, Slack's notification flyout, native + embedded web views).
 Session-lifetime (reset on daemon restart). Once promoted, the bundle passes
 the `prewarm` / `enumerate` wake gates exactly like a Chromium bundle. The

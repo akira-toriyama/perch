@@ -62,7 +62,7 @@ public enum AXDump {
             "AXManualAccessibility" as CFString,
             kCFBooleanTrue)
         let wakeEStr: String
-        if AXUIElementSource.isChromiumBundle(bid) {
+        if RendererWake.isChromiumBundle(bid) {
             let e = AXUIElementSetAttributeValue(
                 app,
                 "AXEnhancedUserInterface" as CFString,
@@ -110,8 +110,7 @@ public enum AXDump {
         }
 
         let rawRole = (copy(node, kAXRoleAttribute) as? String) ?? "?"
-        let role = rawRole.hasPrefix("AX")
-            ? String(rawRole.dropFirst(2)) : rawRole
+        let role = AXRoles.bare(rawRole)
         let frame = frame(node)
         let actions = actionNames(node)
 

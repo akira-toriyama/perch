@@ -28,6 +28,7 @@ or by a fixture (`SyntheticUIElementSource` in
               │                 │   - UIElement / Hint / HotkeyCombo
               │                 │   - Labeler (alphabet assignment)
               │                 │   - ModeKeys (what a key does in a mode)
+              │                 │   - WalkPolicy, ElementFilter (what an AX walk keeps)
               │                 │   - TOML parser, PerchConfig
               │                 │   - UIElementSource protocol (the seam)
               │                 │  no AppKit / AX / Carbon
