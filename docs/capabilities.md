@@ -46,7 +46,7 @@ again each time a panel is shown.
 |---|---|
 | `[hotkey].active` (`shift+space`) or `overlay --activate` labels every clickable element of the frontmost app's focused window | the hotkey does not reach the app; a second press cancels |
 | Labels use `[labels].alphabet`; one letter while the elements fit, else one and two letters that never share a prefix | the alphabet of length N labels at most N² elements (576 by default); the elements past that get no pill |
-| `prioritise-center` gives the first letters to the elements nearest the centre of the display with the focused window | in a grid, to the cells nearest the centre of the level. From the second level on this failed in the baseline, §9 |
+| `prioritise-center` gives the first letters to the elements nearest the centre of the display with the focused window | under `--vision`, of the primary display; in a grid, to the cells nearest the centre of the level. From the second level on this failed in the baseline, §9 |
 | Typing narrows the pills; the typed prefix is drawn in the accent colour | Backspace removes one letter |
 | `auto-click-on-unique` resolves when one candidate is left | global and per app |
 | A resolved pill acts while its match effect plays, so the effect never delays the click | |

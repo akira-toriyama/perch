@@ -117,7 +117,8 @@ final class Controller {
         case .cancel:   mode.end()
         case .activate: enterHints(command) { $0.enumerate() }
         case .regional: enterHints(command) { $0.enumerateRegions() }
-        case .vision:   enterHints(command) { $0.enumerateVision() }
+        case .vision:
+            enterHints(command, on: CGDisplayBounds(CGMainDisplayID())) { $0.enumerateVision() }
         case .search:   enterSearch(command, .pillsOverElements) { $0.enumerate() }
         case .menu:     enterSearch(command, .verticalList) { $0.enumerateMenu() }
         case .windows:  enterSearch(command, .verticalList) { $0.enumerateWindows() }
@@ -198,9 +199,11 @@ final class Controller {
         }
     }
 
-    /// The modes that put a hint on each element that `read` returns.
+    /// The modes that put a hint on each element that `read` returns. `display`
+    /// is the CG frame of the display that the elements are on.
     private func enterHints(
         _ command: ControlCommand,
+        on display: CGRect? = OverlayCoords.focusedDisplayFrame(),
         _ read: (AXUIElementSource) -> [UIElement]
     ) {
         let label = command.rawValue
@@ -214,7 +217,7 @@ final class Controller {
                 elements: elements,
                 alphabet: config.labels.alphabet,
                 prioritiseCenter: config.labels.prioritiseCenter,
-                area: OverlayCoords.focusedDisplayFrame() ?? .zero)
+                area: display ?? .zero)
             log.line("\(label): \(hints.count) hint(s)")
             sound.playActivate()
             return HintMode(
