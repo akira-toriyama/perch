@@ -281,29 +281,28 @@ final class Controller {
     /// `handleControl` on the main actor.
     private func installControlObserver() {
         PerchApp.link.observe { [weak self] message in
-            self?.handleControl(message.command)
+            self?.handleControl(message)
         }
     }
 
-    /// One control command from a client (see `ControlCommand`). A wire
-    /// string this build does not know (a newer client) is logged and
-    /// ignored.
-    private func handleControl(_ wire: String) {
-        if wire.hasPrefix(ControlCommand.themePrefix) {
-            let name = String(wire.dropFirst(ControlCommand.themePrefix.count))
+    /// One request from a client. The theme comes first, so that the mode
+    /// opens with it.
+    private func handleControl(_ message: DaemonLink.Message) {
+        guard let request = ControlRequest(message) else {
+            log.line("controller: unknown ipc command \"\(message.command)\"")
+            return
+        }
+        if let name = request.theme {
             log.line("controller: --theme=\(name) received")
             live.overrideTheme(name)
             configChanged()
             writeStatus(reason: live.themeOverride.map { "theme override → \($0)" }
                         ?? "theme override cleared")
-            return
         }
-        guard let command = ControlCommand(rawValue: wire) else {
-            log.line("controller: unknown ipc command \"\(wire)\"")
-            return
+        if let command = request.command {
+            log.line("controller: \(command.verb) received")
+            run(command)
         }
-        log.line("controller: \(command.verb) received")
-        run(command)
     }
 
     private func writeStatus(reason: String) {

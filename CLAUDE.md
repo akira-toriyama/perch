@@ -518,7 +518,8 @@ Perch.app / Perch-dev.app に署名するので、TCC は許可を変わらな�
   **決して** 手で書かず、`if argv.contains(...)` を決して足さない: 表に `Verb` / `Modifier` を足す。各 domain が取る verb は
   ちょうど **1 つ**。2 つ目の verb、2 度渡した flag、domain の外の flag、verb が挙げていない modifier は、`perch: …` の 1 行を
   出して exit `2` になる（Rule of Repair — 黙った fallback は無い）。`overlay --theme NAME` は **単独で使える modifier**:
-  単独なら上書きを設定し、overlay の verb と一緒なら、mode の前に送る。裸の `perch` は agent を動かす。`--debug` の flag は
+  単独なら上書きを設定し、overlay の verb と一緒なら、verb の通知の `userInfo` に載せる（`ControlRequest`）。通知を 2 つに
+  分けない: CLI はすぐに exit するので、2 つ目は届かないことが多い。裸の `perch` は agent を動かす。`--debug` の flag は
   無い — 詳細な log は環境変数 `PERCH_DEBUG`。
 - **handler は `CLIKit.Outcome` を返す**。出力して exit することは決してしない: `PerchApp.main` がそれを、CLI のただ 1 つの
   exit の場所である `CLIKit.finish` に渡す。だから `Tests/PerchAppTests` は、すべての経路を解決し、daemon の要らない handler を
