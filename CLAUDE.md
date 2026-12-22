@@ -353,8 +353,10 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
 - **`ScrollMode` と `SearchMode` は `HintMode` と並列の mode**。この 2 つがあるのは、hint mode の
   「ラベルを打ってクリックする」UX に越えられない限界があるため: scroll はラベルを選ぶ形では表せず、クリックできるものが
   数百あるアプリ（Xcode、Logic）ではアルファベットが足りない。
-- **scroll mode は、focus のあるウィンドウに向けて `CGEvent.scrollWheelEvent` のイベントを合成する**。perch は focus を
-  決して取らないので、scroll はユーザーの caret があった場所に届く。`gg` / `Shift+g` は、大きな刻みを 20 回発火して
+- **scroll mode が合成する `CGEvent` の wheel は、focus のあるウィンドウではなく、pointer の下のウィンドウに届く**
+  （本物の wheel と同じ）。focus のあるウィンドウに届ける方法は、測った限り無い: event に `location` を入れると届くが、pointer が
+  そこへ動く。`postToPid` では何も動かない（2026-12-22、macOS 26.5 の TextEdit・Safari・Finder）。scroll のたびに pointer が飛ぶ形は
+  採らない。`gg` / `Shift+g` は、大きな刻みを 20 回発火して
   先頭 / 末尾へ行く（macOS が scroll view の端で止める — 行き過ぎは安全で、アプリごとの AX のつなぎが要らない）。
 - **search mode は、入るときに AX の列挙を cache し**、walk し直さずに、打鍵ごとにメモリの中で絞り込む。数字での解決
   （`1-9` → match[N-1]）は、**一致の一覧が空でないときだけ** 働くので、一致が無いときの数字は検索語の文字として打てる

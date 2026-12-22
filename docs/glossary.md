@@ -423,9 +423,9 @@ tuning `[regional].min-width / min-height`.
 ## Additional modes
 
 ### ScrollMode
-A parallel mode **mutually exclusive** with hint mode. Injects
-`CGEvent.scrollWheelEvent` into the focused window. perch never takes focus,
-so the scroll lands at the user's caret. `gg` / `Shift+g` for top / bottom
+A parallel mode **mutually exclusive** with hint mode. Posts `CGEvent` wheel
+events, which macOS gives to the window under the pointer, whichever window has
+the focus. `gg` / `Shift+g` for top / bottom
 (20 large notches, letting the OS clamp). Issue #56 added the **count buffer**
 (`5j` → 5 notches, capped at 200) and the vim-orthodox
 **`Ctrl+d` / `Ctrl+u` / `Ctrl+f` / `Ctrl+b`** bindings (`d` / `u` kept as

@@ -1,10 +1,14 @@
 // Keyboard-driven scrolling. Once entered (via `perch overlay --scroll`),
 // `ScrollKeys` in Core intercepts a small set of vim-style
 // keys, and this class synthesises the corresponding `CGEvent` scroll-wheel
-// events against the frontmost window — same way every browser
-// keyboard-nav extension wires up scroll. macOS dispatches the
-// synthesised event to whichever window has focus, so perch can
-// stay headless / non-active throughout.
+// events. macOS gives them to the window under the pointer, as it does with
+// a real wheel, whichever window has the focus. perch stays headless /
+// non-active throughout.
+//
+// To reach the focused window instead, the pointer would have to move. An
+// event with a `location` in that window scrolls it and takes the pointer
+// there, and `postToPid` scrolls nothing (TextEdit, Safari and Finder on
+// macOS 26.5, 2026-12-22).
 //
 // Bindings:
 //   j        scroll DOWN  by one notch (≈ 50 px)
@@ -79,9 +83,7 @@ public final class ScrollMode: ModeSession {
 
     /// Synthesise a wheel scroll event in pixel units. `delta > 0`
     /// scrolls visually upward (page content moves down) — same
-    /// convention as `CGEventCreateScrollWheelEvent`. Sent at the
-    /// session tap so the focused window receives it without perch
-    /// needing focus.
+    /// convention as `CGEventCreateScrollWheelEvent`.
     private func scroll(by delta: Int32) {
         guard let evt = CGEvent(
             scrollWheelEvent2Source: nil,

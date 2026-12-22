@@ -140,7 +140,7 @@ while it leaves, and is drawn above the pills; particles are above the ghosts.
 |---|---|
 | `--nudge` | arrows move the pointer 1 pt (Shift 10, Alt 100, Cmd to the edge); Space or Return clicks and leaves (Shift right, Cmd middle) |
 | `--drag` | the same arrows; `d`, Space or Return presses the button down, a second one releases it; leaving in any way releases it |
-| `--scroll` | `j` / `k` a notch, `d` / `u` or Ctrl+`d` / `u` half a screen, Ctrl+`f` / `b` a screen, `gg` / Shift+`g` the ends; a number before a motion repeats it (up to 200). The Ctrl keys failed in the baseline, §9 |
+| `--scroll` | `j` / `k` a notch, `d` / `u` or Ctrl+`d` / `u` half a screen, Ctrl+`f` / `b` a screen, `gg` / Shift+`g` the ends; a number before a motion repeats it (up to 200). The window under the pointer scrolls, whichever has the focus. The Ctrl keys failed in the baseline, §9 |
 
 In all three `[hotkey].cancel` leaves, and any other key leaves and reaches the
 app.
