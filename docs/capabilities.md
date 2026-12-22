@@ -187,7 +187,7 @@ run.
 | `--theme NAME`, then a grid or search verb | The overlay keeps the theme of the config file, with all six verbs. `LiveConfig` fixes it: every mode is given the config with the override. |
 | `--theme NAME` and a verb in one command | The theme arrives, and the verb often does not, so no mode opens (2 of 2 tries). The CLI posts two notifications and exits at once. Two commands work. |
 | `[exclude].apps` with `*` | The pattern excludes nothing, although `config.toml` documents `*` and `?`. An exact bundle id works. |
-| `--grid`, then `--regional` | Both are up at once, and only a cancel ends the grid. `--nudge` and `--drag` stay up in the same way. `ModeSession` fixes it: the Controller holds one mode. |
+| `--grid`, then `--regional` | Both are up at once, and only a cancel ends the grid. `--nudge` and `--drag` stay up in the same way. `ModeSession` fixes it: perch holds one mode. |
 | `--vision` twice | The second one reads the screen again and does not cancel. `--vision`, then `--activate`, only cancels. `CurrentMode` fixes it: `--vision` is a mode with its own verb. |
 | `--menu`, then `--windows` | The menu list closes and the window list does not open. The same holds for `--search` with `--emoji`, and for `--grid` with `--rgrid`. † And for any two of the four search verbs. `CurrentMode` fixes it: it compares the verbs, not the class of the mode. |
 | grid, Cmd+Shift + the label | The cell is clicked and the mode ends without entering again. `ModeSession` fixes it: the mode has ended before it is entered again. |

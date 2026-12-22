@@ -642,7 +642,7 @@ perch の API とアーキテクチャの決定に影響した外部の資料。
 
 - [Swift 6 Migration Guide](https://www.swift.org/migration/documentation/migrationguide/)
   *(reviewed 2026-05-24)* — strict concurrency への移行のパターン（`Sendable`、`@MainActor` の isolation、移り方のパターン）。
-  `HotkeyMonitor` の Carbon の callback を `Controller.activate()` につなぐときに参照した（C の trampoline →
+  `HotkeyMonitor` の Carbon の callback を `Controller.run(.activate)` につなぐときに参照した（C の trampoline →
   `Task { @MainActor in ... }` で移るパターン）。
 - [Swift Package Manager docs](https://www.swift.org/documentation/package-manager/)
   *(reviewed 2026-05-24)* — `Package.swift` の manifest、target / product / test-target の宣言。module か test target を足すときに
