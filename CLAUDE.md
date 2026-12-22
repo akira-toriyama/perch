@@ -79,7 +79,7 @@ top-level code では **ない**）。`PerchAppTests` の `@testable import Perc
 perch の要点は、**hint mode が最前面のアプリの focus のあるウィンドウに作用する** こと。継ぎ目は、hint を押した
 時点ではなく、`activate()` の時点で捕まえる:
 
-- 最前面のアプリは、`NSWorkspace.frontmostApplication` で **起動 1 回につき 1 度だけ** 解決する。ユーザーが打ち
+- 最前面のアプリは、`NSWorkspace.frontmostApplication` で **activation 1 回につき 1 度だけ** 解決する。ユーザーが打ち
   終わるまでに focus が移っていることがあるが、それは意図どおり: 対象への `AXUIElement` の handle を、すでに持って
   いる。
 - **`UIElement` は値型** で、[Sources/PerchCore/Models.swift](Sources/PerchCore/Models.swift) にある。その中に
@@ -314,14 +314,14 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
 - **WebArea の発見が、WKWebView を持つアプリを昇格させる**（issue #38）。WKWebView を埋め込んだネイティブの AppKit
   アプリ（Books、Mac App Store、Slack の通知の flyout、ログイン用の web view）は `chromiumPrefixes` に無いが、walker が
   その中を降りた瞬間に `AXWebArea` を見せる。最初に見つけたときに、その bundle を `discoveredWebBundles`（session の間
-  有効）に足すので、その後の起動でも wake / prewarm の経路を通る。log には、bundle ごとに 1 回
+  有効）に足すので、その後の activation でも wake / prewarm の経路を通る。log には、bundle ごとに 1 回
   `ax: WebArea in non-listed bundle <bid> → promoted` と出る。生きた一覧は `/tmp/perch.status`
   （`discovered-web-bundles:` の行）にも書き直すので、`perch daemon --show` で perch が何を学んだかを見られる。
   **Enhanced wake の gate をこの方法で広げるのは安全** — 観測に基づくので、Office（WebArea が無い）がそこに入ることは
   決してない。
 - **Manual wake と Enhanced wake は、pid ごとの独立した latch を持つ**（`wokenPids` / `enhancedPids`）。分けてあるから、
   WebArea の発見が bundle を昇格させ、Enhanced の flip が *次の列挙で発火する* — もし両者が 1 つの latch を共有していたら
-  （元の設計）、最初の起動での Manual の flip が、発見の前に pid を「woken」と印し、Enhanced の分岐は昇格した状態を
+  （元の設計）、最初の activation での Manual の flip が、発見の前に pid を「woken」と印し、Enhanced の分岐は昇格した状態を
   決して見なかった。`clearRendererWake()` は、`wokenPids` ではなく `enhancedPids`（実際に flip した pid）を使って
   Enhanced を戻す。`prewarm()` は両方の latch を更新するので、後に続く `enumerate()` が二重に flip することはない。
 - **AX の列挙は、5 段の filter chain を通る**（`docs/architecture.md` の "AX filter chain" を見る）: 見えている子の
@@ -406,7 +406,7 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
     どの列挙（`prepareWalkRoot`、`enumerateMenu`、`enumerateWindows`）でも先頭で空にするので、前のウィンドウの mode の
     session で組み立てた古い文字列が、後の、ウィンドウでない copyTitle に漏れることはない。
 
-  アプリは `.activationPolicy == .regular` に絞るので、顔の無い背景のツール（ユーザーが切り替えられるウィンドウを持たない
+  アプリは `.activationPolicy == .regular` に絞るので、UI の無い背景のツール（ユーザーが切り替えられるウィンドウを持たない
   もの）が一覧を膨らませることはない。アプリごとの除外は、hint mode と同じ設定項目の `[behavior].exclude-apps` が受け持つ。
 
 ### log
@@ -518,7 +518,7 @@ Perch.app / Perch-dev.app に署名するので、TCC は許可を変わらな�
   映したもの** で、`daemon --reload` と同じ DNC の channel で送る。これがあるので、perch に組み込みの Carbon の hotkey を手放さずに、
   Karabiner / skhd / Raycast の script コマンドから 3 つの mode のどれでも起動でき、shell script からの起動も安く済む。どれも
   入口と対称で、mode が出ている間の 2 度目の呼び出しは cancel になる（`overlay --cancel` と同じ経路）。3 つの mode はすべて
-  **互いに排他的** — ほかが出ている間にどれかに入ると、まず先のものを片付けるので、session に 1 つの KeyTap がきれいに入る。
+  **互いに排他的** — ほかが出ている間にどれかに入ると、まず先のものを片付けるので、session の段の 1 つの KeyTap がきれいに入る。
   これらを 2 つ目の IPC の仕組みに分けて流さない — 観測者は `installControlObserver` 1 つだけ。
 - **daemon とその CLI は `PerchApp.link` で出会う**。sill の `DaemonKit.DaemonLink`
   （[Sources/PerchApp/Control.swift](Sources/PerchApp/Control.swift)、sill の `docs/daemon-link.md`）である。生存の確認は lock で
