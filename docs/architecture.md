@@ -80,7 +80,7 @@ app startup.
 hotkey shift+space  (or `perch overlay --activate` over DNC)
   │
   ▼
-Controller.activate()
+Controller.run(.activate)
   │
   ├─ source.enumerate()                  ← AX walk in Adapter,
   │                                        runs the filter chain
@@ -91,7 +91,7 @@ Labeler.assign(elements, alphabet,
                screenSize) → [Hint]      ← pure logic, fully tested
   │
   ▼
-Controller.enter(HintMode(hints))     ← installs the tap
+CurrentMode.enter → HintMode.start()  ← installs the tap
   │                                     (CGEventTap), orders
   │                                     the panel front,
   │                                     returns immediately
@@ -251,8 +251,9 @@ Raycast script commands) can drive any mode without giving up
 perch's built-in Carbon hotkey, and so shell-script triggers are
 cheap. **Every interactive mode is mutually exclusive** — hint /
 scroll / search / regional / menu / windows / emoji / grid /
-rgrid / nudge / drag / vision — because Controller holds one
-`ModeSession` and stops it before it starts the next one.
+rgrid / nudge / drag / vision — because `CurrentMode` holds one
+`ModeSession`, with the verb that entered it, and stops it before it
+builds the next one. The verb of the mode that is up only stops it.
 
 `daemon --show` is one-way the other direction: DNC can't reply, so
 the daemon maintains a small status file at `/tmp/perch.status`

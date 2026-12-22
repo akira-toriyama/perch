@@ -148,7 +148,8 @@ app.
 ## 8. Behavior around the overlays
 
 - One mode at a time: entering a mode ends the one before it. The verb of the
-  mode that is up, or `overlay --cancel`, ends it.
+  mode that is up, or `overlay --cancel`, ends it. The grid of chord `g` counts
+  as the mode of `--rgrid`.
 - `overlay --theme NAME` overrides the theme until `daemon --reload` or
   `overlay --theme ''`, alone or before another overlay verb.
 - `[overlay.sound]`: `activate`, `match` and `unmatch` each play a system sound
@@ -183,11 +184,11 @@ run.
 | scroll, Ctrl+`d` / `u` / `f` | The mode ends without scrolling. † Ctrl+`b` too. `KeyPress.bare` and `ScrollKeys` fix it. |
 | hint, Cmd+Shift with a `match` effect | The effect's end hides the overlay that was just entered again. perch still counts the mode as up, so the next `--activate` only cancels. `OverlayWindow` fixes it: an effect hides only the activation it belongs to. |
 | chord wait, then `overlay --cancel` | The wait survives the cancel. The first key of the next activation presses the element of the cancelled one. † The wait ends when `timeout-ms` runs out; in an activation that is up then, the timeout presses that element too. `HintMode` fixes it: the wait ends with its activation. |
-| `--theme NAME` with `--grid` or `--menu` | The overlay keeps the theme of the config file. † Every grid and search verb does. |
+| `--theme NAME` with `--grid` or `--menu` | The overlay keeps the theme of the config file. † Every grid and search verb does. `LiveConfig` fixes it: every mode is given the config with the override. |
 | `[exclude].apps` with `*` | The pattern excludes nothing, although `config.toml` documents `*` and `?`. An exact bundle id works. |
 | `--grid`, then `--regional` | Both are up at once, and only a cancel ends the grid. † `--nudge` and `--drag` stay up in the same way. `ModeSession` fixes it: the Controller holds one mode. |
-| `--vision` twice | The second one reads the screen again and does not cancel. † `--vision`, then `--activate`, only cancels. |
-| `--menu`, then `--windows` | The menu list closes and the window list does not open. † The same holds for any two of the four search verbs, and for `--grid` with `--rgrid`. |
+| `--vision` twice | The second one reads the screen again and does not cancel. † `--vision`, then `--activate`, only cancels. `CurrentMode` fixes it: `--vision` is a mode with its own verb. |
+| `--menu`, then `--windows` | The menu list closes and the window list does not open. † The same holds for any two of the four search verbs, and for `--grid` with `--rgrid`. `CurrentMode` fixes it: it compares the verbs, not the class of the mode. |
 | grid, Cmd+Shift + the label | The cell is clicked and the mode ends without entering again. `ModeSession` fixes it: the mode has ended before it is entered again. |
 | `pill-shape = "underline"` with the blur on | The frost still has the shape of a pill. † Under `square` and `circle` too. |
 | † `random` for `appear` and for the border | One kind is picked when the config loads and kept until the next load. With `appear-effect = "random"` for one app, every frame picks another kind. `PerchConfig.rolledForActivation` fixes both: it picks once per activation. |

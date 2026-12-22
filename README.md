@@ -249,7 +249,9 @@ CLI runs on (sill `CLIKit`); `perch <domain> --help` prints one domain's.
 
 `overlay --activate` / `overlay --scroll` / `overlay --cancel` let you bind a different
 trigger (Karabiner, skhd, Raycast script command) without giving
-up perch's built-in hotkey, or trigger from scripts. Inside the
+up perch's built-in hotkey, or trigger from scripts. One mode is up at
+a time: the verb that entered it ends it, and the verb of any other
+mode switches to that mode. Inside the
 overlay, `Esc` always cancels — type a non-matching letter to
 cancel too.
 
