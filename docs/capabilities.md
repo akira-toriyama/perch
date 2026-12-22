@@ -58,7 +58,7 @@ again each time a panel is shown.
 | Ctrl with any other key cancels and reaches the app | `peek-key` peeks with Ctrl held too |
 | Chord: with `[chord].leader` set, a bare resolve waits with only the winning pill shown. Leader, then `c` copy title · `o` reveal in Finder · `u` copy URL · `s` speak · `m` Cmd-click · `h` Shift-click · `d` double-click · `t` triple-click · `g` grid inside the element | the timeout, or any other key, presses; that key reaches the app; `esc` drops the press |
 | `--regional` labels large containers at least `[regional].min-width` × `min-height`, pressable or not | same pills, keys and effects |
-| `--vision` labels every text region that Apple Vision reads on the main display and clicks its centre | needs Screen Recording; without it, no pill. Shift right-clicks, Cmd copies nothing |
+| `--vision` labels every text region that Apple Vision reads on the main display and clicks its centre | needs Screen Recording; without it, no pill. Shift right-clicks, Alt moves the pointer only, Cmd copies nothing |
 | Hints work on a secondary display | the panel covers the union of all screens |
 
 ## 3. The pill
@@ -101,7 +101,7 @@ overrides each channel for one app.
 | `drop`, `rise` | match, unmatch, narrow | 120 pt down / up and fade out | 0.18 / 0.2 / 0.18 s |
 | `slide-left`, `slide-right` | match, unmatch, narrow | 160 pt and fade out | 0.18 / 0.2 / 0.18 s |
 | `vibrate` | match, unmatch, narrow | 3 pt buzz on both axes, damped; on match and narrow, opacity 1 → 0.4 | 0.2 / 0.2 / 0.18 s |
-| `fireworks`, `confetti` | match, unmatch | 14 / 18 particles per pill that fall and fade; `narrow` plays `fade` instead | 0.22 / 0.2 s |
+| `fireworks`, `confetti` | match, unmatch | 14 / 18 particles per pill, at most 30 at a higher intensity, that fall and fade; `narrow` plays `fade` instead | 0.22 / 0.2 s |
 | `random` | all | one of the kinds above, never `off`; `appear` picks when the config loads, the others each time | |
 
 Moving kinds use an ease-out cubic curve. A ghost keeps its place and its label
@@ -162,8 +162,8 @@ app.
   found to hold a web area is treated like them until perch quits.
 - Saving `config.toml` reloads it once, for an atomic replace and an in-place
   write alike. `font-size`, `volume`, `timeout-ms` and a key with only a minimum
-  stop at the nearest bound; any other value out of range falls back to its
-  default.
+  stop at the nearest bound, and so does `pill-bg-alpha`; any other value out of
+  range falls back to its default.
 - Runtime files and names that other tools depend on: `/tmp/perch.lock`,
   `/tmp/perch.status`, `/tmp/perch.log`, the notification
   `com.perch.app.control`, `PERCH_DEBUG`, and exit codes 0 / 1 / 2 / 3.
@@ -182,7 +182,7 @@ run.
 | search modes, Shift or Alt + a digit | The digit arrives as `!` or `¡` and goes into the query. Cmd and Cmd+Shift pick the match. |
 | scroll, Ctrl+`d` / `u` / `f` | The mode ends without scrolling. † Ctrl+`b` too. |
 | hint, Cmd+Shift with a `match` effect | The effect's end hides the overlay that was just entered again. perch still counts the mode as up, so the next `--activate` only cancels. |
-| chord wait, then `overlay --cancel` | The wait lasts until `timeout-ms` runs out. In an activation before that, the first key presses the element of the cancelled one; † so does the timeout. |
+| chord wait, then `overlay --cancel` | The wait survives the cancel. The first key of the next activation presses the element of the cancelled one. † The wait ends when `timeout-ms` runs out; in an activation that is up then, the timeout presses that element too. |
 | `--theme NAME` with `--grid` or `--menu` | The overlay keeps the theme of the config file. † Every grid and search verb does. |
 | `[exclude].apps` with `*` | The pattern excludes nothing, although `config.toml` documents `*` and `?`. An exact bundle id works. |
 | `--grid`, then `--regional` | Both are up at once, and only a cancel ends the grid. † `--nudge` and `--drag` stay up in the same way. |
