@@ -34,12 +34,12 @@ private typealias TOMLDoc = [String: [String: Toml.Value]]
 /// `[hotkey]` — activation + cancel binding.
 public struct HotkeyConfig: Sendable {
     /// Global hotkey that activates hint mode. Default `shift+space`.
-    public let active: HotkeyCombo
+    public var active: HotkeyCombo
 
     /// Key that dismisses an active overlay (single key, no
     /// modifiers). Default `"esc"`. Unknown names silently fall
     /// back to esc per typo-tolerance.
-    public let cancel: String
+    public var cancel: String
 
     public init(active: HotkeyCombo, cancel: String) {
         self.active = active
@@ -49,10 +49,10 @@ public struct HotkeyConfig: Sendable {
 
 /// `[labels]` — label alphabet + assignment priority.
 public struct LabelsConfig: Sendable {
-    public let alphabet: String
+    public var alphabet: String
     /// When more elements exist than first-tier letters, assign the
     /// easiest keys to the elements closest to screen center.
-    public let prioritiseCenter: Bool
+    public var prioritiseCenter: Bool
 
     public init(alphabet: String, prioritiseCenter: Bool) {
         self.alphabet = alphabet
@@ -70,30 +70,30 @@ public struct OverlayConfig: Sendable {
     /// adaptive look (`NSColor.controlAccentColor` + dark pill tint).
     /// When a `[overlay.themes.<name>]` custom palette is selected this
     /// stays `"system"` and `customThemeName` carries the name.
-    public let theme: String
+    public var theme: String
 
     /// Accent override. When set to anything other than `"system"`,
     /// wins over the theme's accent — lets users mix a body theme
     /// with a personal highlight.
-    public let accent: String
+    public var accent: String
 
     /// Pill geometry: `.pill` / `.square` / `.circle` / `.underline`
     /// / `.tag`. Orthogonal to `theme`.
-    public let pillShape: PillShape
+    public var pillShape: PillShape
 
     /// Pill label font size (pt). Clamped 8..32.
-    public let fontSize: Double
+    public var fontSize: Double
 
     /// `true` to layer a frosted-glass `NSVisualEffectView` under
     /// the pills. `false` falls back to solid dark fill.
-    public let blurEnabled: Bool
+    public var blurEnabled: Bool
 
     /// Global motion kill-switch — when `false`, every effect
     /// driver collapses to its instant baseline.
-    public let animEnabled: Bool
+    public var animEnabled: Bool
 
     /// Show AX-bound keyboard shortcut annotations on `overlay --menu` pills.
-    public let showShortcuts: Bool
+    public var showShortcuts: Bool
 
     /// User-defined palettes from `[overlay.themes.<name>]` sections,
     /// each a full sill `ThemeSpec` (pill-bg → `bg`, accent, text,
@@ -113,24 +113,25 @@ public struct OverlayConfig: Sendable {
     /// [overlay]
     /// theme = "my-theme"
     /// ```
-    public let customPalettes: [String: ThemeSpec]
+    public var customPalettes: [String: ThemeSpec]
 
     /// When `[overlay].theme` matches a `[overlay.themes.<name>]`
     /// section, this is the name; otherwise nil. The resolver
     /// checks this before the built-in catalog.
-    public let customThemeName: String?
+    public var customThemeName: String?
 
     /// Hold-to-peek key. Empty = disabled.
-    public let peekKey: String
+    public var peekKey: String
 
     /// What the modifier-badge corner annotation shows when a
     /// modifier is held during hint mode. `.off` (default) skips
     /// the badge; `.glyph` shows `⌃⌥⇧⌘`; `.action` shows glyph +
     /// action verb (e.g. `⌘ Copy`).
     ///
-    /// Older configs that used `show-modifier-badge = true` / `false`
-    /// parse to `.glyph` / `.off` via `ModifierBadgeStyle.parse`.
-    public let modifierBadge: ModifierBadgeStyle
+    /// The quoted bool spellings `ModifierBadgeStyle.parse` accepts map to
+    /// `.glyph` / `.off`; a bare TOML bool falls back to `.off` with a
+    /// warning.
+    public var modifierBadge: ModifierBadgeStyle
 
     public init(
         theme: String, accent: String, pillShape: PillShape,
@@ -159,22 +160,22 @@ public struct OverlayConfig: Sendable {
 public struct EffectConfig: Sendable {
 
     /// Entrance animation when the overlay appears.
-    public let appear: AppearEffect
+    public var appear: AppearEffect
 
     /// Animation on the winning pill at resolve.
-    public let match: MatchEffect
+    public var match: MatchEffect
 
     /// Layered animation on the 200ms red flash for a missed key.
-    public let unmatch: UnmatchEffect
+    public var unmatch: UnmatchEffect
 
     /// Per-pill exit animation when typed-prefix filters a pill out.
-    public let narrow: MatchEffect
+    public var narrow: MatchEffect
 
     /// Spatial magnitude scaler (subtle / normal / bold / wild).
-    public let intensity: EffectIntensity
+    public var intensity: EffectIntensity
 
     /// Multiplier on every duration. Clamped 0.1..5.0.
-    public let durationScale: Double
+    public var durationScale: Double
 
     public init(
         appear: AppearEffect, match: MatchEffect,
@@ -192,13 +193,13 @@ public struct EffectConfig: Sendable {
 
 /// `[overlay.border]` — neon-border preset around each pill.
 public struct BorderConfig: Sendable {
-    public let effect: BorderEffect
+    public var effect: BorderEffect
     /// NSShadow bloom under the stroke.
-    public let glow: Bool
+    public var glow: Bool
     /// Line width in points. Clamped 0.5..30.
-    public let width: Double
+    public var width: Double
     /// Hue rotation period in seconds. Clamped 0..120 (0 locks color).
-    public let cycleSeconds: Double
+    public var cycleSeconds: Double
 
     public init(
         effect: BorderEffect, glow: Bool, width: Double,
@@ -215,11 +216,11 @@ public struct BorderConfig: Sendable {
 /// `activate` accept either a macOS system-sound name OR a file
 /// path (tilde-expanded). Empty (`""`) silences.
 public struct SoundConfig: Sendable {
-    public let match: String
-    public let unmatch: String
-    public let activate: String
+    public var match: String
+    public var unmatch: String
+    public var activate: String
     /// Master volume 0..1.
-    public let volume: Double
+    public var volume: Double
 
     public init(
         match: String, unmatch: String, activate: String,
@@ -234,18 +235,18 @@ public struct SoundConfig: Sendable {
 
 /// `[behavior]` — AX walk + dispatch behaviour.
 public struct BehaviorConfig: Sendable {
-    public let autoClickOnUnique: Bool
-    public let roles: [String]
+    public var autoClickOnUnique: Bool
+    public var roles: [String]
     /// Role allow-list used inside an `AXWebArea` subtree. Falls
     /// back to `roles` when not explicitly configured.
-    public let webRoles: [String]
+    public var webRoles: [String]
     /// Bundle IDs to ignore (perch won't activate over these apps).
-    public let excludeApps: [String]
+    public var excludeApps: [String]
     /// Min frame size for an element to be labeled. Clamped >= 0.
-    public let minSize: Double
+    public var minSize: Double
     /// Per-bundle-id overrides — only the keys explicitly set in
     /// the section apply; missing keys fall through to the global.
-    public let perApp: [String: BehaviorOverrides]
+    public var perApp: [String: BehaviorOverrides]
 
     public init(
         autoClickOnUnique: Bool, roles: [String],
@@ -325,8 +326,8 @@ extension BehaviorConfig {
 
 /// `[regional]` — frame floor for regional-mode container labeling.
 public struct RegionalConfig: Sendable {
-    public let minWidth: Double
-    public let minHeight: Double
+    public var minWidth: Double
+    public var minHeight: Double
 
     public init(minWidth: Double, minHeight: Double) {
         self.minWidth = minWidth
@@ -336,19 +337,19 @@ public struct RegionalConfig: Sendable {
 
 /// `[grid]` — single-pass + recursive grid density + nested grid.
 public struct GridConfig: Sendable {
-    public let cols: Int
-    public let rows: Int
+    public var cols: Int
+    public var rows: Int
     /// `overlay --rgrid` cells per axis at each drill level. Smaller than
     /// `cols`/`rows` so the recursive case picks with single-letter
     /// labels per level.
-    public let recursiveCols: Int
-    public let recursiveRows: Int
+    public var recursiveCols: Int
+    public var recursiveRows: Int
     /// `,g` chord falls back to AXPress for elements smaller than
     /// this floor (subdividing a button with another grid is
     /// meaningless).
-    public let nestMinSize: Double
+    public var nestMinSize: Double
     /// Max recursive drill depth. Clamped 1..10.
-    public let maxDepth: Int
+    public var maxDepth: Int
 
     public init(
         cols: Int, rows: Int, recursiveCols: Int, recursiveRows: Int,
@@ -366,8 +367,8 @@ public struct GridConfig: Sendable {
 /// `[chord]` — chord-suffix action mode (#57).
 public struct ChordConfig: Sendable {
     /// Leader char (single lowercase). Empty disables chord mode.
-    public let leader: String
-    public let timeoutMs: Double
+    public var leader: String
+    public var timeoutMs: Double
 
     public init(leader: String, timeoutMs: Double) {
         self.leader = leader
@@ -378,7 +379,7 @@ public struct ChordConfig: Sendable {
 /// `[search.synonyms]` — fuzzy-match expansion table for search /
 /// menu / windows / emoji.
 public struct SearchConfig: Sendable {
-    public let synonyms: [String: [String]]
+    public var synonyms: [String: [String]]
 
     public init(synonyms: [String: [String]]) {
         self.synonyms = synonyms
@@ -424,17 +425,17 @@ public struct BehaviorOverrides: Sendable, Equatable {
 
 public struct PerchConfig: Sendable {
 
-    public let hotkey: HotkeyConfig
-    public let labels: LabelsConfig
-    public let overlay: OverlayConfig
-    public let effect: EffectConfig
-    public let border: BorderConfig
-    public let sound: SoundConfig
-    public let behavior: BehaviorConfig
-    public let regional: RegionalConfig
-    public let grid: GridConfig
-    public let chord: ChordConfig
-    public let search: SearchConfig
+    public var hotkey: HotkeyConfig
+    public var labels: LabelsConfig
+    public var overlay: OverlayConfig
+    public var effect: EffectConfig
+    public var border: BorderConfig
+    public var sound: SoundConfig
+    public var behavior: BehaviorConfig
+    public var regional: RegionalConfig
+    public var grid: GridConfig
+    public var chord: ChordConfig
+    public var search: SearchConfig
 
     public init(
         hotkey: HotkeyConfig, labels: LabelsConfig,
@@ -464,23 +465,10 @@ public struct PerchConfig: Sendable {
     public func withTheme(
         _ theme: String, customName: String?
     ) -> PerchConfig {
-        let newOverlay = OverlayConfig(
-            theme: theme,
-            accent: overlay.accent,
-            pillShape: overlay.pillShape,
-            fontSize: overlay.fontSize,
-            blurEnabled: overlay.blurEnabled,
-            animEnabled: overlay.animEnabled,
-            showShortcuts: overlay.showShortcuts,
-            peekKey: overlay.peekKey,
-            modifierBadge: overlay.modifierBadge,
-            customPalettes: overlay.customPalettes,
-            customThemeName: customName)
-        return PerchConfig(
-            hotkey: hotkey, labels: labels, overlay: newOverlay,
-            effect: effect, border: border, sound: sound,
-            behavior: behavior, regional: regional, grid: grid,
-            chord: chord, search: search)
+        var copy = self
+        copy.overlay.theme = theme
+        copy.overlay.customThemeName = customName
+        return copy
     }
 
     /// Resolved path of the user's config file.
@@ -538,19 +526,6 @@ public struct PerchConfig: Sendable {
         return parse(source)
     }
 
-    /// Parse a config source string. Public so tests can drive the
-    /// clamping rules directly without touching disk.
-    ///
-    /// The UNIFORM scalar sections (`[labels]`/`[overlay]` scalars/
-    /// `[overlay.effect]`/`[overlay.border]`/`[overlay.sound]`/`[exclude]`/
-    /// `[regional]`/`[grid]` + the scalar `[hotkey]`/`[chord]` keys) are
-    /// driven by the SINGLE declarative `configSpec` (which ALSO emits the
-    /// JSON Schema — see `PerchConfig+Spec.swift`), decoded into a mutable
-    /// `Staged` seeded with the built-in defaults. The NON-uniform bits stay
-    /// bespoke below (custom palettes, per-app/bundle-id overrides, the theme
-    /// custom-palette interplay, the deprecation log, synonyms, and the
-    /// grammar-parsed `hotkey.active` / `labels.alphabet` / `chord.leader`).
-    /// The spec drives both decode and schema, so the two can never drift.
     /// Structural validation against the SAME `configSpec` that drives decode
     /// + `--emit-schema` (sill 1.29.0's `Spec.validate` bridge, t-0029). This
     /// is the STRICT counterpart to the lenient `load()` / `parse()` (which
@@ -578,7 +553,27 @@ public struct PerchConfig: Sendable {
         ((try? validate(source)) ?? []).map { "config: \($0.message)" }
     }
 
+    /// Parse a config source string. Public so tests can drive the
+    /// clamping rules directly without touching disk.
+    ///
+    /// The uniform sections are driven by the SINGLE declarative
+    /// `configSpec` (which ALSO emits the JSON Schema — see
+    /// `PerchConfig+Spec.swift`), decoded into a mutable `Staged` seeded with
+    /// the built-in defaults. The NON-uniform bits stay bespoke below: custom
+    /// palettes, per-app/bundle-id overrides, the theme custom-palette
+    /// interplay, the badge's bare-bool warning, the legacy `color-cycle-ms`,
+    /// synonyms, and the grammar-parsed `hotkey.active`. The spec drives both
+    /// decode and schema, so the two can never drift.
     public static func parse(_ source: String) -> PerchConfig {
+        parse(source, warn: { log.line($0) })
+    }
+
+    /// `parse` with the destination of its warnings explicit: every line the
+    /// decode wants the user to see goes to `warn`, so a test can read them
+    /// instead of `/tmp/perch.log`.
+    static func parse(
+        _ source: String, warn: (String) -> Void
+    ) -> PerchConfig {
         // sill's flat skin — keyed by literal header text, lenient.
         // perch's old single-line-only parser dropped the multi-line
         // `[behavior].roles` array (silently falling back to
@@ -591,10 +586,11 @@ public struct PerchConfig: Sendable {
 
         return PerchConfig(
             hotkey: assembleHotkey(doc, s),
-            labels: assembleLabels(doc, s),
-            overlay: assembleOverlay(doc, s),
-            effect: assembleEffect(s),
-            border: assembleBorder(doc, s),
+            labels: LabelsConfig(
+                alphabet: s.alphabet, prioritiseCenter: s.prioritiseCenter),
+            overlay: assembleOverlay(doc, s, warn: warn),
+            effect: assembleEffect(s, warn: warn),
+            border: assembleBorder(doc, s, warn: warn),
             sound: SoundConfig(
                 match: s.soundMatch, unmatch: s.soundUnmatch,
                 activate: s.soundActivate, volume: s.volume),
@@ -605,7 +601,7 @@ public struct PerchConfig: Sendable {
                 cols: s.gridCols, rows: s.gridRows,
                 recursiveCols: s.recursiveCols, recursiveRows: s.recursiveRows,
                 nestMinSize: s.nestMinSize, maxDepth: s.maxDepth),
-            chord: assembleChord(doc, s),
+            chord: ChordConfig(leader: s.leader, timeoutMs: s.timeoutMs),
             search: parseSearch(doc))
     }
 
@@ -621,30 +617,19 @@ public struct PerchConfig: Sendable {
         return HotkeyConfig(active: hk, cancel: s.cancel)
     }
 
-    /// `[labels]` — `prioritise-center` came from the spec; `alphabet`
-    /// is bespoke (`sanitiseAlphabet` de-dup/clean, not a plain scalar).
-    private static func assembleLabels(
-        _ doc: TOMLDoc, _ s: Staged
-    ) -> LabelsConfig {
-        let alphabet = (doc["labels"]?["alphabet"]?.asString)
-            .flatMap { sanitiseAlphabet($0) } ?? defaultAlphabet
-        return LabelsConfig(
-            alphabet: alphabet, prioritiseCenter: s.prioritiseCenter)
-    }
-
     /// `[overlay]` — `accent`/`pill-shape`/`font-size`/`blur`/`anim`/
     /// `shortcut-badge`/`peek-key` came from the spec; `theme` (custom-
-    /// palette interplay + `random`), `show-modifier-badge` (bool back-
-    /// compat + deprecation log), and the `[overlay.themes.<name>]`
+    /// palette interplay + `random`), `show-modifier-badge` (the bare-bool
+    /// warning), and the `[overlay.themes.<name>]`
     /// custom palettes are bespoke.
     private static func assembleOverlay(
-        _ doc: TOMLDoc, _ s: Staged
+        _ doc: TOMLDoc, _ s: Staged, warn: (String) -> Void
     ) -> OverlayConfig {
         // [overlay.themes.<name>] user-defined palettes — same flat-
         // key shape as [behavior."<bundle>"]. Each section is a
         // (pill-bg, accent, text, miss, pill-bg-alpha, font) tuple
         // resolved into a sill ThemeSpec.
-        let customPalettes = parseCustomPalettes(doc)
+        let customPalettes = parseCustomPalettes(doc, warn: warn)
 
         // Resolve [overlay].theme: raw string first, then check custom
         // palettes, then sill's canonical name set. `random` resolves
@@ -667,20 +652,16 @@ public struct PerchConfig: Sendable {
             customThemeName = nil
             theme = perchCanonicalThemeName(rawTheme) ?? "system"
         }
-        // show-modifier-badge is a string enum: "off" / "glyph" /
-        // "action". The PR #92 transitional bool support ("true" →
-        // .glyph) is gone — config edited after PR #96 must use the
-        // string form. The string parser still accepts "true" /
-        // "false" / "yes" / "no" (case-insensitive) for the people
-        // who carry over old bool literals, but a raw TOML bool
-        // (no quotes) now silently lands on .off + a warning.
+        // show-modifier-badge is a string enum. A bare TOML bool (the
+        // pre-PR #96 type) has no string to parse: it lands on .off + a
+        // warning that names the values to write.
         let badge: ModifierBadgeStyle
         if let str = doc["overlay"]?["show-modifier-badge"]?.asString {
             badge = ModifierBadgeStyle.parse(str) ?? .off
         } else if doc["overlay"]?["show-modifier-badge"]?.asBool != nil {
-            log.line("config: show-modifier-badge — bare bool no longer "
-                     + "supported; use \"off\" / \"glyph\" / \"action\". "
-                     + "Falling back to \"off\".")
+            warn("config: show-modifier-badge — bare bool no longer "
+                 + "supported; use \"off\" / \"glyph\" / \"action\". "
+                 + "Falling back to \"off\".")
             badge = .off
         } else {
             badge = .off
@@ -699,17 +680,19 @@ public struct PerchConfig: Sendable {
     /// non-decode bit is the parse-time warning when `narrow` is a
     /// particle kind (it downgrades to `.fade` at runtime); re-derived
     /// here from the resolved value so the user still sees it.
-    private static func assembleEffect(_ s: Staged) -> EffectConfig {
+    private static func assembleEffect(
+        _ s: Staged, warn: (String) -> Void
+    ) -> EffectConfig {
         // Particle kinds in the narrow context fall through to .fade
         // at runtime (`GhostDriver.spawn`) — warn the user once at
         // parse-time so they know the dispatch differs from what
         // they wrote, instead of debugging a missing burst later.
         if s.narrow == .fireworks || s.narrow == .confetti {
-            log.line("config: [overlay.effect].narrow = "
-                     + "\"\(s.narrow.rawValue)\" downgrades to "
-                     + "\"fade\" at runtime — per-pill particle "
-                     + "bursts on a dense hint set would emit "
-                     + "hundreds of simultaneous particles.")
+            warn("config: [overlay.effect].narrow = "
+                 + "\"\(s.narrow.rawValue)\" downgrades to "
+                 + "\"fade\" at runtime — per-pill particle "
+                 + "bursts on a dense hint set would emit "
+                 + "hundreds of simultaneous particles.")
         }
         return EffectConfig(
             appear: s.appear, match: s.match, unmatch: s.unmatch,
@@ -726,7 +709,7 @@ public struct PerchConfig: Sendable {
     /// 0..120000 range-fallback the retired `msToSecondsFallback` builder used)
     /// and warn once; if both are present the new key wins.
     private static func assembleBorder(
-        _ doc: TOMLDoc, _ s: Staged
+        _ doc: TOMLDoc, _ s: Staged, warn: (String) -> Void
     ) -> BorderConfig {
         // `color-cycle-seconds` decodes via the spec into s.borderCycleSeconds.
         var cycleSeconds = s.borderCycleSeconds
@@ -736,12 +719,12 @@ public struct PerchConfig: Sendable {
                 cycleSeconds = (legacyMs >= 0 && legacyMs <= 120_000)
                     ? legacyMs / 1000
                     : PerchConfig.default.border.cycleSeconds
-                log.line("config: [overlay.border].color-cycle-ms is deprecated "
-                         + "— use color-cycle-seconds (seconds). Converting "
-                         + "\(Int(legacyMs))ms → \(cycleSeconds)s.")
+                warn("config: [overlay.border].color-cycle-ms is deprecated "
+                     + "— use color-cycle-seconds (seconds). Converting "
+                     + "\(Int(legacyMs))ms → \(cycleSeconds)s.")
             } else {
-                log.line("config: [overlay.border].color-cycle-ms is deprecated "
-                         + "and ignored — color-cycle-seconds takes precedence.")
+                warn("config: [overlay.border].color-cycle-ms is deprecated "
+                     + "and ignored — color-cycle-seconds takes precedence.")
             }
         }
         return BorderConfig(
@@ -749,19 +732,13 @@ public struct PerchConfig: Sendable {
             width: s.borderWidth, cycleSeconds: cycleSeconds)
     }
 
-    /// `[behavior]` — `auto-click-on-unique`/`min-size` came from the
+    /// `[behavior]` — the scalars and both `roles` arrays came from the
     /// spec, and `excludeApps` from the spec's `[exclude].apps`. The
-    /// `roles` / web-`roles` arrays (empty-entry filtering + the
-    /// web→global fallback) and the per-bundle-id `[behavior."<id>"]`
+    /// web→global roles fallback and the per-bundle-id `[behavior."<id>"]`
     /// overrides are bespoke.
     private static func assembleBehavior(
         _ doc: TOMLDoc, _ s: Staged
     ) -> BehaviorConfig {
-        let roles = (doc["behavior"]?["roles"]?.asStringArray)
-            .map { $0.filter { !$0.isEmpty } } ?? defaultRoles
-        let webRoles = (doc["behavior.web"]?["roles"]?.asStringArray)
-            .map { $0.filter { !$0.isEmpty } } ?? roles
-
         // Per-app overrides — `[behavior."<bundle-id>"]` sections.
         // Same flat-key shape as `[behavior.web]`.
         var perApp: [String: BehaviorOverrides] = [:]
@@ -772,8 +749,7 @@ public struct PerchConfig: Sendable {
             else { continue }
             let bid = String(raw.dropFirst("behavior.\"".count).dropLast())
             guard !bid.isEmpty else { continue }
-            let r = section["roles"]?.asStringArray
-                .map { $0.filter { !$0.isEmpty } }
+            let r = section["roles"]?.asStringArray.map(sanitiseRoles)
             let m = section["min-size"]?.asDouble.map { max(0, $0) }
             let a = section["auto-click-on-unique"]?.asBool
             let appear = section["appear-effect"]?.asString
@@ -794,26 +770,9 @@ public struct PerchConfig: Sendable {
         }
 
         return BehaviorConfig(
-            autoClickOnUnique: s.autoClickOnUnique, roles: roles,
-            webRoles: webRoles, excludeApps: s.excludeApps,
+            autoClickOnUnique: s.autoClickOnUnique, roles: s.roles,
+            webRoles: s.webRoles ?? s.roles, excludeApps: s.excludeApps,
             minSize: s.minSize, perApp: perApp)
-    }
-
-    /// `[chord]` — `timeout-ms` came from the spec; `leader` is bespoke
-    /// (first-char-only after trim+lowercase, not a plain scalar).
-    private static func assembleChord(
-        _ doc: TOMLDoc, _ s: Staged
-    ) -> ChordConfig {
-        let leader: String = {
-            guard let raw = doc["chord"]?["leader"]?.asString else {
-                return ""
-            }
-            let trimmed = raw
-                .trimmingCharacters(in: .whitespaces)
-                .lowercased()
-            return String(trimmed.prefix(1))
-        }()
-        return ChordConfig(leader: leader, timeoutMs: s.timeoutMs)
     }
 
     /// Walk every `[overlay.themes.<name>]` section and assemble a
@@ -823,7 +782,7 @@ public struct PerchConfig: Sendable {
     /// back to system defaults per typo-tolerance — a typo never
     /// kills the palette.
     private static func parseCustomPalettes(
-        _ doc: TOMLDoc
+        _ doc: TOMLDoc, warn: (String) -> Void
     ) -> [String: ThemeSpec] {
         var out: [String: ThemeSpec] = [:]
         // Plural `themes` (not `theme`) because `[overlay].theme` is
@@ -840,9 +799,9 @@ public struct PerchConfig: Sendable {
             where rawKey.hasPrefix(deprecatedPrefix)
             && !rawKey.hasPrefix(prefix) {
             let name = String(rawKey.dropFirst(deprecatedPrefix.count))
-            log.line("config: [overlay.theme.\(name)] is deprecated — "
-                     + "rename to [overlay.themes.\(name)] (plural). "
-                     + "The singular form is silently ignored.")
+            warn("config: [overlay.theme.\(name)] is deprecated — "
+                 + "rename to [overlay.themes.\(name)] (plural). "
+                 + "The singular form is silently ignored.")
         }
         // Names reserved by built-in themes / sentinels — silently
         // ignored if the user shadows them, since the catalog
@@ -853,8 +812,8 @@ public struct PerchConfig: Sendable {
             let name = String(rawKey.dropFirst(prefix.count))
                 .lowercased()
             guard !name.isEmpty, !reserved.contains(name) else {
-                log.line("config: skipping custom theme \"\(name)\" "
-                         + "— name shadows a built-in")
+                warn("config: skipping custom theme \"\(name)\" "
+                     + "— name shadows a built-in")
                 continue
             }
             let pillBg = parseHexValue(section["pill-bg"]?.asString)
@@ -924,8 +883,4 @@ public struct PerchConfig: Sendable {
         }
         return SearchConfig(synonyms: synonyms)
     }
-
-    // Note: `sanitiseAlphabet` / `sanitiseAccent` now live in
-    // `PerchConfig+Spec.swift` (non-private static) so BOTH the spec's
-    // `apply` closures and this file's bespoke assembly share one copy.
 }

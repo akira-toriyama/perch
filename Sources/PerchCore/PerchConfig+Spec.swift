@@ -28,7 +28,7 @@
 //     `[overlay.themes.<name>]` wins over the catalog), `random` resolves
 //     to a concrete name at parse → no static enum (would false-flag a
 //     valid custom name).
-//   • `[overlay].show-modifier-badge` — bool-back-compat + a parse-time log.
+//   • `[overlay].show-modifier-badge` — a bare bool warns at parse.
 //   • `[hotkey].active` — `HotkeyCombo.parse` (modifier+key grammar).
 //   • `[behavior."<bundle-id>"]` per-app overrides (literal-quote section
 //     names) — `.dynamicTable`.
@@ -40,7 +40,7 @@ import Foundation
 import Palette
 import Toml
 
-public extension PerchConfig {
+extension PerchConfig {
 
     /// Mutable staging struct the declarative spec decodes the UNIFORM
     /// scalar sections into. Every seed is read from `PerchConfig.default`
@@ -55,7 +55,8 @@ public extension PerchConfig {
         private static let d = PerchConfig.default
         // [hotkey] (active is bespoke — HotkeyCombo grammar)
         var cancel = Staged.d.hotkey.cancel
-        // [labels] (alphabet is bespoke — sanitiseAlphabet)
+        // [labels]
+        var alphabet = Staged.d.labels.alphabet
         var prioritiseCenter = Staged.d.labels.prioritiseCenter
         // [overlay] uniform scalars (theme / show-modifier-badge bespoke)
         var accent = Staged.d.overlay.accent
@@ -82,9 +83,13 @@ public extension PerchConfig {
         var soundUnmatch = Staged.d.sound.unmatch
         var soundActivate = Staged.d.sound.activate
         var volume = Staged.d.sound.volume
-        // [behavior] uniform scalars (roles/web-roles/per-app bespoke)
+        // [behavior] (per-app overrides bespoke)
         var autoClickOnUnique = Staged.d.behavior.autoClickOnUnique
         var minSize = Staged.d.behavior.minSize
+        var roles = Staged.d.behavior.roles
+        /// `[behavior.web].roles`; nil = not configured, so it inherits
+        /// `roles` once the whole document is decoded.
+        var webRoles: [String]?
         // [exclude]
         var excludeApps = Staged.d.behavior.excludeApps
         // [regional]
@@ -97,10 +102,9 @@ public extension PerchConfig {
         var recursiveRows = Staged.d.grid.recursiveRows
         var maxDepth = Staged.d.grid.maxDepth
         var nestMinSize = Staged.d.grid.nestMinSize
-        // [chord] (leader is bespoke — single-char prefix)
+        // [chord]
+        var leader = Staged.d.chord.leader
         var timeoutMs = Staged.d.chord.timeoutMs
-
-        public init() {}
     }
 
     /// The single declarative spec. Drives the uniform-section decode and
@@ -151,7 +155,9 @@ public extension PerchConfig {
     private static var labelsSection: Sec {
         .init("labels", doc: "Label alphabet + assignment priority.",
                   fields: [
-                .descOnly("alphabet", default: .string(defaultAlphabet),
+                .strSanitised("alphabet", \.alphabet,
+                    sanitise: Self.sanitiseAlphabet,
+                    default: PerchConfig.default.labels.alphabet,
                     doc: "Characters used to label elements, in priority "
                        + "order. De-duplicated, non-letters dropped, "
                        + "lowercased; empty after cleaning = default."),
@@ -168,8 +174,6 @@ public extension PerchConfig {
         // closure-bearing builder call resolves against one concrete element
         // type, so the type-checker doesn't explode on a 9-field literal
         // nested inside the `.init` argument context.
-        let badgeDomain = ModifierBadgeStyle.allCases.map(\.rawValue)
-            + ["true", "false", "yes", "no"]
         let fields: [Fld] = [
             // theme — custom-palette interplay + `random`; bespoke.
             // No enum: a `[overlay.themes.<name>]` custom name is valid
@@ -210,11 +214,13 @@ public extension PerchConfig {
                 default: PerchConfig.default.overlay.peekKey,
                 doc: "Hold-to-peek key (trimmed + lowercased). Empty "
                    + "disables; unknown names disable silently."),
-            // show-modifier-badge — bool back-compat + a log; bespoke.
-            .descOnly("show-modifier-badge", domain: badgeDomain,
+            // show-modifier-badge — a bare bool warns; bespoke.
+            .descOnly("show-modifier-badge",
+                domain: ModifierBadgeStyle.acceptedSpellings,
                 default: .string(PerchConfig.default.overlay.modifierBadge.rawValue),
                 doc: "Modifier-badge corner annotation: off / glyph / "
-                   + "action. Legacy bools true/false map to glyph/off."),
+                   + "action. The quoted bool spellings map to glyph / off; "
+                   + "a bare bool falls back to off."),
         ]
         return .init("overlay", doc: "Pill rendering knobs (theme + shape + "
             + "font + a few overlay behaviour flags).", fields: fields)
@@ -355,9 +361,9 @@ public extension PerchConfig {
                     default: PerchConfig.default.behavior.autoClickOnUnique,
                     doc: "Auto-click when one candidate remains after partial "
                        + "input."),
-                // roles — array; empty entries dropped. Bespoke (also feeds
-                // web-roles' fallback), described here for the schema.
-                .descArray("roles", item: nil, default: defaultRoles,
+                .strArraySanitised("roles", \.roles,
+                    sanitise: Self.sanitiseRoles,
+                    default: PerchConfig.default.behavior.roles,
                     doc: "AX roles to label (no `AX` prefix). Empty entries "
                        + "dropped."),
                 .dblMinFallback("min-size", \.minSize, min: 0,
@@ -371,7 +377,8 @@ public extension PerchConfig {
         .init("behavior.web", doc: "Role allow-list used inside an "
                 + "AXWebArea subtree; falls back to [behavior].roles.",
                   fields: [
-                .descArray("roles", item: nil,
+                .strArraySanitised("roles", \.webRoles,
+                    sanitise: Self.sanitiseRoles,
                     doc: "Web-context AX roles to label; unset inherits "
                        + "[behavior].roles."),
             ])
@@ -462,8 +469,9 @@ public extension PerchConfig {
 
     private static var chordSection: Sec {
         .init("chord", doc: "Chord-suffix action mode (#57).", fields: [
-                // leader — single-char prefix; bespoke.
-                .descOnly("leader", default: .string(PerchConfig.default.chord.leader),
+                .strSanitised("leader", \.leader,
+                    sanitise: Self.sanitiseLeader,
+                    default: PerchConfig.default.chord.leader,
                     doc: "Chord leader (first char only after trim+lowercase). "
                        + "Empty (default) disables chord mode."),
                 .dblClampedFallback("timeout-ms", \.timeoutMs, min: 0, max: 5000,
@@ -496,7 +504,7 @@ public extension PerchConfig {
     /// `[search.synonyms]`, …) into the object tree taplo validates the
     /// raw TOML against (generalised in sill 0.9.1 — perch's former local
     /// folder is retired).
-    static var jsonSchema: String { configSpec.jsonSchema() }
+    public static var jsonSchema: String { configSpec.jsonSchema() }
 
     /// Where the schema sidecar lives — next to the user config, so a
     /// `#:schema ./config.schema.json` directive resolves on the user's
@@ -512,7 +520,7 @@ public extension PerchConfig {
     /// (completion just won't resolve), so the daemon never fails to start
     /// over it. Returns true if it actually wrote.
     @discardableResult
-    static func installSchema() -> Bool {
+    public static func installSchema() -> Bool {
         let p = schemaPath
         let dir = (p as NSString).deletingLastPathComponent
         let fm = FileManager.default
@@ -547,6 +555,17 @@ public extension PerchConfig {
             out.append(ch)
         }
         return out.isEmpty ? nil : out
+    }
+
+    /// First character after trim + lowercase; `""` (chord mode off) when
+    /// nothing is left.
+    static func sanitiseLeader(_ s: String) -> String {
+        String(s.trimmingCharacters(in: .whitespaces).lowercased().prefix(1))
+    }
+
+    /// Drop empty entries. An empty result is kept: `[]` labels nothing.
+    static func sanitiseRoles(_ roles: [String]) -> [String] {
+        roles.filter { !$0.isEmpty }
     }
 }
 
@@ -708,6 +727,21 @@ private extension ConfigSchema.Field where Root == PerchConfig.Staged {
               def: .stringArray(def), doc: doc)
     }
 
+    /// String array run through a sanitiser, always written when present —
+    /// the `roles` shape. `V` is `[String]`, or `[String]?` for a key whose
+    /// absence the assembly has to see (`[behavior.web].roles`).
+    static func strArraySanitised<V>(
+        _ key: String, _ kp: WritableKeyPath<Root, V>,
+        sanitise: @escaping ([String]) -> V,
+        default def: [String]? = nil, doc: String? = nil
+    ) -> Self {
+        .init(key: key, kind: .stringArray(item: nil),
+              apply: { c, v in
+                  if let a = v.asStringArray { c[keyPath: kp] = sanitise(a) }
+              },
+              def: def.map { .stringArray($0) }, doc: doc)
+    }
+
     /// Schema-only scalar (no decode — perch parses it bespoke); a no-op
     /// `apply`.
     static func descOnly(_ key: String, _ scalar: ConfigSchema.Scalar = .string,
@@ -716,13 +750,5 @@ private extension ConfigSchema.Field where Root == PerchConfig.Staged {
                          doc: String? = nil) -> Self {
         .init(key: key, kind: .scalar(scalar), apply: { _, _ in },
               domain: domain, def: def, doc: doc)
-    }
-
-    /// Schema-only string array (no decode — perch parses it bespoke).
-    static func descArray(_ key: String, item: [String]? = nil,
-                          default def: [String]? = nil, doc: String? = nil) -> Self {
-        .init(key: key, kind: .stringArray(item: item),
-              apply: { _, _ in },
-              def: def.map { .stringArray($0) }, doc: doc)
     }
 }

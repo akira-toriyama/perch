@@ -442,7 +442,7 @@
         },
         "show-modifier-badge" : {
           "default" : "off",
-          "description" : "Modifier-badge corner annotation: off / glyph / action. Legacy bools true/false map to glyph/off.",
+          "description" : "Modifier-badge corner annotation: off / glyph / action. The quoted bool spellings map to glyph / off; a bare bool falls back to off.",
           "enum" : [
             "off",
             "glyph",
@@ -450,7 +450,10 @@
             "true",
             "false",
             "yes",
-            "no"
+            "no",
+            "on",
+            "1",
+            "0"
           ],
           "type" : "string"
         },

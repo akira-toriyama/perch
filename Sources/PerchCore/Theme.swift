@@ -139,16 +139,25 @@ public enum ModifierBadgeStyle: String, Sendable, CaseIterable {
     case glyph
     case action
 
-    /// Parse with bool tolerance — older configs used
-    /// `show-modifier-badge = true` / `false`; map those to `.glyph`
-    /// / `.off`. Unknown strings clamp to `.off`.
+    /// The quoted bool spellings `parse` accepts besides the case names,
+    /// from when the key was a bool.
+    private static let boolSpellings: [(spelling: String, style: ModifierBadgeStyle)] = [
+        ("true", .glyph), ("false", .off), ("yes", .glyph), ("no", .off),
+        ("on", .glyph), ("1", .glyph), ("0", .off),
+    ]
+
+    /// Every spelling `parse` accepts, lowercase — the key's enum domain in
+    /// the schema.
+    static var acceptedSpellings: [String] {
+        allCases.map(\.rawValue) + boolSpellings.map(\.spelling)
+    }
+
+    /// Parse a case name or a quoted bool spelling, trimmed and
+    /// case-insensitive; nil on anything else.
     public static func parse(_ s: String) -> ModifierBadgeStyle? {
         let t = s.trimmingCharacters(in: .whitespaces).lowercased()
-        switch t {
-        case "true", "1", "yes", "on": return .glyph
-        case "false", "0", "no":       return .off
-        default: return ModifierBadgeStyle(rawValue: t)
-        }
+        return ModifierBadgeStyle(rawValue: t)
+            ?? boolSpellings.first { $0.spelling == t }?.style
     }
 }
 

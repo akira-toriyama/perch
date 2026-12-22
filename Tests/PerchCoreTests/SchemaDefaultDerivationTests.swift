@@ -22,8 +22,6 @@ import ConfigSchema
 /// one — rule-of-three). It can't be locked by equality, but a parse-round-trip
 /// guard below asserts the advertised string still parses to
 /// `.default.hotkey.active` — catching drift without a serializer.
-/// `labels.alphabet` / `behavior.roles` need no guard: they already reference
-/// the shared `defaultAlphabet` / `defaultRoles` consts `.default` itself uses.
 final class SchemaDefaultDerivationTests: XCTestCase {
 
     private func def(_ section: String, _ key: String) -> ConfigSchema.DefaultValue? {
@@ -46,6 +44,9 @@ final class SchemaDefaultDerivationTests: XCTestCase {
         XCTAssertEqual(def("grid", "cols"), .int(d.grid.cols))
         // stringArray
         XCTAssertEqual(def("exclude", "apps"), .stringArray(d.behavior.excludeApps))
+        XCTAssertEqual(def("behavior", "roles"), .stringArray(d.behavior.roles))
+        XCTAssertEqual(def("labels", "alphabet"), .string(d.labels.alphabet))
+        XCTAssertEqual(def("chord", "leader"), .string(d.chord.leader))
         // the two knobs this task centered on (shown == resolved, no unit gap)
         XCTAssertEqual(def("overlay.border", "color-cycle-seconds"),
                        .number(d.border.cycleSeconds))
