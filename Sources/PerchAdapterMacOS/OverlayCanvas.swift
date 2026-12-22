@@ -376,8 +376,8 @@ final class OverlayCanvas: NSView {
     /// Animate the winning (`resolved`) pill per `[overlay.effect]`
     /// match config, then call `completion`. Non-winning pills stay
     /// where they are visually — they'll be torn down by `hide()`
-    /// once completion fires. AXPress dispatches in PARALLEL on the
-    /// OverlayWindow side so the click isn't blocked by the
+    /// once completion fires. `HintMode` dispatches the AXPress
+    /// before it starts this effect, so the click isn't blocked by the
     /// animation — the user perceives the visual ack as riding on
     /// top of an already-firing press.
     ///
@@ -651,8 +651,8 @@ final class OverlayCanvas: NSView {
     }
 
     /// Push the currently-held modifier flags into the painter so
-    /// the modifier-badge corner glyph repaints. Called from the
-    /// KeyTap's `onFlagsChanged` callback while the overlay is up.
+    /// the modifier-badge corner glyph repaints. Called on every
+    /// modifier change while the overlay is up.
     func setModifierFlags(_ flags: CGEventFlags) {
         painter.setModifierFlags(flags)
     }

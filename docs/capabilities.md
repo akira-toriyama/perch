@@ -50,7 +50,7 @@ again each time a panel is shown.
 | Typing narrows the pills; the typed prefix is drawn in the accent colour | Backspace removes one letter |
 | `auto-click-on-unique` resolves when one candidate is left | global and per app |
 | A resolved pill acts while its match effect plays, so the effect never delays the click | |
-| Bare = press, Shift = right-click menu, Cmd = copy the title, Alt = focus only, Cmd+Shift = press and enter the same mode again | the modifier counts on the resolving key; Alt fails, §9 |
+| Bare = press, Shift = right-click menu, Cmd = copy the title, Alt = focus only, Cmd+Shift = press and enter the same mode again | the modifier counts on the resolving key; Alt failed in the baseline, §9 |
 | A held modifier shows a badge on every pill: glyphs, or glyphs and a verb (`⌘ Copy`, `⇧ Right`, `⌥ Focus`, `⌘⇧ Chain`) | `show-modifier-badge` |
 | Holding `peek-key` (`space`) hides the panel until the key is released; the keys stay captured | not with Cmd, Alt or Shift held |
 | A letter that matches no label, or a key that is not a letter, flashes the pills red for 200 ms and cancels | the key is swallowed |
@@ -129,7 +129,7 @@ while it leaves, and is drawn above the pills; particles are above the ghosts.
 | `--grid`: `cols` × `rows` cells over all screens, one label each; the label clicks the cell's centre and leaves | a real mouse click: the pointer moves. The N² limit of §2 holds: 32 × 32 labels 576 of its 1024 cells |
 | `--rgrid`: each label divides its cell again (`recursive-cols` × `recursive-rows`), up to `max-depth` levels | the last level clicks |
 | Chord `g`: a grid inside the resolved element | an element smaller than `nest-min-size` is pressed instead |
-| Bare = click, Shift = right-click, Cmd = move the pointer only, Cmd+Shift = click and enter again | re-entry fails, §9 |
+| Bare = click, Shift = right-click, Cmd = move the pointer only, Cmd+Shift = click and enter again | re-entry failed in the baseline, §9 |
 | Return clicks the centre of the current level; Backspace goes up one level, or removes a letter at the first one | |
 | `peek-key`, `[hotkey].cancel` and Ctrl as in §2 | a letter that matches no label leaves without a flash; a key that is not a letter leaves and reaches the app |
 | Theme, shape, font, frost, border, badge, `appear` and `narrow` as in §3 and §4 | `match` and `unmatch` do not play, and the per-app effects do not apply |
@@ -140,7 +140,7 @@ while it leaves, and is drawn above the pills; particles are above the ghosts.
 |---|---|
 | `--nudge` | arrows move the pointer 1 pt (Shift 10, Alt 100, Cmd to the edge); Space or Return clicks and leaves (Shift right, Cmd middle) |
 | `--drag` | the same arrows; `d`, Space or Return presses the button down, a second one releases it; leaving in any way releases it |
-| `--scroll` | `j` / `k` a notch, `d` / `u` or Ctrl+`d` / `u` half a screen, Ctrl+`f` / `b` a screen, `gg` / Shift+`g` the ends; a number before a motion repeats it (up to 200). The Ctrl keys fail, §9 |
+| `--scroll` | `j` / `k` a notch, `d` / `u` or Ctrl+`d` / `u` half a screen, Ctrl+`f` / `b` a screen, `gg` / Shift+`g` the ends; a number before a motion repeats it (up to 200). The Ctrl keys failed in the baseline, §9 |
 
 In all three `[hotkey].cancel` leaves, and any other key leaves and reaches the
 app.
@@ -178,17 +178,17 @@ run.
 
 | Where | What happens |
 |---|---|
-| hint, Alt + the label | The key arrives as the character that Option types (`å` for `a`), which matches no label, so the overlay cancels. The focus action cannot be reached this way. |
-| search modes, Shift or Alt + a digit | The digit arrives as `!` or `¡` and goes into the query. Cmd and Cmd+Shift pick the match. |
-| scroll, Ctrl+`d` / `u` / `f` | The mode ends without scrolling. † Ctrl+`b` too. |
-| hint, Cmd+Shift with a `match` effect | The effect's end hides the overlay that was just entered again. perch still counts the mode as up, so the next `--activate` only cancels. |
-| chord wait, then `overlay --cancel` | The wait survives the cancel. The first key of the next activation presses the element of the cancelled one. † The wait ends when `timeout-ms` runs out; in an activation that is up then, the timeout presses that element too. |
+| hint, Alt + the label | The key arrives as the character that Option types (`å` for `a`), which matches no label, so the overlay cancels. The focus action cannot be reached this way. `KeyPress.bare` fixes it: labels, digits and motions are matched by what the key types without modifiers. |
+| search modes, Shift or Alt + a digit | The digit arrives as `!` or `¡` and goes into the query. Cmd and Cmd+Shift pick the match. `KeyPress.bare` fixes it. |
+| scroll, Ctrl+`d` / `u` / `f` | The mode ends without scrolling. † Ctrl+`b` too. `KeyPress.bare` and `ScrollKeys` fix it. |
+| hint, Cmd+Shift with a `match` effect | The effect's end hides the overlay that was just entered again. perch still counts the mode as up, so the next `--activate` only cancels. `OverlayWindow` fixes it: an effect hides only the activation it belongs to. |
+| chord wait, then `overlay --cancel` | The wait survives the cancel. The first key of the next activation presses the element of the cancelled one. † The wait ends when `timeout-ms` runs out; in an activation that is up then, the timeout presses that element too. `HintMode` fixes it: the wait ends with its activation. |
 | `--theme NAME` with `--grid` or `--menu` | The overlay keeps the theme of the config file. † Every grid and search verb does. |
 | `[exclude].apps` with `*` | The pattern excludes nothing, although `config.toml` documents `*` and `?`. An exact bundle id works. |
-| `--grid`, then `--regional` | Both are up at once, and only a cancel ends the grid. † `--nudge` and `--drag` stay up in the same way. |
+| `--grid`, then `--regional` | Both are up at once, and only a cancel ends the grid. † `--nudge` and `--drag` stay up in the same way. `ModeSession` fixes it: the Controller holds one mode. |
 | `--vision` twice | The second one reads the screen again and does not cancel. † `--vision`, then `--activate`, only cancels. |
 | `--menu`, then `--windows` | The menu list closes and the window list does not open. † The same holds for any two of the four search verbs, and for `--grid` with `--rgrid`. |
-| grid, Cmd+Shift + the label | The cell is clicked and the mode ends without entering again. |
+| grid, Cmd+Shift + the label | The cell is clicked and the mode ends without entering again. `ModeSession` fixes it: the mode has ended before it is entered again. |
 | `pill-shape = "underline"` with the blur on | The frost still has the shape of a pill. † Under `square` and `circle` too. |
 | † `random` for `appear` and for the border | One kind is picked when the config loads and kept until the next load. With `appear-effect = "random"` for one app, every frame picks another kind. `PerchConfig.rolledForActivation` fixes both: it picks once per activation. |
 

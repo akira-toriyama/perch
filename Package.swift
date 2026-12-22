@@ -194,8 +194,9 @@ let package = Package(
             name: "PerchIntegrationTests",
             dependencies: ["PerchCore", "PerchAdapterTest"]),
         // Tests of the pure-mapping bits of the macOS adapter
-        // (e.g. `HotkeyMonitor.keyCode(for:)`). The system-bound
-        // parts (AXSource walks, KeyTap install, overlay rendering)
+        // (e.g. `HotkeyMonitor.keyCode(for:)`) and of `ModeSession`
+        // over a fake `KeyEventSource`. The system-bound
+        // parts (AXSource walks, the event tap, overlay rendering)
         // can't be unit-tested without a live display + AX grant —
         // those stay verified manually via `./run.sh` + the
         // diagnostic log lines. Keep this target around as the
