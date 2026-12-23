@@ -1,9 +1,7 @@
-config: overlay.border.color-cycle-ms: unknown key 'color-cycle-ms'
-config: overlay.theme: expected string
-config: [overlay.theme.old] is deprecated — rename to [overlay.themes.old] (plural). The singular form is silently ignored.
-config: skipping custom theme "dracula" — name shadows a built-in
-config: [overlay.effect].narrow = "confetti" downgrades to "fade" at runtime — per-pill particle bursts on a dense hint set would emit hundreds of simultaneous particles.
-config: [overlay.border].color-cycle-ms is deprecated — use color-cycle-seconds (seconds). Converting 5000ms → 5.0s.
+overlay.themes.dracula (config.toml:4:1): a built-in theme has this name, so no `theme` could select the palette; give it another name
+overlay.theme (config.toml:7:1): expected string
+overlay.border.color-cycle-ms (config.toml:14:1): unknown key 'color-cycle-ms'
+overlay.effect.narrow: "confetti" is drawn as "fade", because a burst for each pill that leaves would put hundreds of particles on the screen at once
 
 hotkey.active = shift+space
 hotkey.cancel = esc
@@ -29,14 +27,14 @@ effect.durationScale = 1.0
 border.effect = off
 border.glow = true
 border.width = 1.5
-border.cycleSeconds = 5.0
+border.cycleSeconds = 3.0
 sound.match = 
 sound.unmatch = 
 sound.activate = 
 sound.volume = 0.5
 behavior.autoClickOnUnique = true
 behavior.roles = ["Button", "MenuItem", "MenuButton", "CheckBox", "RadioButton", "PopUpButton", "Link", "TabGroup", "Tab", "TextField", "SearchField"]
-behavior.webRoles = ["Button", "MenuItem", "MenuButton", "CheckBox", "RadioButton", "PopUpButton", "Link", "TabGroup", "Tab", "TextField", "SearchField"]
+behavior.webRoles = nil
 behavior.excludeApps = []
 behavior.minSize = 6.0
 behavior.perApp = [:]

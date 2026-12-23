@@ -30,12 +30,12 @@ import Testing
         #expect(answer == (try String(contentsOf: expected, encoding: .utf8)))
     }
 
-    /// The lines of the log, then the config with one line for each value.
+    /// What the log says, then the config with one line for each value.
     private static func answer(to source: String) -> String {
-        // `Spec.validate` walks dictionaries, so its order differs between runs.
-        var log = PerchConfig.loadWarnings(source).sorted()
-        let config = PerchConfig.parse(source, warn: { log.append($0) })
-        return (log + [""] + lines(config, at: "")).joined(separator: "\n") + "\n"
+        let load = PerchConfig.file.load(text: source)
+        let log = load.messages + (load.root?.notes ?? [])
+        let config = load.root.map { lines($0, at: "") } ?? ["refused"]
+        return (log + [""] + config).joined(separator: "\n") + "\n"
     }
 
     /// `dump` with the path on every line and the entries of a dictionary in

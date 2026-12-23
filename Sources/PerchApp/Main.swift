@@ -57,8 +57,14 @@ enum PerchApp {
         // only on change, and the config watcher reloads on config.toml
         // alone — a sibling written into its directory is not a change —
         // so the write can't trigger a hot-reload).
-        // Best-effort: a failure is non-fatal, so it never blocks start.
-        PerchConfig.installSchema()
+        // Only completion in the editor depends on it, so a failure is
+        // logged and does not stop the start.
+        let file = PerchConfig.file
+        do {
+            try file.installSchema()
+        } catch {
+            log.line("config: cannot write \(file.schemaPath): \(error.localizedDescription)")
+        }
 
         // Hot reload (sill FileWatch), armed BEFORE the first load: its
         // baseline is config.toml as it is now, so a save that lands
@@ -71,29 +77,22 @@ enum PerchApp {
         // after that.
         weak var controller: Controller?
         let watcher = FileWatcher(
-            path: PerchConfig.path,
+            path: file.path,
             trace: { log.line("config-watch: \($0)") },
             onChange: { controller?.reload(cause: "fs") })
         watcher.start()
 
-        // A1: validate-then-warn on the load path — surface the schema
-        // violations the lenient load() silently clamps/ignores, but DO NOT
-        // reject; the daemon keeps loading with clamped defaults.
-        let source = (try? String(contentsOfFile: PerchConfig.path,
-                                  encoding: .utf8)) ?? ""
-        for w in PerchConfig.loadWarnings(source) { log.line(w) }
-
-        let cfg = PerchConfig.load()
+        let live = LiveConfig(reading: file)
 
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)            // LSUIElement: no Dock icon
         AXTrust.ensureTrusted()
 
-        let running = Controller(config: cfg, configWatcher: watcher)
+        let running = Controller(live: live, configWatcher: watcher)
         controller = running
         running.start()
 
-        log.line("perch: server running, hotkey=\(cfg.hotkey.active)")
+        log.line("perch: server running, hotkey=\(live.config.hotkey.active)")
         // The Controller (and the watcher it holds) must outlive the run
         // loop by contract, not by the optimizer's choice of where a
         // local's last use is.

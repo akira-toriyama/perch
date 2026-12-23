@@ -1,5 +1,6 @@
 import AppKit
 import CLIKit
+import ConfigSchema
 import DaemonKit
 import Foundation
 import PerchAdapterMacOS
@@ -16,20 +17,18 @@ import PerchCore
 /// it.
 ///
 /// Verdicts (a failure exits 1): Accessibility — hint mode cannot work
-/// without it — and a config.toml that does not parse or breaks the schema
-/// (the daemon clamps or ignores those keys, so the file is not doing what
-/// it says). Everything else is a fact: a missing config.toml (the
-/// built-in defaults apply), whether the daemon runs (unless its lock file
-/// cannot be read, which fails), the hotkey, alphabet, screens, frontmost
-/// app and log file.
+/// without it — and a config.toml that cannot be read, is not TOML (the
+/// daemon uses nothing in it) or breaks the schema (the daemon clamps or
+/// ignores those keys, so the file is not doing what it says). Everything
+/// else is a fact: a missing config.toml (the built-in defaults apply),
+/// whether the daemon runs (unless its lock file cannot be read, which
+/// fails), the hotkey, alphabet, screens, frontmost app and log file.
 enum Doctor {
 
-    struct Facts: Sendable, Equatable {
+    struct Facts: Sendable {
         var macOS: String
         var accessibility: Bool
-        var configPath: String
-        /// config.toml's text; nil when there is no file.
-        var configSource: String?
+        var config: ConfigLoad<PerchConfig>
         /// The daemon's line, as sill DaemonKit reads the lock: running
         /// (with its pid) or not is a fact; a lock file that cannot be read
         /// fails the report.
@@ -51,10 +50,7 @@ enum Doctor {
             return Facts(
                 macOS: ProcessInfo.processInfo.operatingSystemVersionString,
                 accessibility: AXTrust.isTrusted(),
-                configPath: PerchConfig.path,
-                configSource: fm.fileExists(atPath: PerchConfig.path)
-                    ? (try? String(contentsOfFile: PerchConfig.path, encoding: .utf8)) ?? ""
-                    : nil,
+                config: PerchConfig.file.load(),
                 daemon: PerchApp.link.doctorCheck(),
                 screens: NSScreen.screens.map { s in
                     "\(Int(s.frame.minX)),\(Int(s.frame.minY)) "
@@ -78,28 +74,25 @@ enum Doctor {
                 : "not granted — open Perch.app and grant it in System Settings →\n"
                     + "Privacy & Security → Accessibility"))
 
-        if let source = f.configSource {
-            do {
-                let errors = try PerchConfig.validate(source)
-                checks.append(errors.isEmpty
-                    ? .verdict(true, "Config", f.configPath)
-                    : .verdict(false, "Config",
-                               "\(f.configPath) — \(errors.count) schema violation(s)\n"
-                                   + "`perch config --validate` lists them"))
-            } catch {
-                checks.append(.verdict(false, "Config",
-                                       "\(f.configPath) does not parse — \(error)\n"
-                                           + "`perch config --validate` says where"))
-            }
-        } else {
-            checks.append(.info("Config", "no file at \(f.configPath) — the built-in defaults apply\n"
+        let path = f.config.path
+        switch f.config.status {
+        case .missing:
+            checks.append(.info("Config", "no file at \(path) — the built-in defaults apply\n"
                                     + "(curl the template, see the README)"))
+        case .unreadable, .malformed:
+            checks.append(.verdict(false, "Config", f.config.messages.joined(separator: "\n")))
+        case .read where f.config.isValid:
+            checks.append(.verdict(true, "Config", path))
+        case .read:
+            checks.append(.verdict(false, "Config",
+                                   "\(path) — \(f.config.errors.count) schema violation(s)\n"
+                                       + "`perch config --validate` lists them"))
         }
 
         checks.append(f.daemon)
 
-        // What the daemon would load: the lenient decode of the same text.
-        let cfg = PerchConfig.parse(f.configSource ?? "")
+        // What a daemon that starts now would run on.
+        let cfg = f.config.root ?? .default
         checks.append(.info("Hotkey", "\(cfg.hotkey.active)"))
         checks.append(.info("Cancel key", "\"\(cfg.hotkey.cancel)\""))
         checks.append(.info("Alphabet", "\"\(cfg.labels.alphabet)\" (\(cfg.labels.alphabet.count) chars)"))

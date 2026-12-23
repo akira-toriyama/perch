@@ -1,4 +1,5 @@
 import CLIKit
+import ConfigSchema
 import Foundation
 import Testing
 @testable import PerchApp
@@ -12,8 +13,7 @@ import Testing
     static let healthy = Doctor.Facts(
         macOS: "Version 26.1 (Build 25B78)",
         accessibility: true,
-        configPath: "/Users/me/.config/perch/config.toml",
-        configSource: "[labels]\nalphabet = \"asdf\"\n",
+        config: PerchConfig.file.load(text: "[labels]\nalphabet = \"asdf\"\n"),
         daemon: .info("Daemon", "running (pid 4242)"),
         screens: ["0,0 1920×1080 (main)", "1920,0 2560×1440"],
         frontmost: "com.apple.calculator (pid 42)",
@@ -48,7 +48,8 @@ import Testing
     /// No config.toml is a fact, not a failure: the built-in defaults apply.
     @Test func aMissingConfigIsAFact() throws {
         var facts = Self.healthy
-        facts.configSource = nil
+        facts.config = ConfigFile("/nonexistent/config.toml", seed: .default,
+                                  spec: PerchConfig.configSpec).load()
         let report = Doctor.report(facts)
         #expect(try check(report, "Config").status == .info)
         #expect(try check(report, "Alphabet").detail
@@ -60,15 +61,21 @@ import Testing
     /// the same verdict `config --validate` gives.
     @Test func aConfigThatBreaksTheSchemaFails() throws {
         var facts = Self.healthy
-        facts.configSource = "[overlay]\nbogus-key = 1\n"
+        facts.config = PerchConfig.file.load(text: "[overlay]\nbogus-key = 1\n")
         let config = try check(Doctor.report(facts), "Config")
         #expect(config.status == .fail)
         #expect(config.detail.contains("1 schema violation(s)"))
+    }
 
-        facts.configSource = "[overlay\nbad"
-        let unparseable = try check(Doctor.report(facts), "Config")
-        #expect(unparseable.status == .fail)
-        #expect(unparseable.detail.contains("does not parse"))
+    /// The daemon runs on the defaults when it starts on this file, and the
+    /// other lines of the report say so.
+    @Test func aConfigThatIsNotTOMLFails() throws {
+        var facts = Self.healthy
+        facts.config = PerchConfig.file.load(text: "[labels]\nalphabet = \"asdf\"\n[overlay\n")
+        let report = Doctor.report(facts)
+        #expect(try check(report, "Config") == .verdict(
+            false, "Config", facts.config.messages.joined(separator: "\n")))
+        #expect(try check(report, "Alphabet").detail.contains(PerchConfig.defaultAlphabet))
     }
 
     /// The daemon's line is sill DaemonKit's, carried into the report

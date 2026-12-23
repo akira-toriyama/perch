@@ -162,9 +162,13 @@ app.
 - Chromium and Electron renderers are woken when their app activates, and an app
   found to hold a web area is treated like them until perch quits.
 - Saving `config.toml` reloads it once, for an atomic replace and an in-place
-  write alike. `font-size`, `volume`, `timeout-ms` and a key with only a minimum
-  stop at the nearest bound, and so does `pill-bg-alpha`; any other value out of
-  range falls back to its default.
+  write alike. A number out of range stops at the nearest bound, and any other
+  value that a key cannot hold leaves the key at its default. A file that is not
+  TOML is refused as a whole. (Decided on 2026-12-15 for every app that decodes
+  with sill. The baseline put some numbers out of range back to their default and
+  used the lines of a broken file that it could read. The retired spellings
+  `color-cycle-ms` and `[overlay.theme.<name>]` went with it: they are unknown
+  keys.)
 - Runtime files and names that other tools depend on: `/tmp/perch.lock`,
   `/tmp/perch.status`, `/tmp/perch.log`, the notification
   `com.perch.app.control`, `PERCH_DEBUG`, and exit codes 0 / 1 / 2 / 3.

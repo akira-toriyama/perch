@@ -114,34 +114,11 @@ public enum ThemeSelection: Sendable, Equatable {
     }
 }
 
-// MARK: - Config tokens
-
-/// A config value spelled by its raw value, such as `pill-shape = "tag"`.
-public protocol ConfigToken: RawRepresentable, CaseIterable, Equatable, Sendable
-where RawValue == String {
-    /// The spellings `parse` accepts besides the raw values.
-    static var aliases: [(spelling: String, value: Self)] { get }
-}
-
-extension ConfigToken {
-    public static var aliases: [(spelling: String, value: Self)] { [] }
-
-    /// Every spelling `parse` accepts, lowercase — the key's enum domain in
-    /// the schema.
-    static var acceptedSpellings: [String] {
-        allCases.map(\.rawValue) + aliases.map(\.spelling)
-    }
-
-    /// Parse a raw value or an alias, trimmed and case-insensitive; nil on
-    /// anything else.
-    public static func parse(_ s: String) -> Self? {
-        let t = s.trimmingCharacters(in: .whitespaces).lowercased()
-        return Self(rawValue: t) ?? aliases.first { $0.spelling == t }?.value
-    }
-}
+// MARK: - Config values
 
 /// An effect kind whose `random` stands for one of the others.
-public protocol RandomizableEffect: ConfigToken {
+public protocol RandomizableEffect: RawRepresentable, CaseIterable, Equatable, Sendable
+where RawValue == String {
     static var off: Self { get }
     static var random: Self { get }
 }
@@ -164,16 +141,24 @@ extension RandomizableEffect {
 ///   - `.action` — glyph + a short action verb (`⌘ Copy`, `⇧ Right`,
 ///     `⌥ Focus`, `⌘⇧ Chain`) so the user reads exactly what the
 ///     resolve will do
-public enum ModifierBadgeStyle: String, ConfigToken {
+public enum ModifierBadgeStyle: String, CaseIterable, Sendable {
     case off
     case glyph
     case action
 
     /// The quoted bool spellings, from when the key was a bool.
-    public static let aliases: [(spelling: String, value: ModifierBadgeStyle)] = [
-        ("true", .glyph), ("false", .off), ("yes", .glyph), ("no", .off),
-        ("on", .glyph), ("1", .glyph), ("0", .off),
+    private static let aliases: KeyValuePairs<String, Self> = [
+        "true": .glyph, "false": .off, "yes": .glyph, "no": .off,
+        "on": .glyph, "1": .glyph, "0": .off,
     ]
+
+    /// Every spelling that `parse` takes, for the schema.
+    static let acceptedSpellings = allCases.map(\.rawValue) + aliases.map(\.key)
+
+    static func parse(_ text: String) -> Self? {
+        let text = text.trimmingCharacters(in: .whitespaces).lowercased()
+        return Self(rawValue: text) ?? aliases.first { $0.key == text }?.value
+    }
 }
 
 /// Pill geometry preset. The historical perch shape is `.pill`
@@ -187,7 +172,7 @@ public enum ModifierBadgeStyle: String, ConfigToken {
 /// `.circle` is best for single-character labels (the natural
 /// case at the top of perch's alphabet). The painter falls back
 /// to `.pill` for 2+ char labels so geometry never crops the text.
-public enum PillShape: String, ConfigToken {
+public enum PillShape: String, CaseIterable, Sendable {
     case pill                 // 10pt rounded rect — historical default
     case square               // sharp-corner rect (1pt corner)
     case circle               // 1-char only; falls back to .pill for 2+

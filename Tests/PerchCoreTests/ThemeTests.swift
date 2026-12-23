@@ -190,10 +190,10 @@ final class ThemeTests: XCTestCase {
 
     func testConfigThemeName() {
         XCTAssertEqual(
-            PerchConfig.parse("[overlay]\ntheme = \"dracula\"").overlay.theme,
+            decoded("[overlay]\ntheme = \"dracula\"").overlay.theme,
             "dracula")
         // Default (no key) is system.
-        XCTAssertEqual(PerchConfig.parse("").overlay.theme, "system")
+        XCTAssertEqual(decoded("").overlay.theme, "system")
     }
 
     func testConfigThemeTypoClampsToSystemSilently() {
@@ -201,15 +201,15 @@ final class ThemeTests: XCTestCase {
         // clamp-don't-reject rule (the loud path is the overlay --theme CLI).
         // A now-cut name (`nord`) is just a typo to the Phase V catalog.
         XCTAssertEqual(
-            PerchConfig.parse("[overlay]\ntheme = \"frob\"").overlay.theme,
+            decoded("[overlay]\ntheme = \"frob\"").overlay.theme,
             "system")
         XCTAssertEqual(
-            PerchConfig.parse("[overlay]\ntheme = \"nord\"").overlay.theme,
+            decoded("[overlay]\ntheme = \"nord\"").overlay.theme,
             "system")
     }
 
     func testConfigRandomResolvesAtParse() {
-        let name = PerchConfig.parse("[overlay]\ntheme = \"random\"").overlay.theme
+        let name = decoded("[overlay]\ntheme = \"random\"").overlay.theme
         XCTAssertNotEqual(name, "random")
         XCTAssertNotEqual(name, "system")
         XCTAssertTrue(canonicalThemeNames.contains(name))
@@ -228,7 +228,7 @@ final class ThemeTests: XCTestCase {
         [overlay]
         theme = "mine"
         """
-        let cfg = PerchConfig.parse(src)
+        let cfg = decoded(src)
         // Selecting a custom palette keeps theme on "system" and routes
         // via customThemeName.
         XCTAssertEqual(cfg.overlay.theme, "system")
@@ -252,7 +252,7 @@ final class ThemeTests: XCTestCase {
         accent = "#abcdef"
         font = "menu"
         """
-        let cfg = PerchConfig.parse(src)
+        let cfg = decoded(src)
         XCTAssertEqual(cfg.overlay.customPalettes["native"]?.font, .menu)
     }
 
@@ -266,7 +266,7 @@ final class ThemeTests: XCTestCase {
         [overlay.themes.chomp]
         accent = "#ff0000"
         """
-        let cfg = PerchConfig.parse(src)
+        let cfg = decoded(src)
         XCTAssertNil(cfg.overlay.customPalettes["dracula"])
         XCTAssertNil(cfg.overlay.customPalettes["chomp"])
     }
@@ -281,7 +281,7 @@ final class ThemeTests: XCTestCase {
         [overlay]
         theme = "spartan"
         """
-        let cfg = PerchConfig.parse(src)
+        let cfg = decoded(src)
         guard let spec = cfg.overlay.customPalettes["spartan"] else {
             return XCTFail("custom palette not parsed")
         }
@@ -291,21 +291,19 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(spec.font, .mono)           // font default
     }
 
-    // MARK: - withTheme carries custom palettes
-
-    func testWithThemeCarriesCustomPalettes() {
-        let src = """
+    func testWithThemeCarriesCustomPalettes() throws {
+        let cfg = decoded("""
         [overlay]
         theme = "mine"
         [overlay.themes.mine]
         accent = "#ff8800"
-        """
-        let cfg = PerchConfig.parse(src)
-        let switched = cfg.withTheme("dracula", customName: nil)
+        """)
+        let switched = try XCTUnwrap(cfg.withTheme(.builtin("dracula")))
         XCTAssertEqual(switched.overlay.theme, "dracula")
         XCTAssertNil(switched.overlay.customThemeName)
         XCTAssertNotNil(switched.overlay.customPalettes["mine"],
                         "custom palettes must survive a theme switch")
-        XCTAssertEqual(switched.withTheme("system", customName: "mine").overlay.customThemeName, "mine")
+        XCTAssertEqual(switched.withTheme(.custom("mine")), cfg)
+        XCTAssertNil(cfg.withTheme(.unknown(hint: nil)))
     }
 }

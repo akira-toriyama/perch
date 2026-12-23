@@ -133,13 +133,18 @@ post, raise it.
 
 ### `perch config --validate`
 
-Strict check of `~/.config/perch/config.toml` against the schema the
-daemon decodes with. Exit 1 with every reason on stderr when the file
-does not parse or breaks the schema (an unknown key, a wrong type, an
-out-of-range value — the mismatches the daemon's lenient load clamps
-or ignores); exit 0 with a one-line summary of what the daemon would
-load. Useful in `pre-commit` hooks if you edit the config in version
-control.
+Reads `~/.config/perch/config.toml` as the daemon does and prints the
+lines that the daemon puts in the log. Exit 1 with every reason on
+stderr when the file cannot be read, is not TOML or breaks the schema
+(an unknown key or table, a wrong type, an out-of-range value); exit 0
+with a one-line summary of the config when the daemon uses the file as
+it is written. Useful in `pre-commit` hooks if you edit the config in
+version control.
+
+```
+perch: overlay.font-size (config.toml:12:13): must be ≤ 32 (got 99)
+perch: overlya (config.toml:40:1): unknown table 'overlya'
+```
 
 ### `perch daemon --show`
 
@@ -156,8 +161,13 @@ Both the agent and the standalone diagnostic commands write to
 - `log.line` — always written. Operational events: hotkey
   bound / unbound, daemon start / quit, overlay show / hide,
   config reloads (`config: reloading (fs)` after a save, `(ipc)`
-  after `daemon --reload`) and the watcher's `config-watch: …`
-  transitions, every AX enumerate's `bounds` + `enumerated N` lines.
+  after `daemon --reload`), what is wrong in config.toml (the lines of
+  `config --validate`, after `config: `), the watcher's
+  `config-watch: …` transitions, and every AX enumerate's `bounds` +
+  `enumerated N` lines. A file that is refused adds
+  `config: keeping the settings in use until the file is fixed`, or
+  `config: running on the defaults until the file is fixed` at the
+  start.
 - `log.debug` — written **only** when the process (daemon or a
   standalone command) is started with the `PERCH_DEBUG` env var
   set; the line carries `DEBUG` after the time. Per-walk decisions,

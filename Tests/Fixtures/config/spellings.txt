@@ -1,11 +1,3 @@
-config: behavior.com.google.Chrome.match-effect: 'Drop' not in [off, fade, explode, drop, rise, slide-left, slide-right, vibrate, fireworks, confetti, random]
-config: overlay.border.effect: 'Neon' not in [off, neon, cyber, vapor, kawaii, rainbow, random]
-config: overlay.effect.appear: 'Fade-In' not in [off, pop, cascade, fade-in, drop-in, bloom, random]
-config: overlay.effect.intensity: 'Bold' not in [subtle, normal, bold, wild]
-config: overlay.effect.match: ' FADE ' not in [off, fade, explode, drop, rise, slide-left, slide-right, vibrate, fireworks, confetti, random]
-config: overlay.pill-shape: ' Tag ' not in [pill, square, circle, underline, tag]
-config: overlay.show-modifier-badge: 'ON' not in [off, glyph, action, true, false, yes, no, on, 1, 0]
-config: overlay.themes.Mine.font: ' Rounded ' not in [mono, rounded, system, menu]
 
 hotkey.active = shift+cmd+j
 hotkey.cancel = q
@@ -54,11 +46,11 @@ sound.unmatch =
 sound.activate = 
 sound.volume = 0.5
 behavior.autoClickOnUnique = true
-behavior.roles = ["Button"]
-behavior.webRoles = ["Button"]
+behavior.roles = ["Button", ""]
+behavior.webRoles = nil
 behavior.excludeApps = []
 behavior.minSize = 6.0
-behavior.perApp."com.google.Chrome".roles = ["Link"]
+behavior.perApp."com.google.Chrome".roles = ["Link", ""]
 behavior.perApp."com.google.Chrome".minSize = nil
 behavior.perApp."com.google.Chrome".autoClickOnUnique = nil
 behavior.perApp."com.google.Chrome".appearEffect = nil
