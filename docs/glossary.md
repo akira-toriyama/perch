@@ -79,7 +79,7 @@ Unit-verifiable with XCTest.
 - Contains: `Models`, the `UIElementSource` protocol, `Labeler`, `ModeKeys` and
   the [[key vocabulary]] of each mode, `PerchConfig`, `log`
   (`Controller` is app-layer [`Sources/PerchApp/`](../Sources/PerchApp/);
-  config parsing is the external swift-toml-edit `Toml`)
+  sill's `ConfigSchema` reads and decodes config.toml)
 - **Don't call it:** domain layer, business logic
 
 ### PerchAdapterMacOS
@@ -161,8 +161,7 @@ invariant.
 The Carbon `RegisterEventHotKey` wrapper that owns the **activation trigger**.
 An NSEvent global monitor is not used (it is passive and cannot swallow the
 event, so the space would land in a focused text field).
-- Config key: `[hotkey].active` (not `combo`; a typo silently falls back to the
-  default)
+- Config key: `[hotkey].active` (not `combo`)
 - Code: [`Sources/PerchAdapterMacOS/HotkeyMonitor.swift`](../Sources/PerchAdapterMacOS/HotkeyMonitor.swift)
 - **Don't call it:** activation hotkey, global hotkey (OK as the generic term)
 
@@ -371,13 +370,13 @@ that lets different modes reuse the same canvas.
 
 ### custom palette
 A user-defined [[theme palette]] declared in an `[overlay.themes.<name>]`
-section. Searched before the built-in catalog. Since PR #95 the **plural
-`themes`** is required (the singular `theme` collides with the scalar selector,
-so strict TOML 1.0 rejects it and perch also emits a deprecation warning and
-silently ignores it).
+section, with the **plural `themes`**: `[overlay].theme` is the key that selects
+one, and TOML does not let one name be a value and a table. A palette cannot
+have the name of a built-in theme.
 - Config: the pill-bg / accent / text / miss / pill-bg-alpha / font fields of
   `[overlay.themes.<name>]` (resolved to a full `ThemeSpec`)
-- Resolution order: custom → sill catalog (`paletteFor`) → `system`
+- Resolution: the palettes and the sill catalog are one set of names; a name in
+  neither means `system`
 - **Don't call it:** user theme, custom theme (custom palette is canonical in
   English too)
 
@@ -634,9 +633,15 @@ writes or auto-generates it).
 - **Don't call it:** settings, preferences
 
 ### typo-tolerance policy
-**Every TOML key clamps out-of-range / unknown values to the default** (never
-rejects). Designed so a typo can never break hint mode.
-`perch config --validate` is the explicit verification path.
+**A mistake in config.toml never breaks hint mode.** A number out of range stops
+at the nearest bound, and any other value that a key cannot hold leaves the key
+at its default. Each mistake is one line, with its place in the file, in
+`/tmp/perch.log` and in `perch config --validate`, which exits 1. A file that
+cannot be read or is not TOML is refused as a whole: the daemon starts on the
+defaults, and a reload keeps the settings in use.
+- Rules of each key: sill's `ConfigSchema`; perch declares its keys in
+  [`Sources/PerchCore/PerchConfig+Spec.swift`](../Sources/PerchCore/PerchConfig+Spec.swift)
+- Refused file: [`Sources/PerchCore/LiveConfig.swift`](../Sources/PerchCore/LiveConfig.swift)
 - **Don't call it:** silent fallback, lenient mode
 
 ### per-app override

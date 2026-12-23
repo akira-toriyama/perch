@@ -65,9 +65,8 @@ top-level code では **ない**）。`PerchAppTests` の `@testable import Perc
   する: `HintPainter.resolvePalette` が選ばれた spec を `PaletteKit.resolve` に渡し、役割ごとの色が `NSColor` で
   返る。perch が足すのは sill がモデル化しないものだけ: `[overlay].accent` による上書きと、pill の塗り。adapter は
   pill の塗りを、`PaletteKit` からではなく、spec の背景色と pill の半透明度から取る。サードパーティの SwiftPM 依存は
-  ゼロのまま保つ。依存は自前の 2 つで、pin してある（url で、sill は `.upToNextMinor`、swift-toml-edit は
-  `.upToNextMajor`。lockfile はコミット済み）。2 つの pin は組で動かす（理由は `Package.swift` のコメント）。
-  sill と perch を不可分に編集するときは、`Package.swift` の url の依存を `.package(path: "../sill")` に差し替える。
+  ゼロのまま保つ。`Package.swift` に書く依存は sill だけで、url で pin する（`.upToNextMinor`。lockfile は
+  コミット済み）。sill と perch を不可分に編集するときは、`Package.swift` の url の依存を `.package(path: "../sill")` に差し替える。
 - **`UIElementSource` が継ぎ目**:
   [Sources/PerchCore/UIElementSource.swift](Sources/PerchCore/UIElementSource.swift) が protocol を宣言する。
   `Controller` は本物の `AXUIElementSource` を直接持ち、合成の `SyntheticUIElementSource` を使うのは test だけ。
@@ -115,12 +114,18 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   **アプリは読むだけ** — 書かない、例を自動生成しない、実行時の上書きを保存しない。stroke / facet と同じ方針: perch が
   何をするかを知るためにユーザーが見るべきものは、このファイルだけ。
 - **`[hotkey].active` が key の名前** で、`combo` ではない。CLI の面（`perch overlay --activate`）を映している —
-  継ぎ目の両側で同じ動詞を使う。元の名前に戻さない。古い `combo` の key を持つ既存のユーザー設定は、黙って既定の
-  hotkey に戻る（下の、typo を許す方針）。
+  継ぎ目の両側で同じ動詞を使う。元の名前に戻さない。
 - **設定の GUI は無い** — 設計による。NSPanel を使った環境設定の追加を提案しない。メモリ: facet の
   `config-default-behavior` のパターン。
-- **TOML の key はすべて、範囲外の値や未知の値を既定値へ丸める**。拒否はしない。typo が hint mode を壊すことは決して
-  ない — typo のある key は、黙って既定値を使う。明示的に検証する経路は `perch config --validate`。
+- **config.toml の誤りで hint mode は止まらない。** 範囲外の数は近いほうの端に、key が持てない値は既定値になる。誤りは
+  1 件につき 1 行で log に出る。`perch config --validate` は同じ行を出して exit `1` になる。読めないか TOML でないファイルは、
+  全体を使わない: 起動時は既定値で動き、reload では使っている設定を保つ（`LiveConfig`）。
+- **読み込み・decode・検証・schema は、sill の `ConfigSchema` が宣言 1 つから行う**: 宣言は
+  [`PerchConfig+Spec.swift`](Sources/PerchCore/PerchConfig+Spec.swift) の `configSpec`、入口は `PerchConfig.file`。perch に
+  書くのは、文法を持つ文字列の `parse:` と、名前をユーザーが付ける表の `finish` だけ。どちらも log を出さず、受け付けない値は
+  sill が報告する。key の型・範囲・語彙の扱いが足りないときは、perch に builder を書かずに sill を直す。
+- **1 つのファイルが何に decode されるかは、`Tests/Fixtures/config` の見本と答えが固定する。** decode を変えたら
+  `PERCH_WRITE_FIXTURES=1 swift test --filter ConfigFixtureTests` で答えを書き直し、その diff を pull request で説明する。
 - **新しい設定項目を足すときは、完全に入れ子にした TOML を優先する** — どの key も `[section]` の見出しの下に置く。
   section に混ざった top-level のスカラーは孤児に見え、ユーザーが好まないと明言している（メモリ
   `user-collaboration-style`）:
@@ -148,9 +153,8 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
 - **一貫性が得られるなら、設定の破壊的変更をしてよい。** 見た目の面を続けて作っていた時期に、ユーザーが繰り返し示した
   姿勢は「破壊的変更は OK — 一貫性のほうが大事」だった（メモリ `user-collaboration-style` を見る）。破壊して入れた例:
   PerchConfig の sub-struct への refactor（PR #89）、`show-modifier-badge` の Bool → 文字列 enum（PR #92/#96）、
-  `[overlay.theme.<name>]` → 複数形の `[overlay.themes.<name>]`（PR #95）。上の typo を許す方針が、**古い** key での
-  黙った破損を防ぐ — 改名した key は、エラーで終わる代わりに、既定値に戻り、新しい名前を示す `log.line` の警告を出す。
-  破壊的な改名は、警告の経路と同じ PR で入れる。
+  `[overlay.theme.<name>]` → 複数形の `[overlay.themes.<name>]`（PR #95）。古い書き方は、ほかの誤りと同じく log と
+  `config --validate` に出る。読み替えは書かない。新しい名前まで伝えるときは、宣言に `.rejected(key, 理由)` を足す。
 - **`PerchConfig` は 11 個の sub-struct に分かれている**（PR #89）: `hotkey` / `labels` / `overlay` / `effect` /
   `border` / `sound` / `behavior` / `regional` / `grid` / `chord` / `search` — TOML の section と 1:1 で対応する。
   どの accessor も、そのどれか 1 つを通る（例: `config.effect.match`、`config.behavior.effectiveRoles(...)`、
@@ -164,14 +168,6 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   失われずに reload になる — この順序を保つ。状態の遷移は `config-watch: …` として log に出る。
   `perch daemon --reload` の IPC も、明示的な経路として引き続き動く。「便利だから」と watcher を迂回しない —
   `daemon --reload` は手動の上書き手段である。
-
-### TOML の parser
-
-- **TOML の解析は swift-toml-edit の `Toml` module に任せている**（Sill-1 — family で唯一の TOML 実装）。perch は
-  設定を `Toml.parseFlat` で読む（Config.swift）。以前の手書きの `Sources/PerchCore/TOML.swift`（stroke / facet の
-  subset parser からの移植）は、perch が共有ライブラリに移ったときに消した — perch の parser は、もう tree の中に無い。
-- perch の `config.toml` が使うのは、平らなドット区切りの section という subset だけ。ただし、下にあるライブラリは
-  TOML 1.0 の全体を扱うので、守るべき手元の「~150 行の parser の予算」は無い。
 
 ### ラベルの割り当て
 
@@ -250,8 +246,8 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   `[overlay.effect]` に落ちる。OverlayCanvas は、`activeBundleID` を key として、`effectiveAppear()` /
   `effectiveMatch()` / `effectiveUnmatch()` / `effectiveNarrow()` で読む。
 - **修飾キーの badge**（PR #92）: `[overlay].show-modifier-badge` は文字列 enum（`"off"` / `"glyph"` /
-  `"action"`）で、bool ではない。TOML の裸の bool は、log を出して `"off"` に戻る（PR #96）。引用符つきの bool の綴り
-  （`"true"` / `"on"` / `"false"` など）は、parser も schema も受け付け、`"glyph"` か `"off"` に読む。`"action"` は
+  `"action"`）で、bool ではない。引用符つきの bool の綴り（`"true"` / `"on"` / `"false"` など）は、decode も schema も
+  受け付け、`"glyph"` か `"off"` に読む。`"action"` は
   `⌘ Copy` / `⇧ Right` / `⌥ Focus` / `⌘⇧ Chain` を描き、解決すると何が起きるかをユーザーが読めるようにする。`"glyph"` は
   `⌃⌥⇧⌘` だけ。
 - **枠の neon**（PR #91）: `[overlay.border]`（`effect` / `glow` / `width` / `color-cycle-seconds`）。オーバーレイが出ている
@@ -636,9 +632,7 @@ perch の API とアーキテクチャの決定に影響した外部の資料。
 ### 形式と慣習
 
 - [TOML 1.0.0 spec](https://toml.io/en/v1.0.0)
-  *(reviewed 2026-05-24)* — perch の設定は、swift-toml-edit の `Toml.parseFlat`（Sill-1、TOML 1.0 の全体）が解析する。perch の
-  `config.toml` は平らなドット区切りの section という subset を使うが、新しい `.toml` の面を限るのは共有ライブラリであって、
-  手元の parser の予算ではない。
+  *(reviewed 2026-05-24)* — config.toml の形式。解析するのは、sill の `ConfigFile` の下にある swift-toml-edit。
 - [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
   *(reviewed 2026-07-20)* — **引退した祖先** で、由来を示すためだけに残す。その `<type>(<scope>)<!>: <subject>` の形は、
   glyph の lint が拒む（慣習の節を見る）。
@@ -693,11 +687,11 @@ perch の API とアーキテクチャの決定に影響した外部の資料。
 - **[sill](https://github.com/akira-toriyama/sill)** — 共有の theming / CLI の土台。設計 →
   [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)。perch が使うもの: `Palette`（theme の
   カタログ） / `PaletteKit`（spec → `NSColor` の resolver） / `Effects`（枠の cycle） / `CLIKit`（コマンドラインの文法） /
-  `ConfigSchema`（taplo の schema） / `LogKit`（logger の `log`） / `FileWatch`（設定の hot reload） / `DaemonKit`（daemon と
+  `ConfigSchema`（config.toml の読み込み・decode・検証・schema） / `LogKit`（logger の `log`） / `FileWatch`（設定の hot reload） / `DaemonKit`（daemon と
   その CLI をつなぐ link: lock、DNC の post、status ファイル） / `ScreenCoords`（CG の座標 ⇔ AppKit の座標） /
   `Glob`（`[exclude].apps` の照合）。
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** — family で唯一の TOML 実装（`Toml` module、toml_edit の
-  Swift への移植）。perch は config.toml の解析に使う。
+  Swift への移植）。perch は sill を通して使い、直接は依存しない。
 
 **自己完結しない — 共有の候補は PR で sill に出す**: アプリの側で実装する前に、「これは 2+ のアプリで重複することになるか」と
 問う — なるなら、sill への PR を検討する（一般化のしすぎもしない。負債ゼロ ≠ 何でも共有する）。

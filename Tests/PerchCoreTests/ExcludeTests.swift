@@ -5,7 +5,7 @@ import Testing
 struct ExcludeTests {
 
     private func behavior(_ apps: String) -> BehaviorConfig {
-        PerchConfig.parse("[exclude]\napps = \(apps)\n").behavior
+        decoded("[exclude]\napps = \(apps)\n").behavior
     }
 
     @Test func aGlobMatches() {

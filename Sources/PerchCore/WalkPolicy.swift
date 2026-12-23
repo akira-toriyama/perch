@@ -22,7 +22,7 @@ public struct WalkPolicy: Sendable, Equatable {
         let size = CGFloat(behavior.effectiveMinSize(for: bundleID))
         return WalkPolicy(
             nativeRoles: Set(behavior.effectiveRoles(for: bundleID)),
-            webRoles: Set(behavior.webRoles),
+            webRoles: Set(behavior.effectiveWebRoles),
             minWidth: size,
             minHeight: size,
             requirePress: true)
@@ -38,7 +38,9 @@ public struct WalkPolicy: Sendable, Equatable {
             requirePress: false)
     }
 
+    /// An element without a role has the empty one, which an empty string in a
+    /// list of the config does not name.
     public func accepts(role: String, inWebArea: Bool) -> Bool {
-        (inWebArea ? webRoles : nativeRoles).contains(role)
+        !role.isEmpty && (inWebArea ? webRoles : nativeRoles).contains(role)
     }
 }

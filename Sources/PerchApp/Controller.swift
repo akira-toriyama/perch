@@ -47,9 +47,10 @@ final class Controller {
     /// as long as the daemon runs.
     private let configWatcher: FileWatcher
 
-    init(config: PerchConfig, configWatcher: FileWatcher) {
-        self.live = LiveConfig(file: config)
+    init(live: LiveConfig, configWatcher: FileWatcher) {
+        self.live = live
         self.configWatcher = configWatcher
+        let config = live.config
         self.source = AXUIElementSource(config: config)
         self.sound = SoundPlayer(config: config)
         self.overlay = OverlayWindow(config: config)
@@ -80,17 +81,14 @@ final class Controller {
 
     func reload(cause: String) {
         log.line("config: reloading (\(cause))")
-        // Local name avoids shadowing the `source: AXUIElementSource`
-        // stored property used later in this method.
-        let configSource = (try? String(contentsOfFile: PerchConfig.path,
-                                        encoding: .utf8)) ?? ""
-        for w in PerchConfig.loadWarnings(configSource) { log.line(w) }
-        let new = PerchConfig.load()
-        let hotkeyChanged = new.hotkey.active != config.hotkey.active
-        live = LiveConfig(file: new)
+        let hotkeyInUse = config.hotkey.active
+        guard live.reload(PerchConfig.file) else {
+            writeStatus(reason: "reload refused, \(log.path) says why")
+            return
+        }
         configChanged()
-        if hotkeyChanged {
-            hotkey?.install(combo: new.hotkey.active)
+        if config.hotkey.active != hotkeyInUse {
+            hotkey?.install(combo: config.hotkey.active)
         }
         writeStatus(reason: "reload")
     }

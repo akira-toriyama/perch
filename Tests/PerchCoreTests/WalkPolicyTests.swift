@@ -3,7 +3,7 @@ import Testing
 
 struct WalkPolicyTests {
 
-    private let config = PerchConfig.parse("""
+    private let config = decoded("""
         [behavior]
         roles = ["Button", "Link"]
         min-size = 6
@@ -39,6 +39,15 @@ struct WalkPolicyTests {
         #expect(policy.accepts(role: "Button", inWebArea: false))
         #expect(!policy.accepts(role: "Button", inWebArea: true))
         #expect(policy.accepts(role: "Link", inWebArea: true))
+    }
+
+    /// An element without a role has the empty one.
+    @Test func anEmptyStringInTheListNamesNoRole() {
+        let behavior = decoded("[behavior]\nroles = [\"Button\", \"\"]").behavior
+        let policy = WalkPolicy.hints(behavior, for: "com.example.other")
+        #expect(policy.accepts(role: "Button", inWebArea: true))
+        #expect(!policy.accepts(role: "", inWebArea: false))
+        #expect(!policy.accepts(role: "", inWebArea: true))
     }
 
     @Test func regionalModeLabelsContainersEverywhere() {

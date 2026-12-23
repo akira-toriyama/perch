@@ -21,7 +21,7 @@ final class ConfigSchemaDriftTests: XCTestCase {
         let url = repoRoot.appendingPathComponent("config.schema.json")
         let committed = try String(contentsOf: url, encoding: .utf8)
         XCTAssertEqual(
-            committed, PerchConfig.jsonSchema,
+            committed, PerchConfig.file.spec.jsonSchema(),
             "config.schema.json is stale — run "
                 + "`perch config --emit-schema > config.schema.json` and commit.")
     }

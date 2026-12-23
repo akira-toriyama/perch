@@ -3,8 +3,8 @@ import XCTest
 
 final class ConfigTests: XCTestCase {
 
-    func testDefaultsWhenFileMissing() {
-        let cfg = PerchConfig.parse("")
+    func testDefaultsWhenNothingIsSet() {
+        let cfg = decoded("")
         XCTAssertEqual(cfg.hotkey.active, PerchConfig.defaultHotkey)
         XCTAssertEqual(cfg.hotkey.cancel, PerchConfig.defaultCancelKey)
         XCTAssertEqual(cfg.labels.alphabet, PerchConfig.defaultAlphabet)
@@ -19,10 +19,10 @@ final class ConfigTests: XCTestCase {
         [hotkey]
         cancel = "q"
         """
-        XCTAssertEqual(PerchConfig.parse(src).hotkey.cancel, "q")
+        XCTAssertEqual(decoded(src).hotkey.cancel, "q")
         // Empty / whitespace falls back to default.
         XCTAssertEqual(
-            PerchConfig.parse("[hotkey]\ncancel = \"  \"").hotkey.cancel,
+            decoded("[hotkey]\ncancel = \"  \"").hotkey.cancel,
             PerchConfig.defaultCancelKey)
     }
 
@@ -37,29 +37,29 @@ final class ConfigTests: XCTestCase {
         XCTAssertNil(HotkeyCombo.parse("frob+j"))
     }
 
-    /// Out-of-range values clamp instead of erroring — same "typo
-    /// can't break the daemon" policy stroke / facet enforce.
+    /// A number out of range stops at the nearest bound; other values that a
+    /// key cannot hold keep the default.
     func testValuesClampInsteadOfReject() {
         let src = """
         [overlay]
         font-size = 999
         accent = "not-a-color"
         """
-        let cfg = PerchConfig.parse(src)
+        let cfg = decoded(src)
         XCTAssertEqual(cfg.overlay.fontSize, 32)         // clamped to max
         XCTAssertEqual(cfg.overlay.accent, "system")     // bad → default
     }
 
     func testAccentParsing() {
         XCTAssertEqual(
-            PerchConfig.parse("[overlay]\naccent = \"#3b82f6\"")
+            decoded("[overlay]\naccent = \"#3b82f6\"")
                 .overlay.accent, "#3b82f6")
         // Case-insensitive + system alias.
         XCTAssertEqual(
-            PerchConfig.parse("[overlay]\naccent = \"System\"")
+            decoded("[overlay]\naccent = \"System\"")
                 .overlay.accent, "system")
         XCTAssertEqual(
-            PerchConfig.parse("[overlay]\naccent = \"accent\"")
+            decoded("[overlay]\naccent = \"accent\"")
                 .overlay.accent, "system")
     }
 
@@ -69,7 +69,7 @@ final class ConfigTests: XCTestCase {
         [labels]
         alphabet = "aaa BCB-12"
         """
-        let cfg = PerchConfig.parse(src)
+        let cfg = decoded(src)
         XCTAssertEqual(cfg.labels.alphabet, "abc")
     }
 
@@ -81,7 +81,7 @@ final class ConfigTests: XCTestCase {
         [exclude]
         apps = ["com.evil.app"]
         """
-        let cfg = PerchConfig.parse(src)
+        let cfg = decoded(src)
         XCTAssertEqual(cfg.behavior.roles, ["Button", "Link"])
         XCTAssertEqual(cfg.behavior.excludeApps, ["com.evil.app"])
     }
@@ -105,7 +105,7 @@ final class ConfigTests: XCTestCase {
             "shift+frob+j",    // mid-position unknown modifier → nil
         ]
         for s in bads {
-            let cfg = PerchConfig.parse("[hotkey]\nactive = \"\(s)\"")
+            let cfg = decoded("[hotkey]\nactive = \"\(s)\"")
             XCTAssertEqual(
                 cfg.hotkey.active, PerchConfig.defaultHotkey,
                 "expected default for invalid hotkey \"\(s)\"")
@@ -116,11 +116,11 @@ final class ConfigTests: XCTestCase {
     /// range (8..32) rather than rendering as text-the-size-of-a-
     /// pixel-or-the-screen.
     func testFontSizeClampsBothEnds() {
-        let lo = PerchConfig.parse("[overlay]\nfont-size = -10")
+        let lo = decoded("[overlay]\nfont-size = -10")
         XCTAssertEqual(lo.overlay.fontSize, 8)
-        let hi = PerchConfig.parse("[overlay]\nfont-size = 9999")
+        let hi = decoded("[overlay]\nfont-size = 9999")
         XCTAssertEqual(hi.overlay.fontSize, 32)
-        let zero = PerchConfig.parse("[overlay]\nfont-size = 0")
+        let zero = decoded("[overlay]\nfont-size = 0")
         XCTAssertEqual(zero.overlay.fontSize, 8)
     }
 
@@ -128,9 +128,9 @@ final class ConfigTests: XCTestCase {
     /// An unconfigured alphabet must never produce zero labels —
     /// that would silently disable hint mode.
     func testEmptyAlphabetFallsBackToDefault() {
-        let cfg = PerchConfig.parse("[labels]\nalphabet = \"\"")
+        let cfg = decoded("[labels]\nalphabet = \"\"")
         XCTAssertEqual(cfg.labels.alphabet, PerchConfig.defaultAlphabet)
-        let ws = PerchConfig.parse("[labels]\nalphabet = \"   \"")
+        let ws = decoded("[labels]\nalphabet = \"   \"")
         XCTAssertEqual(ws.labels.alphabet, PerchConfig.defaultAlphabet)
     }
 
@@ -138,14 +138,12 @@ final class ConfigTests: XCTestCase {
     /// should default to true (the more useful behaviour) rather
     /// than silently flip to false.
     func testPrioritiseCenterDefaultsTrue() {
-        let cfg = PerchConfig.parse("")
+        let cfg = decoded("")
         XCTAssertTrue(cfg.labels.prioritiseCenter)
     }
 
-    /// Section re-open is part of the TOML 1.0 grammar (`[a]` …
-    /// `[b]` … `[a]` is a single `[a]` section). Our subset
-    /// parser should honour it so a user's config that re-opens
-    /// `[hotkey]` (e.g. to override one key per environment) works.
+    /// TOML does not allow a table to be opened twice, but the parser does, and
+    /// the keys of both parts count.
     func testReopenedSectionMergesKeys() {
         let src = """
         [hotkey]
@@ -155,7 +153,7 @@ final class ConfigTests: XCTestCase {
         [hotkey]
         cancel = "q"
         """
-        let cfg = PerchConfig.parse(src)
+        let cfg = decoded(src)
         XCTAssertEqual(cfg.hotkey.active,
                        HotkeyCombo(modifiers: .ctrl, key: "space"))
         XCTAssertEqual(cfg.hotkey.cancel, "q")
@@ -181,7 +179,7 @@ final class ConfigTests: XCTestCase {
         roles = ["Button", "MenuItem"]
         auto-click-on-unique = false
         """
-        let cfg = PerchConfig.parse(src)
+        let cfg = decoded(src)
         XCTAssertEqual(cfg.behavior.roles, ["Button", "Link"])
         XCTAssertEqual(cfg.behavior.minSize, 6)
         XCTAssertTrue(cfg.behavior.autoClickOnUnique)
@@ -217,7 +215,7 @@ final class ConfigTests: XCTestCase {
         [behavior."com.microsoft.Word"]
         auto-click-on-unique = false
         """
-        let cfg = PerchConfig.parse(src)
+        let cfg = decoded(src)
 
         // Chrome: min-size overridden, roles + auto-click inherited.
         XCTAssertEqual(cfg.behavior.effectiveMinSize(for: "com.google.Chrome"), 20)
@@ -251,7 +249,7 @@ final class ConfigTests: XCTestCase {
         min-size = -50
         not-a-real-key = true
         """
-        let cfg = PerchConfig.parse(src)
+        let cfg = decoded(src)
         let o = cfg.behavior.perApp["com.foo.Bar"]
         XCTAssertEqual(o?.minSize, 0)
     }
@@ -263,7 +261,7 @@ final class ConfigTests: XCTestCase {
         let src = """
         [behavior."com.foo.Bar"]
         """
-        let cfg = PerchConfig.parse(src)
+        let cfg = decoded(src)
         XCTAssertTrue(cfg.behavior.perApp.isEmpty)
     }
 
@@ -271,11 +269,11 @@ final class ConfigTests: XCTestCase {
     /// frame floor that `AXUIElementSource.enumerateRegions()` reads
     /// at walk time. Defaults to 200×100; explicit values override.
     func testRegionalMinSizeKnobsParse() {
-        let cfg = PerchConfig.parse("")
+        let cfg = decoded("")
         XCTAssertEqual(cfg.regional.minWidth, 200)
         XCTAssertEqual(cfg.regional.minHeight, 100)
 
-        let custom = PerchConfig.parse("""
+        let custom = decoded("""
         [regional]
         min-width = 320
         min-height = 180
@@ -287,7 +285,7 @@ final class ConfigTests: XCTestCase {
     /// Negative values clamp to 0 (typo-tolerance); the unset axis
     /// stays at its default — keys are independent.
     func testRegionalMinSizeClampsAndIndependent() {
-        let cfg = PerchConfig.parse("""
+        let cfg = decoded("""
         [regional]
         min-width = -50
         """)
@@ -305,7 +303,7 @@ final class ConfigTests: XCTestCase {
         close = ["shut", "quit", "kill"]
         delete = ["remove", "trash", "rm"]
         """
-        let cfg = PerchConfig.parse(src)
+        let cfg = decoded(src)
         XCTAssertEqual(cfg.search.synonyms["close"],
                        ["shut", "quit", "kill"])
         XCTAssertEqual(cfg.search.synonyms["delete"],
@@ -321,7 +319,7 @@ final class ConfigTests: XCTestCase {
         empty = []
         wrong = "string-not-array"
         """
-        let cfg = PerchConfig.parse(src)
+        let cfg = decoded(src)
         XCTAssertEqual(cfg.search.synonyms.keys.sorted(), ["ok"])
         XCTAssertEqual(cfg.search.synonyms["ok"], ["alright"])
     }
@@ -330,7 +328,7 @@ final class ConfigTests: XCTestCase {
     /// ranker stays in pure-fuzzy mode (no behaviour change for
     /// users who haven't opted in).
     func testSearchSynonymsDefaultsEmpty() {
-        XCTAssertTrue(PerchConfig.parse("").search.synonyms.isEmpty)
+        XCTAssertTrue(decoded("").search.synonyms.isEmpty)
     }
 
     /// Hotkey combos can include multiple modifiers, in any order,
@@ -353,45 +351,12 @@ final class ConfigTests: XCTestCase {
             HotkeyCombo(modifiers: [], key: "space"))
     }
 
-    //
-    // The knob is `color-cycle-seconds` (seconds in config AND runtime — no
-    // ms↔s bridge). The retired `color-cycle-ms` (integer ms) is still
-    // accepted as a deprecated alias, migrated ÷1000.
-
-    func testColorCycleSecondsParses() {
-        // In-range value flows straight through (seconds == seconds).
-        XCTAssertEqual(
-            PerchConfig.parse("[overlay.border]\ncolor-cycle-seconds = 5")
-                .border.cycleSeconds, 5.0)
-        // 0 is valid (locks the color).
-        XCTAssertEqual(
-            PerchConfig.parse("[overlay.border]\ncolor-cycle-seconds = 0")
-                .border.cycleSeconds, 0.0)
-        // Out of 0..120 → falls back to the 3.0 default.
-        XCTAssertEqual(
-            PerchConfig.parse("[overlay.border]\ncolor-cycle-seconds = 999")
-                .border.cycleSeconds, 3.0)
-    }
-
-    func testColorCycleMsLegacyMigratesToSeconds() {
-        // Deprecated integer-ms alias: migrated ÷1000 when the new key is absent.
-        XCTAssertEqual(
-            PerchConfig.parse("[overlay.border]\ncolor-cycle-ms = 5000")
-                .border.cycleSeconds, 5.0)
-        // Out of the legacy 0..120000 ms range → 3.0 default (byte-identical to
-        // the retired msToSecondsFallback builder).
-        XCTAssertEqual(
-            PerchConfig.parse("[overlay.border]\ncolor-cycle-ms = 200000")
-                .border.cycleSeconds, 3.0)
-    }
-
-    func testColorCycleSecondsWinsOverLegacyMs() {
-        // Both present → the canonical seconds key wins; the legacy ms is ignored.
-        XCTAssertEqual(
-            PerchConfig.parse("""
-            [overlay.border]
-            color-cycle-seconds = 7
-            color-cycle-ms = 5000
-            """).border.cycleSeconds, 7.0)
+    /// A number out of range stops at the nearest bound, and 0 locks the color.
+    func testColorCycleSeconds() {
+        for (written, used) in [("5", 5.0), ("0", 0), ("999", 120), ("-1", 0)] {
+            XCTAssertEqual(
+                decoded("[overlay.border]\ncolor-cycle-seconds = \(written)")
+                    .border.cycleSeconds, used)
+        }
     }
 }

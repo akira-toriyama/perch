@@ -36,7 +36,7 @@ import Vision
 public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
 
     // Whole config snapshot. Used as the source-of-truth for both
-    // the global `[behavior]` knobs (via `config.behavior.roles` / `config.behavior.webRoles`
+    // the global `[behavior]` knobs (via `config.behavior.roles` / `config.behavior.effectiveWebRoles`
     // / `config.behavior.minSize` / `config.behavior.excludes`) and per-app override
     // resolution at enumerate-time (`config.effectiveX(for:)`).
     //

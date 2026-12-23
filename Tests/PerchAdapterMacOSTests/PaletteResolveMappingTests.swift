@@ -29,7 +29,7 @@ final class PaletteResolveMappingTests: XCTestCase {
     }
 
     func testNamedThemeRolesMatchSillResolve() {
-        let cfg = PerchConfig.parse("[overlay]\ntheme = \"dracula\"")
+        let cfg = decoded("[overlay]\ntheme = \"dracula\"")
         let palette = ResolvedPalette.overlay(cfg.overlay)
         let sill = resolve(perchThemeSpec("dracula"))
         assertSameColor(palette.primary, sill.primary, "primary")
@@ -41,7 +41,7 @@ final class PaletteResolveMappingTests: XCTestCase {
     /// perch's `system` theme follows the accent of macOS, and its pill is dark
     /// with white text in either appearance.
     func testSystemThemeResolvesAccentToControlAccent() {
-        let cfg = PerchConfig.parse("[overlay]\ntheme = \"system\"")
+        let cfg = decoded("[overlay]\ntheme = \"system\"")
         let palette = ResolvedPalette.overlay(cfg.overlay)
         assertSameColor(palette.primary, .controlAccentColor,
                         "system theme accent ↦ controlAccentColor (sentinel)")
@@ -50,7 +50,7 @@ final class PaletteResolveMappingTests: XCTestCase {
     }
 
     func testAccentOverrideWinsOverThemeAccent() {
-        let cfg = PerchConfig.parse(
+        let cfg = decoded(
             "[overlay]\ntheme = \"dracula\"\naccent = \"#ff00ff\"")
         let palette = ResolvedPalette.overlay(cfg.overlay)
         assertSameColor(palette.primary, NSColor(hex: 0xFF00FF),
@@ -61,7 +61,7 @@ final class PaletteResolveMappingTests: XCTestCase {
 
     /// `accent = "system"` (the default) means "no override".
     func testAccentSystemKeepsThemeAccent() {
-        let cfg = PerchConfig.parse(
+        let cfg = decoded(
             "[overlay]\ntheme = \"dracula\"\naccent = \"system\"")
         let palette = ResolvedPalette.overlay(cfg.overlay)
         assertSameColor(palette.primary, resolve(perchThemeSpec("dracula")).primary,
@@ -73,7 +73,7 @@ final class PaletteResolveMappingTests: XCTestCase {
     func testEveryThemeHasATranslucentPill() {
         for name in canonicalThemeNames {
             let palette = ResolvedPalette.overlay(
-                PerchConfig.parse("[overlay]\ntheme = \"\(name)\"").overlay)
+                decoded("[overlay]\ntheme = \"\(name)\"").overlay)
             XCTAssertNotNil(palette.background, name)
             XCTAssertEqual(
                 Double(palette.backgroundAlpha ?? 0), perchThemeSpec(name).backgroundAlpha ?? 0.30,
@@ -85,7 +85,7 @@ final class PaletteResolveMappingTests: XCTestCase {
     func testLabelsAreSemiboldInEveryFont() {
         for name in canonicalThemeNames {
             let font = ResolvedPalette.overlay(
-                PerchConfig.parse("[overlay]\ntheme = \"\(name)\"").overlay).labelFont(size: 20)
+                decoded("[overlay]\ntheme = \"\(name)\"").overlay).labelFont(size: 20)
             XCTAssertEqual(font.pointSize, 20, name)
             let traits = font.fontDescriptor.object(forKey: .traits) as? [NSFontDescriptor.TraitKey: Any]
             let weight = traits?[.weight] as? Double ?? 0

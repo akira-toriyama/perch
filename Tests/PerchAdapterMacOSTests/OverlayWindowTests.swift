@@ -19,7 +19,7 @@ struct OverlayWindowTests {
             [hint], placement: .elementTopLeft, bundleID: bundleID, badgeVerb: { _ in "" })
     }
 
-    private static let random = PerchConfig.parse("""
+    private static let random = decoded("""
         [overlay.effect]
         appear = "random"
 
@@ -79,7 +79,7 @@ struct OverlayWindowTests {
 
     /// The pill that has the same label in the next activation is at rest.
     @Test func theRestOfAMatchDoesNotReachTheNextActivation() throws {
-        let overlay = OverlayWindow(config: PerchConfig.parse("""
+        let overlay = OverlayWindow(config: decoded("""
             [overlay.effect]
             appear = "off"
             match = "drop"
@@ -94,7 +94,7 @@ struct OverlayWindowTests {
     }
 
     @Test func withoutAnimationsAMissEndsAtOnce() {
-        let overlay = OverlayWindow(config: PerchConfig.parse("[overlay]\nanim-enabled = false"))
+        let overlay = OverlayWindow(config: decoded("[overlay]\nanim-enabled = false"))
         var ended = false
         show(overlay)
         overlay.playMiss { ended = true }

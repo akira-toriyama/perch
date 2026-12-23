@@ -33,7 +33,7 @@ struct HintModeTests {
     }
 
     @Test func theChordWaitEndsWithItsMode() async throws {
-        let config = PerchConfig.parse("""
+        let config = decoded("""
             [chord]
             leader = ","
             timeout-ms = 50
@@ -56,7 +56,7 @@ struct HintModeTests {
     }
 
     @Test func aMatchEffectDoesNotHideTheNextActivation() async throws {
-        let config = PerchConfig.parse("""
+        let config = decoded("""
             [overlay.effect]
             match = "fade"
             """)

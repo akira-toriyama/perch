@@ -24,7 +24,7 @@ struct OverlaySceneTests {
         _ toml: String = "", _ hints: [Hint]? = nil,
         placement: PillPlacement = .elementTopLeft, now: Double = 0
     ) -> OverlayScene {
-        let config = PerchConfig.parse(toml).rolledForActivation()
+        let config = decoded(toml).rolledForActivation()
         return OverlayScene(
             hints ?? self.hints, look: OverlayLook(config),
             effects: OverlayEffects(config, bundleID: nil), placement: placement, now: now)
@@ -279,7 +279,7 @@ struct OverlaySceneTests {
     @Test func aReloadDrawsWhatIsUpAndDoesNotBringItUpAgain() {
         var scene = scene()
         scene.narrow(to: Array(hints.prefix(2)), typed: "a", now: 1)
-        let config = PerchConfig.parse("""
+        let config = decoded("""
             [overlay]
             font-size = 30
             [overlay.effect]
@@ -295,7 +295,7 @@ struct OverlaySceneTests {
     @Test func aReloadDuringTheLastEffectChangesNothing() {
         var scene = scene()
         scene.miss(now: 1)
-        let config = PerchConfig.parse("[overlay]\nfont-size = 30")
+        let config = decoded("[overlay]\nfont-size = 30")
         scene.restyle(OverlayLook(config), OverlayEffects(config, bundleID: nil), now: 1.1)
         #expect(scene.look.style.fontSize == 15 && scene.pills(at: 1.1)[0].state == .miss)
     }

@@ -1,0 +1,27 @@
+# Every number over its maximum, where there is one.
+[overlay]
+font-size = 999
+
+[overlay.themes.mine]
+pill-bg-alpha = 3
+
+[overlay.effect]
+duration-scale = 50
+
+[overlay.border]
+width = 99
+color-cycle-seconds = 999
+
+[overlay.sound]
+volume = 11
+
+[grid]
+cols = 33
+rows = 100
+recursive-cols = 64
+recursive-rows = 64
+max-depth = 11
+nest-min-size = 5000
+
+[chord]
+timeout-ms = 60000

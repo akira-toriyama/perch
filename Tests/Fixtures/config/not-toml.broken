@@ -1,0 +1,10 @@
+# `[overlay` has no closing bracket. The name of this file keeps it away from
+# taplo, which would refuse it too.
+[labels]
+alphabet = "asdf"
+
+[overlay
+font-size = 20
+
+[grid]
+cols = 16

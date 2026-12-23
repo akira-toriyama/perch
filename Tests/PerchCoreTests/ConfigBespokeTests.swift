@@ -1,16 +1,16 @@
 import Testing
 @testable import PerchCore
 
-/// The decode branches `configSpec` does not drive on its own: the fallbacks
-/// between keys, the per-app resolvers, the warnings a parse leaves in the
-/// log, and the `parse` grammar of perch's own enums.
+/// What `configSpec` adds to the rules of sill: the text with a grammar of its
+/// own, the fallbacks between keys, the tables whose names the user picks, and
+/// the per-app resolvers.
 @Suite struct ConfigBespokeTests {
 
-    /// Parse `source`, returning the config and every warning it logged.
-    private func parse(_ source: String) -> (config: PerchConfig, warnings: [String]) {
-        var warnings: [String] = []
-        let config = PerchConfig.parse(source, warn: { warnings.append($0) })
-        return (config, warnings)
+    /// The config of `source`, and every line the log gets about it.
+    private func parse(_ source: String) throws -> (config: PerchConfig, log: [String]) {
+        let load = PerchConfig.file.load(text: source)
+        let config = try #require(load.root)
+        return (config, load.messages + config.notes)
     }
 
     // MARK: - [overlay].show-modifier-badge
@@ -19,35 +19,61 @@ import Testing
         ("off", ModifierBadgeStyle.off), ("glyph", .glyph), ("action", .action),
         ("true", .glyph), ("yes", .glyph), ("on", .glyph), ("1", .glyph),
         ("false", .off), ("no", .off), ("0", .off),
-        (" Action ", .action), ("TRUE", .glyph),
-        ("bogus", .off), ("", .off),
+        (" Action ", .action), ("TRUE", .glyph), ("ON", .glyph),
     ])
-    func badgeStringDecodes(_ raw: String, _ want: ModifierBadgeStyle) {
-        let (config, warnings) = parse("[overlay]\nshow-modifier-badge = \"\(raw)\"")
+    func aBadgeSpellingThatWorksIsValid(_ raw: String, _ want: ModifierBadgeStyle) throws {
+        let (config, log) = try parse("[overlay]\nshow-modifier-badge = \"\(raw)\"")
         #expect(config.overlay.modifierBadge == want)
-        #expect(warnings == [])
+        #expect(log == [])
     }
 
-    @Test(arguments: ["true", "false"])
-    func badgeBareBoolFallsBackToOffWithAWarning(_ literal: String) {
-        let (config, warnings) = parse("[overlay]\nshow-modifier-badge = \(literal)")
+    @Test(arguments: ["\"bogus\"", "\"\"", "true", "1"])
+    func anyOtherBadgeIsOffAndReported(_ literal: String) throws {
+        let (config, log) = try parse("[overlay]\nshow-modifier-badge = \(literal)")
         #expect(config.overlay.modifierBadge == .off)
-        #expect(warnings.count == 1)
-        #expect(warnings.first?.contains("show-modifier-badge") == true)
+        #expect(log.count == 1)
+        #expect(log.first?.contains("overlay.show-modifier-badge") == true, "\(log)")
     }
 
-    /// The schema's domain and the decode come from one list, so a spelling
-    /// the daemon loads is never a `config --validate` error.
-    @Test func everyBadgeSpellingTheDecodeTakesValidates() throws {
-        for raw in ["off", "glyph", "action",
-                    "true", "yes", "on", "1", "false", "no", "0"] {
-            #expect(ModifierBadgeStyle.parse(raw) != nil, "\(raw)")
-            #expect(try PerchConfig.validate(
-                "[overlay]\nshow-modifier-badge = \"\(raw)\"") == [], "\(raw)")
-        }
-        for raw in ModifierBadgeStyle.acceptedSpellings {
-            #expect(ModifierBadgeStyle.parse(raw) != nil, "\(raw)")
-        }
+    // MARK: - text that perch reads by a rule of its own
+
+    /// What the daemon takes, `config --validate` takes: capitals, spaces around
+    /// a name, and the other spellings of a color.
+    @Test(arguments: [
+        ("[hotkey]\nactive = \"Cmd+Alt+J\"", "[hotkey]\nactive = \"alt+cmd+j\""),
+        ("[hotkey]\ncancel = \" Q \"", "[hotkey]\ncancel = \"q\""),
+        ("[labels]\nalphabet = \"aaa BCB-12\"", "[labels]\nalphabet = \"abc\""),
+        ("[overlay]\ntheme = \" Dracula \"", "[overlay]\ntheme = \"dracula\""),
+        ("[overlay]\naccent = \" Accent \"", ""),
+        ("[overlay]\naccent = \" #3B82F6 \"", "[overlay]\naccent = \"#3b82f6\""),
+        ("[overlay]\npill-shape = \" Tag \"", "[overlay]\npill-shape = \"tag\""),
+        ("[overlay]\npeek-key = \" TAB \"", "[overlay]\npeek-key = \"tab\""),
+        ("[overlay.effect]\nintensity = \"Bold\"", "[overlay.effect]\nintensity = \"bold\""),
+        ("[overlay.themes.Mine]\nfont = \" Menu \"", "[overlay.themes.mine]\nfont = \"menu\""),
+        ("[overlay.themes.mine]\naccent = \" RED \"",
+         "[overlay.themes.mine]\naccent = \"#ff0000\""),
+        ("[chord]\nleader = \" Xy \"", "[chord]\nleader = \"x\""),
+    ])
+    func aSpellingThatWorksIsValid(_ written: String, _ means: String) throws {
+        let (config, log) = try parse(written)
+        #expect(log == [])
+        #expect(try parse(means).config == config)
+    }
+
+    @Test(arguments: [
+        ("[hotkey]\nactive = \"frob+j\"", "joined with `+`"),
+        ("[hotkey]\ncancel = \"  \"", "write the name of a key"),
+        ("[labels]\nalphabet = \"12-3\"", "it has no letters"),
+        ("[overlay]\ntheme = \"no-such-theme\"", "no built-in theme or [overlay.themes.<name>] palette"),
+        ("[overlay]\ntheme = \"dracul\"", "dracula"),
+        ("[overlay]\naccent = \"not-a-color\"", "#rrggbb"),
+        ("[overlay]\ncolour = \"red\"", "colour"),
+    ])
+    func whatNoRuleReadsIsReportedAndLeavesTheDefault(_ source: String, _ says: String) throws {
+        let (config, log) = try parse(source)
+        #expect(config == .default)
+        #expect(log.count == 1)
+        #expect(log.first?.contains(says) == true, "\(log)")
     }
 
     // MARK: - [behavior].roles / [behavior.web].roles
@@ -56,11 +82,11 @@ import Testing
         // neither key: the built-in list for both
         ("", PerchConfig.defaultRoles, PerchConfig.defaultRoles),
         // web unset: inherits the global list
-        ("[behavior]\nroles = [\"Button\", \"\"]", ["Button"], ["Button"]),
+        ("[behavior]\nroles = [\"Button\"]", ["Button"], ["Button"]),
         // the web section exists without the key: still inherits
         ("[behavior]\nroles = [\"Button\"]\n[behavior.web]", ["Button"], ["Button"]),
         // web set: its own list, whichever section comes first
-        ("[behavior.web]\nroles = [\"Link\", \"\"]\n[behavior]\nroles = [\"Button\"]",
+        ("[behavior.web]\nroles = [\"Link\"]\n[behavior]\nroles = [\"Button\"]",
          ["Button"], ["Link"]),
         // web set, global not: only web changes
         ("[behavior.web]\nroles = [\"Link\"]", PerchConfig.defaultRoles, ["Link"]),
@@ -71,9 +97,9 @@ import Testing
          PerchConfig.defaultRoles, PerchConfig.defaultRoles),
     ])
     func rolesDecode(_ source: String, _ roles: [String], _ webRoles: [String]) {
-        let behavior = parse(source).config.behavior
+        let behavior = decoded(source).behavior
         #expect(behavior.roles == roles)
-        #expect(behavior.webRoles == webRoles)
+        #expect(behavior.effectiveWebRoles == webRoles)
     }
 
     // MARK: - per-app effect resolvers
@@ -107,7 +133,7 @@ import Testing
         _ bundleID: String?, _ appear: AppearEffect, _ match: MatchEffect,
         _ unmatch: UnmatchEffect, _ narrow: MatchEffect
     ) {
-        let behavior = parse(Self.perAppEffects).config.behavior
+        let behavior = decoded(Self.perAppEffects).behavior
         #expect(behavior.effectiveAppearEffect(for: bundleID, fallback: .bloom) == appear)
         #expect(behavior.effectiveMatchEffect(for: bundleID, fallback: .fade) == match)
         #expect(behavior.effectiveUnmatchEffect(for: bundleID, fallback: .vibrate) == unmatch)
@@ -119,12 +145,12 @@ import Testing
     /// The two particle kinds draw as `fade`; the config keeps what the user
     /// wrote and says so once.
     @Test(arguments: MatchEffect.allCases)
-    func narrowWarnsOnlyOnTheParticleKinds(_ kind: MatchEffect) {
-        let (config, warnings) = parse("[overlay.effect]\nnarrow = \"\(kind.rawValue)\"")
+    func narrowHasANoteOnlyForTheParticleKinds(_ kind: MatchEffect) throws {
+        let (config, log) = try parse("[overlay.effect]\nnarrow = \"\(kind.rawValue)\"")
         #expect(config.effect.narrow == kind)
         let downgrades = kind == .fireworks || kind == .confetti
-        #expect(warnings.count == (downgrades ? 1 : 0))
-        #expect(warnings.allSatisfy {
+        #expect(log.count == (downgrades ? 1 : 0))
+        #expect(log.allSatisfy {
             $0.contains("\"\(kind.rawValue)\"") && $0.contains("\"fade\"")
         })
     }
@@ -136,48 +162,36 @@ import Testing
         ("\"\"", ""), ("\"   \"", ""), ("5", ""),
     ])
     func leaderIsTheFirstCharacter(_ literal: String, _ want: String) {
-        #expect(parse("[chord]\nleader = \(literal)").config.chord.leader == want)
+        #expect(decoded("[chord]\nleader = \(literal)").chord.leader == want)
     }
 
-    // MARK: - retired keys and shadowed names warn
+    // MARK: - tables whose names the user picks
 
+    @Test func aPaletteCannotTakeTheNameOfABuiltInTheme() throws {
+        let (config, log) = try parse("[overlay.themes.Dracula]\naccent = \"#ff8800\"")
+        #expect(config == .default)
+        #expect(log.count == 1)
+        #expect(log.first?.contains("a built-in theme has this name") == true, "\(log)")
+    }
+
+    /// `[overlay].theme` finds a palette wherever the two stand in the file.
     @Test(arguments: [
-        ("[overlay.border]\ncolor-cycle-ms = 5000", "5000ms → 5.0s"),
-        ("[overlay.border]\ncolor-cycle-ms = 200000", "200000ms → 3.0s"),
-        ("[overlay.border]\ncolor-cycle-ms = 5000\ncolor-cycle-seconds = 7",
-         "color-cycle-seconds takes precedence"),
-        ("[overlay.theme.mine]\naccent = \"#ff8800\"", "[overlay.themes.mine]"),
-        ("[overlay.themes.dracula]\naccent = \"#ff8800\"", "shadows a built-in"),
+        "[overlay]\ntheme = \"mine\"\n[overlay.themes.mine]",
+        "[overlay.themes.mine]\n[overlay]\ntheme = \"mine\"",
     ])
-    func retiredOrShadowedConfigWarnsOnce(_ source: String, _ says: String) {
-        let (config, warnings) = parse(source)
-        #expect(config.overlay.customPalettes.isEmpty)
-        #expect(warnings.count == 1)
-        #expect(warnings.first?.contains(says) == true, "\(warnings)")
+    func thePlaceOfAPaletteDoesNotMatter(_ source: String) throws {
+        let (config, log) = try parse(source)
+        #expect(config.overlay.customThemeName == "mine")
+        #expect(log == [])
     }
 
-    // MARK: - enum grammar
-
-    /// Every enum key takes its case names trimmed and case-insensitive, and
-    /// nothing else.
-    private func expectGrammar<E: CaseIterable & RawRepresentable & Equatable>(
-        _ parse: (String) -> E?
-    ) where E.RawValue == String {
-        for value in E.allCases {
-            #expect(parse(value.rawValue) == value)
-            #expect(parse("  \(value.rawValue.uppercased()) ") == value)
-        }
-        for bad in ["", "none", "bogus", "slide left"] {
-            #expect(parse(bad) == nil, "\(E.self) \(bad)")
-        }
-    }
-
-    @Test func enumsParseTheirCaseNames() {
-        expectGrammar(PillShape.parse)
-        expectGrammar(MatchEffect.parse)
-        expectGrammar(UnmatchEffect.parse)
-        expectGrammar(AppearEffect.parse)
-        expectGrammar(BorderEffect.parse)
-        expectGrammar(ModifierBadgeStyle.parse)
+    @Test func aSynonymIsNeitherEmptyNorTheWordItself() throws {
+        let (config, log) = try parse("""
+            [search.synonyms]
+            Close = ["Shut", "close", ""]
+            quit = ["quit"]
+            """)
+        #expect(config.search.synonyms == ["close": ["shut"]])
+        #expect(log == [])
     }
 }

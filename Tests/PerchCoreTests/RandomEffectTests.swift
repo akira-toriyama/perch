@@ -24,7 +24,7 @@ struct RandomEffectTests {
         expectRolls(BorderEffect.self)
     }
 
-    private let config = PerchConfig.parse("""
+    private let config = decoded("""
         [overlay.effect]
         appear = "random"
         match = "random"

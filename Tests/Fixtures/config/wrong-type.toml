@@ -1,0 +1,86 @@
+# Every key with a value of another type.
+[hotkey]
+active = 1
+cancel = true
+
+[labels]
+alphabet = ["a", "b"]
+prioritise-center = "yes"
+
+[overlay]
+theme = 3
+accent = false
+pill-shape = 1
+font-size = "big"
+blur-enabled = "no"
+anim-enabled = 0
+shortcut-badge = "yes"
+peek-key = 9
+show-modifier-badge = true
+
+[overlay.themes.mine]
+pill-bg = 1
+accent = 2
+text = 3
+miss = 4
+pill-bg-alpha = "high"
+font = true
+
+[overlay.effect]
+appear = 1
+match = 2
+unmatch = 3
+narrow = 4
+intensity = 5
+duration-scale = "slow"
+
+[overlay.border]
+effect = true
+glow = "on"
+width = "thin"
+color-cycle-seconds = "fast"
+
+[overlay.sound]
+match = 1
+unmatch = 2
+activate = 3
+volume = "loud"
+
+[exclude]
+apps = "com.evil.app"
+
+[behavior]
+auto-click-on-unique = "yes"
+roles = "Button"
+min-size = "small"
+
+[behavior.web]
+roles = 3
+
+[behavior."com.google.Chrome"]
+roles = "Button"
+min-size = "small"
+auto-click-on-unique = 1
+appear-effect = 1
+match-effect = 2
+unmatch-effect = 3
+narrow-effect = 4
+
+[regional]
+min-width = "wide"
+min-height = "tall"
+
+[grid]
+cols = 12.5
+rows = "8"
+recursive-cols = 3.5
+recursive-rows = "3"
+max-depth = 2.5
+nest-min-size = "100"
+
+[chord]
+leader = 5
+timeout-ms = "600"
+
+[search.synonyms]
+close = "shut"
