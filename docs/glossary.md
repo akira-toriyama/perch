@@ -95,8 +95,9 @@ tests.
 - **Don't call it:** mock adapter, fake adapter
 
 ### UIElementSource (port)
-The **single seam** between Core and Adapter (the hexagonal port). Controller
-sees only `UIElementSource`. A new enumeration strategy (Electron AX /
+The **single seam** between Core and Adapter (the hexagonal port). `Controller`
+holds the real conformer, `AXUIElementSource`, directly, and only the tests use
+the synthetic one. A new enumeration strategy (Electron AX /
 CGWindowList fallback, …) is added as a new conformer — never an `#if` inside
 Core.
 - Definition: [`Sources/PerchCore/UIElementSource.swift`](../Sources/PerchCore/UIElementSource.swift)

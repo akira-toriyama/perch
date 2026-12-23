@@ -69,10 +69,10 @@ top-level code では **ない**）。`PerchAppTests` の `@testable import Perc
   `.upToNextMajor`。lockfile はコミット済み）。2 つの pin は組で動かす（理由は `Package.swift` のコメント）。
   sill と perch を不可分に編集するときは、`Package.swift` の url の依存を `.package(path: "../sill")` に差し替える。
 - **`UIElementSource` が継ぎ目**:
-  [Sources/PerchCore/UIElementSource.swift](Sources/PerchCore/UIElementSource.swift) が protocol を宣言し、
-  Controller に見えるのは常に `UIElementSource` だけ。本物か合成かは、アプリの起動時に選ぶ。新しい列挙の戦略
-  （Electron の AX adapter、CGWindowList の fallback、…）を足すことは、Adapter の module に `UIElementSource` の
-  新しい準拠型を足すことを意味する — Core に `#if` を入れることは決してない。
+  [Sources/PerchCore/UIElementSource.swift](Sources/PerchCore/UIElementSource.swift) が protocol を宣言する。
+  `Controller` は本物の `AXUIElementSource` を直接持ち、合成の `SyntheticUIElementSource` を使うのは test だけ。
+  新しい列挙の戦略（Electron の AX adapter、CGWindowList の fallback、…）を足すことは、Adapter の module に
+  `UIElementSource` の新しい準拠型を足すことを意味する — Core に `#if` を入れることは決してない。
 - **hint のオーバーレイは `PerchAdapterMacOS` に置く**。別の View module にはしない
   （[Sources/PerchAdapterMacOS/OverlayWindow.swift](Sources/PerchAdapterMacOS/OverlayWindow.swift)）。これは
   プロジェクトで唯一の画面上の UI で、Core の `Hint` の値で動く純粋な AppKit/CG の描画。2 つ目の UI の面が現れない
