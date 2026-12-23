@@ -138,7 +138,7 @@ struct KeyTapTests {
         await answers()
         #expect(journal.lines == ["answer 7", "send 7", "send 7 up", "send 3"])
         #expect(try type(sent.events, into: tap) == [true, true, true])
-        #expect(try type(key(3, up: true), into: tap) == [true])
+        #expect(try type(key(4), into: tap) == [true])
     }
 
     @Test func theLastActionOfAModeDoesNotHoldBackWhatIsTypedMeanwhile() async throws {
@@ -164,9 +164,41 @@ struct KeyTapTests {
             journal.lines.append("release")
             return reaches
         })
+        #expect(try type(key(49), into: tap) == [false])
+        await answers()
         #expect(try type(key(49, up: true), into: tap) == [false])
         await answers()
-        #expect(journal.lines == (reaches ? ["release", "send 49 up"] : ["release"]))
+        #expect(journal.lines == ["answer 49", "release"] + (reaches ? ["send 49 up"] : []))
+    }
+
+    /// A hotkey that leaves the mode fires again only when both its press and
+    /// its release are posted.
+    @Test func theReleaseOfASentKeyIsSentToo() async throws {
+        let tap = make()
+        #expect(try type(key(7), into: tap) == [false])
+        await answers()
+        #expect(try type(sent.events, into: tap) == [true])
+        #expect(try type(key(7, up: true), into: tap) == [false])
+        await answers()
+        #expect(journal.lines == ["answer 7", "send 7", "send 7 up"])
+        #expect(try type(key(7), key(7, up: true), into: tap) == [true, true])
+    }
+
+    /// The hotkey that entered the mode can have the peek key in it, and it
+    /// can be held for long enough to repeat. Its release is not the mode's.
+    @Test(arguments: [false, true])
+    func theHotkeyGetsItsOwnRelease(_ repeats: Bool) async throws {
+        let tap = make()
+        tap.handlers?.release = (49, { [journal] in
+            journal.lines.append("release")
+            return false
+        })
+        let again = try key(49)
+        again.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
+        let typed = try (repeats ? [again] : []) + [key(49, up: true)]
+        #expect(try type(typed, into: tap).last == true)
+        await answers()
+        #expect(journal.lines == (repeats ? ["answer 49"] : []) + ["release"])
     }
 
     @Test func modifiersReachTheAppAtOnce() async throws {

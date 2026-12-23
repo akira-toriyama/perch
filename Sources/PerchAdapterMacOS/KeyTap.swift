@@ -81,6 +81,14 @@ final class KeyTap: KeyEventSource {
         /// The presses that the tap has posted again and not seen yet. What is
         /// typed meanwhile would overtake them.
         var sent: Set<CGKeyCode> = []
+        /// The keys whose press the tap has taken, and not a repeat of it, until
+        /// their release. True when the tap has posted the press again.
+        ///
+        /// A release has to go the way of its press. When one of the two is
+        /// posted again and the other is not, a hotkey does nothing the next
+        /// time that it is pressed (macOS 26.5, measured on 2026-12-23). The
+        /// press of the hotkey that entered the mode never came through here.
+        var pressed: [CGKeyCode: Bool] = [:]
         /// The main thread was away for too long. The app gets every key from
         /// then on, and the mode ends when the main thread is back.
         var gaveUp = false
@@ -181,7 +189,12 @@ final class KeyTap: KeyEventSource {
                 if type == .keyDown { state.withLock { _ = $0.sent.remove(event.keyCode) } }
                 return true
             }
-            guard hold(event, isRelease: type == .keyUp) else { return true }
+            guard hold(event, isRelease: type == .keyUp) else {
+                // The mode still hears of the release of its own key: a repeat
+                // of the hotkey may have been a press to it.
+                if type == .keyUp { onMain { [code = event.keyCode] in self.passedRelease(of: code) } }
+                return true
+            }
             onMain { self.answerNext() }
             return false
         case .flagsChanged:
@@ -203,17 +216,23 @@ final class KeyTap: KeyEventSource {
         guard let copy = event.copy() else { return false }
         let key = Held(
             event: copy, isRelease: isRelease, code: event.keyCode, time: clock())
+        let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
         return state.withLock { state in
             // After the mode has ended, a key still waits behind the ones that
             // the app has not got yet.
-            guard state.handlers != nil || !state.held.isEmpty || !state.sent.isEmpty,
+            guard state.handlers != nil || !state.held.isEmpty || !state.sent.isEmpty
+                    || isRelease && state.pressed[key.code] == true,
                   !state.givesUp(at: key.time)
             else { return false }
             // The app gets a release at once, but never before its press.
-            guard !isRelease || key.code == state.handlers?.release?.key
-                    || state.sent.contains(key.code)
-                    || state.held.contains(where: { $0.code == key.code })
-            else { return false }
+            if isRelease {
+                guard let isPosted = state.pressed.removeValue(forKey: key.code),
+                      isPosted || key.code == state.handlers?.release?.key
+                        || state.held.contains(where: { $0.code == key.code })
+                else { return false }
+            } else if !isRepeat {
+                state.pressed[key.code] = false
+            }
             state.held.append(key)
             return true
         }
@@ -249,9 +268,18 @@ final class KeyTap: KeyEventSource {
         return (isForTheMode ? handlers.release?.reachesApp() ?? true : true, {})
     }
 
+    private func passedRelease(of code: CGKeyCode) {
+        if let release = handlers?.release, release.key == code { _ = release.reachesApp() }
+    }
+
     private func sendAgain(_ key: Held) {
         key.event.setIntegerValueField(.eventSourceUserData, value: mark)
-        if !key.isRelease { state.withLock { _ = $0.sent.insert(key.code) } }
+        if !key.isRelease {
+            state.withLock {
+                $0.sent.insert(key.code)
+                if $0.pressed[key.code] != nil { $0.pressed[key.code] = true }
+            }
+        }
         send(key.event)
     }
 

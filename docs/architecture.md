@@ -323,8 +323,11 @@ the app.
    `eventSourceUserData`, and lets the marked key pass.
 
 A modifier reaches the app at once, and so does the release of a key, with two
-exceptions: the release waits behind its own press, and the mode answers the
-release of the peek key. When the oldest key has waited for its answer for
+exceptions: the release of a key that the app gets is posted again behind its
+press, and the mode answers the release of the peek key. Both hold only when the
+tap has taken the press. The release of the hotkey that entered the mode passes:
+a hotkey does nothing the next time when only one of its press and its release
+is posted again. When the oldest key has waited for its answer for
 5 seconds, the tap drops the keys that it holds and leaves the keyboard to the
 app, and the mode ends when the main thread is back.
 
