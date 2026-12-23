@@ -1,0 +1,121 @@
+config: behavior.auto-click-on-unique: expected boolean
+config: behavior.com.google.Chrome.appear-effect: expected string
+config: behavior.com.google.Chrome.auto-click-on-unique: expected boolean
+config: behavior.com.google.Chrome.match-effect: expected string
+config: behavior.com.google.Chrome.min-size: expected number
+config: behavior.com.google.Chrome.narrow-effect: expected string
+config: behavior.com.google.Chrome.roles: expected array of strings
+config: behavior.com.google.Chrome.unmatch-effect: expected string
+config: behavior.min-size: expected number
+config: behavior.roles: expected array of strings
+config: behavior.web.roles: expected array of strings
+config: chord.leader: expected string
+config: chord.timeout-ms: expected number
+config: exclude.apps: expected array of strings
+config: grid.cols: expected integer
+config: grid.max-depth: expected integer
+config: grid.nest-min-size: expected number
+config: grid.recursive-cols: expected integer
+config: grid.recursive-rows: expected integer
+config: grid.rows: expected integer
+config: hotkey.active: expected string
+config: hotkey.cancel: expected string
+config: labels.alphabet: expected string
+config: labels.prioritise-center: expected boolean
+config: overlay.accent: expected string
+config: overlay.anim-enabled: expected boolean
+config: overlay.blur-enabled: expected boolean
+config: overlay.border.color-cycle-seconds: expected number
+config: overlay.border.effect: expected string
+config: overlay.border.glow: expected boolean
+config: overlay.border.width: expected number
+config: overlay.effect.appear: expected string
+config: overlay.effect.duration-scale: expected number
+config: overlay.effect.intensity: expected string
+config: overlay.effect.match: expected string
+config: overlay.effect.narrow: expected string
+config: overlay.effect.unmatch: expected string
+config: overlay.font-size: expected number
+config: overlay.peek-key: expected string
+config: overlay.pill-shape: expected string
+config: overlay.shortcut-badge: expected boolean
+config: overlay.show-modifier-badge: expected string
+config: overlay.sound.activate: expected string
+config: overlay.sound.match: expected string
+config: overlay.sound.unmatch: expected string
+config: overlay.sound.volume: expected number
+config: overlay.theme: expected string
+config: overlay.themes.mine.accent: expected string
+config: overlay.themes.mine.font: expected string
+config: overlay.themes.mine.miss: expected string
+config: overlay.themes.mine.pill-bg-alpha: expected number
+config: overlay.themes.mine.pill-bg: expected string
+config: overlay.themes.mine.text: expected string
+config: regional.min-height: expected number
+config: regional.min-width: expected number
+config: search.synonyms.close: expected array of strings
+config: show-modifier-badge — bare bool no longer supported; use "off" / "glyph" / "action". Falling back to "off".
+
+hotkey.active = shift+space
+hotkey.cancel = esc
+labels.alphabet = asdfjklghqweruiopzxcvbnm
+labels.prioritiseCenter = true
+overlay.theme = system
+overlay.accent = system
+overlay.pillShape = pill
+overlay.fontSize = 15.0
+overlay.blurEnabled = true
+overlay.animEnabled = true
+overlay.showShortcuts = true
+overlay.customPalettes."mine".background.rgb = 0
+overlay.customPalettes."mine".background.alpha = 1.0
+overlay.customPalettes."mine".foreground.rgb = 16777215
+overlay.customPalettes."mine".foreground.alpha = 1.0
+overlay.customPalettes."mine".muted.rgb = 16777215
+overlay.customPalettes."mine".muted.alpha = 1.0
+overlay.customPalettes."mine".primary.rgb = 16777215
+overlay.customPalettes."mine".primary.alpha = 1.0
+overlay.customPalettes."mine".error.rgb = 15680580
+overlay.customPalettes."mine".error.alpha = 1.0
+overlay.customPalettes."mine".font = mono
+overlay.customPalettes."mine".secondary = nil
+overlay.customPalettes."mine".border = nil
+overlay.customPalettes."mine".hover = nil
+overlay.customPalettes."mine".selection = nil
+overlay.customPalettes."mine".backgroundAlpha = 0.55
+overlay.customPalettes."mine".backgroundMode = fixed
+overlay.customPalettes."mine".tertiary = nil
+overlay.customThemeName = nil
+overlay.peekKey = space
+overlay.modifierBadge = off
+effect.appear = pop
+effect.match = off
+effect.unmatch = off
+effect.narrow = off
+effect.intensity = normal
+effect.durationScale = 1.0
+border.effect = off
+border.glow = true
+border.width = 1.5
+border.cycleSeconds = 3.0
+sound.match = 
+sound.unmatch = 
+sound.activate = 
+sound.volume = 0.5
+behavior.autoClickOnUnique = true
+behavior.roles = ["Button", "MenuItem", "MenuButton", "CheckBox", "RadioButton", "PopUpButton", "Link", "TabGroup", "Tab", "TextField", "SearchField"]
+behavior.webRoles = ["Button", "MenuItem", "MenuButton", "CheckBox", "RadioButton", "PopUpButton", "Link", "TabGroup", "Tab", "TextField", "SearchField"]
+behavior.excludeApps = []
+behavior.minSize = 6.0
+behavior.perApp = [:]
+regional.minWidth = 200.0
+regional.minHeight = 100.0
+grid.cols = 12
+grid.rows = 8
+grid.recursiveCols = 3
+grid.recursiveRows = 3
+grid.nestMinSize = 100.0
+grid.maxDepth = 3
+chord.leader = 
+chord.timeoutMs = 600.0
+search.synonyms = [:]

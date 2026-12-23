@@ -1,0 +1,87 @@
+# Every key, each at a valid value that is not its default. One entry in each
+# table whose names the user picks.
+[hotkey]
+active = "ctrl+alt+j"
+cancel = "q"
+
+[labels]
+alphabet = "asdf"
+prioritise-center = false
+
+[overlay]
+theme = "mine"
+accent = "#3b82f6"
+pill-shape = "tag"
+font-size = 20.5
+blur-enabled = false
+anim-enabled = false
+shortcut-badge = false
+peek-key = "tab"
+show-modifier-badge = "action"
+
+[overlay.themes.mine]
+pill-bg = "#1a1a1a"
+accent = "#ff8800"
+text = "#eee"
+miss = "red"
+pill-bg-alpha = 0.7
+font = "rounded"
+
+[overlay.effect]
+appear = "cascade"
+match = "slide-left"
+unmatch = "shake"
+narrow = "rise"
+intensity = "wild"
+duration-scale = 2.5
+
+[overlay.border]
+effect = "neon"
+glow = false
+width = 3
+color-cycle-seconds = 7.5
+
+[overlay.sound]
+match = "Tink"
+unmatch = "Sosumi"
+activate = "~/Music/click.mp3"
+volume = 0.25
+
+[exclude]
+apps = ["com.evil.app", "com.apple.*"]
+
+[behavior]
+auto-click-on-unique = false
+roles = ["Button", "Link"]
+min-size = 12
+
+[behavior.web]
+roles = ["Link"]
+
+[behavior."com.google.Chrome"]
+roles = ["Button"]
+min-size = 20
+auto-click-on-unique = true
+appear-effect = "bloom"
+match-effect = "fireworks"
+unmatch-effect = "fade"
+narrow-effect = "off"
+
+[regional]
+min-width = 320
+min-height = 180
+
+[grid]
+cols = 16
+rows = 10
+recursive-cols = 4
+recursive-rows = 5
+max-depth = 2
+nest-min-size = 150
+
+[chord]
+leader = ","
+timeout-ms = 900
+
+[search.synonyms]
+close = ["shut", "quit"]

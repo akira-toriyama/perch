@@ -1,0 +1,87 @@
+config: behavior.com.google.Chrome.min-size: must be ≥ 0 (got -50)
+config: behavior.min-size: must be ≥ 0 (got -4)
+config: chord.timeout-ms: must be ≥ 0 (got -1)
+config: grid.cols: must be ≥ 2 (got 1)
+config: grid.max-depth: must be ≥ 1 (got 0)
+config: grid.nest-min-size: must be ≥ 1 (got 0)
+config: grid.recursive-cols: must be ≥ 2 (got 1)
+config: grid.recursive-rows: must be ≥ 2 (got -3)
+config: grid.rows: must be ≥ 2 (got 0)
+config: overlay.border.color-cycle-seconds: must be ≥ 0 (got -1)
+config: overlay.border.width: must be ≥ 0.5 (got 0)
+config: overlay.effect.duration-scale: must be ≥ 0.1 (got 0.01)
+config: overlay.font-size: must be ≥ 8 (got 1)
+config: overlay.sound.volume: must be ≥ 0 (got -1)
+config: overlay.themes.mine.pill-bg-alpha: must be ≥ 0 (got -0.5)
+config: regional.min-height: must be ≥ 0 (got -1)
+config: regional.min-width: must be ≥ 0 (got -1)
+
+hotkey.active = shift+space
+hotkey.cancel = esc
+labels.alphabet = asdfjklghqweruiopzxcvbnm
+labels.prioritiseCenter = true
+overlay.theme = system
+overlay.accent = system
+overlay.pillShape = pill
+overlay.fontSize = 8.0
+overlay.blurEnabled = true
+overlay.animEnabled = true
+overlay.showShortcuts = true
+overlay.customPalettes."mine".background.rgb = 0
+overlay.customPalettes."mine".background.alpha = 1.0
+overlay.customPalettes."mine".foreground.rgb = 16777215
+overlay.customPalettes."mine".foreground.alpha = 1.0
+overlay.customPalettes."mine".muted.rgb = 16777215
+overlay.customPalettes."mine".muted.alpha = 1.0
+overlay.customPalettes."mine".primary.rgb = 16777215
+overlay.customPalettes."mine".primary.alpha = 1.0
+overlay.customPalettes."mine".error.rgb = 15680580
+overlay.customPalettes."mine".error.alpha = 1.0
+overlay.customPalettes."mine".font = mono
+overlay.customPalettes."mine".secondary = nil
+overlay.customPalettes."mine".border = nil
+overlay.customPalettes."mine".hover = nil
+overlay.customPalettes."mine".selection = nil
+overlay.customPalettes."mine".backgroundAlpha = 0.0
+overlay.customPalettes."mine".backgroundMode = fixed
+overlay.customPalettes."mine".tertiary = nil
+overlay.customThemeName = nil
+overlay.peekKey = space
+overlay.modifierBadge = off
+effect.appear = pop
+effect.match = off
+effect.unmatch = off
+effect.narrow = off
+effect.intensity = normal
+effect.durationScale = 1.0
+border.effect = off
+border.glow = true
+border.width = 1.5
+border.cycleSeconds = 3.0
+sound.match = 
+sound.unmatch = 
+sound.activate = 
+sound.volume = 0.0
+behavior.autoClickOnUnique = true
+behavior.roles = ["Button", "MenuItem", "MenuButton", "CheckBox", "RadioButton", "PopUpButton", "Link", "TabGroup", "Tab", "TextField", "SearchField"]
+behavior.webRoles = ["Button", "MenuItem", "MenuButton", "CheckBox", "RadioButton", "PopUpButton", "Link", "TabGroup", "Tab", "TextField", "SearchField"]
+behavior.excludeApps = []
+behavior.minSize = 0.0
+behavior.perApp."com.google.Chrome".roles = nil
+behavior.perApp."com.google.Chrome".minSize = 0.0
+behavior.perApp."com.google.Chrome".autoClickOnUnique = nil
+behavior.perApp."com.google.Chrome".appearEffect = nil
+behavior.perApp."com.google.Chrome".matchEffect = nil
+behavior.perApp."com.google.Chrome".unmatchEffect = nil
+behavior.perApp."com.google.Chrome".narrowEffect = nil
+regional.minWidth = 0.0
+regional.minHeight = 0.0
+grid.cols = 12
+grid.rows = 8
+grid.recursiveCols = 3
+grid.recursiveRows = 3
+grid.nestMinSize = 100.0
+grid.maxDepth = 3
+chord.leader = 
+chord.timeoutMs = 0.0
+search.synonyms = [:]

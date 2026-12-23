@@ -1,0 +1,36 @@
+# Text that names nothing perch knows, and tables and keys it does not have.
+[hotkey]
+active = "frob+space"
+cancel = "  "
+
+[labels]
+alphabet = "12-3"
+
+[overlay]
+theme = "dracul"
+accent = "not-a-color"
+pill-shape = "blob"
+show-modifier-badge = "bogus"
+bogus-key = 1
+
+[overlay.themes.mine]
+pill-bg = "not-a-color"
+font = "comic"
+pillbg = "#1a1a1a"
+
+[overlay.effect]
+appear = "explode"
+match = "shake"
+unmatch = "pop"
+narrow = "bogus"
+intensity = "extreme"
+
+[overlay.border]
+effect = "gold"
+
+[behavior."com.google.Chrome"]
+min-size = 9
+appear-effect = "explode"
+
+[overlya]
+font-size = 20

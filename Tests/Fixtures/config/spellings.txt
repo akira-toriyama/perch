@@ -1,0 +1,78 @@
+config: behavior.com.google.Chrome.match-effect: 'Drop' not in [off, fade, explode, drop, rise, slide-left, slide-right, vibrate, fireworks, confetti, random]
+config: overlay.border.effect: 'Neon' not in [off, neon, cyber, vapor, kawaii, rainbow, random]
+config: overlay.effect.appear: 'Fade-In' not in [off, pop, cascade, fade-in, drop-in, bloom, random]
+config: overlay.effect.intensity: 'Bold' not in [subtle, normal, bold, wild]
+config: overlay.effect.match: ' FADE ' not in [off, fade, explode, drop, rise, slide-left, slide-right, vibrate, fireworks, confetti, random]
+config: overlay.pill-shape: ' Tag ' not in [pill, square, circle, underline, tag]
+config: overlay.show-modifier-badge: 'ON' not in [off, glyph, action, true, false, yes, no, on, 1, 0]
+config: overlay.themes.Mine.font: ' Rounded ' not in [mono, rounded, system, menu]
+
+hotkey.active = shift+cmd+j
+hotkey.cancel = q
+labels.alphabet = abc
+labels.prioritiseCenter = true
+overlay.theme = dracula
+overlay.accent = system
+overlay.pillShape = tag
+overlay.fontSize = 15.0
+overlay.blurEnabled = true
+overlay.animEnabled = true
+overlay.showShortcuts = true
+overlay.customPalettes."mine".background.rgb = 0
+overlay.customPalettes."mine".background.alpha = 1.0
+overlay.customPalettes."mine".foreground.rgb = 16777215
+overlay.customPalettes."mine".foreground.alpha = 1.0
+overlay.customPalettes."mine".muted.rgb = 16777215
+overlay.customPalettes."mine".muted.alpha = 1.0
+overlay.customPalettes."mine".primary.rgb = 16711680
+overlay.customPalettes."mine".primary.alpha = 1.0
+overlay.customPalettes."mine".error.rgb = 15680580
+overlay.customPalettes."mine".error.alpha = 1.0
+overlay.customPalettes."mine".font = rounded
+overlay.customPalettes."mine".secondary = nil
+overlay.customPalettes."mine".border = nil
+overlay.customPalettes."mine".hover = nil
+overlay.customPalettes."mine".selection = nil
+overlay.customPalettes."mine".backgroundAlpha = 0.55
+overlay.customPalettes."mine".backgroundMode = fixed
+overlay.customPalettes."mine".tertiary = nil
+overlay.customThemeName = nil
+overlay.peekKey = tab
+overlay.modifierBadge = glyph
+effect.appear = fadeIn
+effect.match = fade
+effect.unmatch = off
+effect.narrow = off
+effect.intensity = bold
+effect.durationScale = 1.0
+border.effect = neon
+border.glow = true
+border.width = 1.5
+border.cycleSeconds = 3.0
+sound.match = 
+sound.unmatch = 
+sound.activate = 
+sound.volume = 0.5
+behavior.autoClickOnUnique = true
+behavior.roles = ["Button"]
+behavior.webRoles = ["Button"]
+behavior.excludeApps = []
+behavior.minSize = 6.0
+behavior.perApp."com.google.Chrome".roles = ["Link"]
+behavior.perApp."com.google.Chrome".minSize = nil
+behavior.perApp."com.google.Chrome".autoClickOnUnique = nil
+behavior.perApp."com.google.Chrome".appearEffect = nil
+behavior.perApp."com.google.Chrome".matchEffect = drop
+behavior.perApp."com.google.Chrome".unmatchEffect = nil
+behavior.perApp."com.google.Chrome".narrowEffect = nil
+regional.minWidth = 200.0
+regional.minHeight = 100.0
+grid.cols = 12
+grid.rows = 8
+grid.recursiveCols = 3
+grid.recursiveRows = 3
+grid.nestMinSize = 100.0
+grid.maxDepth = 3
+chord.leader = x
+chord.timeoutMs = 600.0
+search.synonyms."close" = ["shut"]
