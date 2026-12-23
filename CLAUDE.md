@@ -29,8 +29,8 @@ swift build                  # compile
 swift test                   # tests
 .build/debug/perch --help    # smoke test
 .build/debug/perch config --validate
-./run.sh                     # debug → Perch-dev.app + log tail (dev loop)
-./run.sh --release           # release → Perch.app (pre-publish verify)
+./run.sh                     # Perch-dev.app + log tail (dev loop)
+./run.sh --release           # Perch.app (pre-publish verify)
 ./install-cli.sh             # symlink `perch` onto $PATH
                              #   (prefers Perch-dev.app → Perch.app)
 ./stop.sh                    # kill every running instance
@@ -465,7 +465,7 @@ perch は **headless**（`LSUIElement`、Dock のアイコンも menubar の項�
 
 5 秒の切り分け:
 
-1. **`./run.sh`** — 前の daemon を止め、debug の bundle として build し直し、`Perch-dev.app`（bundle id は
+1. **`./run.sh`** — build し直し、前の daemon を止め、`Perch-dev.app`（bundle id は
    `com.perch.perch.dev` で、TCC の許可が brew で入れた Perch.app と衝突しない）を入れて起動し、log を tail する。起動した
    アプリには `PERCH_DEBUG=1` を設定するので、debug の跡が出る。開発の loop の入口はこれ 1 つで、実行するのは repo の
    contributor だけ。エンドユーザーは `brew install` する。既定が dev なのは、実際に毎日呼ぶのがそれだから。
@@ -510,10 +510,10 @@ Perch.app / Perch-dev.app に署名するので、TCC は許可を変わらな�
   自己署名の証明書を作るので、許可は build をまたいで残る。[package.sh](package.sh) は `Perch.app` を組み立て、その
   identity で署名する（`--dev` → `Perch-dev.app` / `com.perch.perch.dev` で、TCC を衝突させずに Homebrew で入れたものと
   共存する）。stroke / facet と同じパターン。
-- **`setup-signing-cert.sh` は、fleet-sync が配る正本の写しである**。直すときは、`akira-toriyama/.github` の
-  `fleet/setup-signing-cert.sh` を変える。鍵の partition list を広げる理由、password を端末で尋ねる理由、
-  `/usr/bin/openssl` を使う理由は、その script のコメントにある。identity の名前は [app.vars](app.vars) の
-  `SIGNING_CN` に書く。
+- **`package.sh` と `setup-signing-cert.sh` は、fleet-sync が配る正本の写しである**。直すときは、
+  `akira-toriyama/.github` の `fleet/` にある同じ名前の file を変える。どうしてその形なのかは、script のコメントに
+  ある。perch の値は [app.vars](app.vars) に書く: bundle の名前は `APP`、icon は `ICON`、identity の名前は
+  `SIGNING_CN`。
 - **Homebrew の formula は、常に ad-hoc で署名する。** formula の中で `setup-signing-cert.sh` を呼ぶ形に戻さない: install は
   login keychain に届かない。build の sandbox が keychain を拒み、`HOME` は一時 directory になる。どちらか 1 つだけでも script は
   exit 1 になり、利用者が先に identity を作っておいても変わらない（2026-12-22 に Tart VM の macOS 26.5、Homebrew 7.0.22 で測定。

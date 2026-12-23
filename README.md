@@ -589,9 +589,9 @@ normal/brew launch sets nothing and stays quiet.
 ```sh
 swift build                      # compile (CommandLineTools works)
 swift test                       # tests — needs Xcode
-./run.sh                         # debug → Perch-dev.app + log tail (dev loop)
+./run.sh                         # Perch-dev.app + log tail (dev loop)
 ./run.sh --no-tail               # same, skip the tail
-./run.sh --release               # release → Perch.app (pre-publish verify)
+./run.sh --release               # Perch.app (pre-publish verify)
 ./stop.sh                        # kill every running instance
 perch config --doctor            # health check (accessibility, screens, …)
 perch ax --dump                  # list AX elements perch would label
