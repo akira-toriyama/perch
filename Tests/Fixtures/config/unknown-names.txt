@@ -1,0 +1,89 @@
+hotkey.active (config.toml:3:10): 'frob+space' is not accepted: write shift, ctrl, alt or cmd and then a key, joined with `+`
+hotkey.cancel (config.toml:4:10): '  ' is not accepted: write the name of a key
+labels.alphabet (config.toml:7:12): '12-3' is not accepted: it has no letters
+overlay.theme (config.toml:10:9): 'dracul' is not accepted: did you mean 'dracula'?
+overlay.accent (config.toml:11:10): 'not-a-color' is not accepted: write "system", a color name, #rgb, #rrggbb or #rrggbbaa
+overlay.pill-shape (config.toml:12:14): 'blob' not in [pill, square, circle, underline, tag]
+overlay.show-modifier-badge (config.toml:13:23): 'bogus' not in [off, glyph, action, true, false, yes, no, on, 1, 0]
+overlay.bogus-key (config.toml:14:1): unknown key 'bogus-key'
+overlay.themes.mine.pill-bg (config.toml:17:11): 'not-a-color' is not accepted: write a color name, #rgb, #rrggbb or #rrggbbaa
+overlay.themes.mine.font (config.toml:18:8): 'comic' not in [mono, rounded, system, menu]
+overlay.themes.mine.pillbg (config.toml:19:1): unknown key 'pillbg'
+overlay.effect.appear (config.toml:22:10): 'explode' not in [off, pop, cascade, fade-in, drop-in, bloom, random]
+overlay.effect.match (config.toml:23:9): 'shake' not in [off, fade, explode, drop, rise, slide-left, slide-right, vibrate, fireworks, confetti, random]
+overlay.effect.unmatch (config.toml:24:11): 'pop' not in [off, shake, fade, drop, rise, slide-left, slide-right, vibrate, fireworks, confetti, random]
+overlay.effect.narrow (config.toml:25:10): 'bogus' not in [off, fade, explode, drop, rise, slide-left, slide-right, vibrate, fireworks, confetti, random]
+overlay.effect.intensity (config.toml:26:13): 'extreme' not in [subtle, normal, bold, wild]
+overlay.border.effect (config.toml:29:10): 'gold' not in [off, neon, cyber, vapor, kawaii, rainbow, random]
+behavior.com.google.Chrome.appear-effect (config.toml:33:17): 'explode' not in [off, pop, cascade, fade-in, drop-in, bloom, random]
+overlya (config.toml:35:1): unknown table 'overlya'
+
+hotkey.active = shift+space
+hotkey.cancel = esc
+labels.alphabet = asdfjklghqweruiopzxcvbnm
+labels.prioritiseCenter = true
+overlay.theme = system
+overlay.accent = system
+overlay.pillShape = pill
+overlay.fontSize = 15.0
+overlay.blurEnabled = true
+overlay.animEnabled = true
+overlay.showShortcuts = true
+overlay.customPalettes."mine".background.rgb = 0
+overlay.customPalettes."mine".background.alpha = 1.0
+overlay.customPalettes."mine".foreground.rgb = 16777215
+overlay.customPalettes."mine".foreground.alpha = 1.0
+overlay.customPalettes."mine".muted.rgb = 16777215
+overlay.customPalettes."mine".muted.alpha = 1.0
+overlay.customPalettes."mine".primary.rgb = 16777215
+overlay.customPalettes."mine".primary.alpha = 1.0
+overlay.customPalettes."mine".error.rgb = 15680580
+overlay.customPalettes."mine".error.alpha = 1.0
+overlay.customPalettes."mine".font = mono
+overlay.customPalettes."mine".secondary = nil
+overlay.customPalettes."mine".border = nil
+overlay.customPalettes."mine".hover = nil
+overlay.customPalettes."mine".selection = nil
+overlay.customPalettes."mine".backgroundAlpha = 0.55
+overlay.customPalettes."mine".backgroundMode = fixed
+overlay.customPalettes."mine".tertiary = nil
+overlay.customThemeName = nil
+overlay.peekKey = space
+overlay.modifierBadge = off
+effect.appear = pop
+effect.match = off
+effect.unmatch = off
+effect.narrow = off
+effect.intensity = normal
+effect.durationScale = 1.0
+border.effect = off
+border.glow = true
+border.width = 1.5
+border.cycleSeconds = 3.0
+sound.match = 
+sound.unmatch = 
+sound.activate = 
+sound.volume = 0.5
+behavior.autoClickOnUnique = true
+behavior.roles = ["Button", "MenuItem", "MenuButton", "CheckBox", "RadioButton", "PopUpButton", "Link", "TabGroup", "Tab", "TextField", "SearchField"]
+behavior.webRoles = nil
+behavior.excludeApps = []
+behavior.minSize = 6.0
+behavior.perApp."com.google.Chrome".roles = nil
+behavior.perApp."com.google.Chrome".minSize = 9.0
+behavior.perApp."com.google.Chrome".autoClickOnUnique = nil
+behavior.perApp."com.google.Chrome".appearEffect = nil
+behavior.perApp."com.google.Chrome".matchEffect = nil
+behavior.perApp."com.google.Chrome".unmatchEffect = nil
+behavior.perApp."com.google.Chrome".narrowEffect = nil
+regional.minWidth = 200.0
+regional.minHeight = 100.0
+grid.cols = 12
+grid.rows = 8
+grid.recursiveCols = 3
+grid.recursiveRows = 3
+grid.nestMinSize = 100.0
+grid.maxDepth = 3
+chord.leader = 
+chord.timeoutMs = 600.0
+search.synonyms = [:]

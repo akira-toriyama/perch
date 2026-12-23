@@ -1,0 +1,40 @@
+# Spellings that differ from the documented ones and work: capitals, spaces
+# around a name, doubled or empty elements.
+[hotkey]
+active = "Cmd+Shift+J"
+cancel = " Q "
+
+[labels]
+alphabet = "aaa BCB-12"
+
+[overlay]
+theme = " Dracula "
+accent = " System "
+pill-shape = " Tag "
+peek-key = " TAB "
+show-modifier-badge = "ON"
+
+[overlay.themes.Mine]
+accent = " RED "
+font = " Rounded "
+
+[overlay.effect]
+appear = "Fade-In"
+match = " FADE "
+intensity = "Bold"
+
+[overlay.border]
+effect = "Neon"
+
+[behavior]
+roles = ["Button", ""]
+
+[behavior."com.google.Chrome"]
+roles = ["Link", ""]
+match-effect = "Drop"
+
+[chord]
+leader = " Xy "
+
+[search.synonyms]
+Close = ["Shut", "close", ""]

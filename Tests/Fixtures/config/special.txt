@@ -1,0 +1,51 @@
+overlay.themes.dracula (config.toml:4:1): a built-in theme has this name, so no `theme` could select the palette; give it another name
+overlay.theme (config.toml:7:1): expected string
+overlay.border.color-cycle-ms (config.toml:14:1): unknown key 'color-cycle-ms'
+overlay.effect.narrow: "confetti" is drawn as "fade", because a burst for each pill that leaves would put hundreds of particles on the screen at once
+
+hotkey.active = shift+space
+hotkey.cancel = esc
+labels.alphabet = asdfjklghqweruiopzxcvbnm
+labels.prioritiseCenter = true
+overlay.theme = system
+overlay.accent = system
+overlay.pillShape = pill
+overlay.fontSize = 15.0
+overlay.blurEnabled = true
+overlay.animEnabled = true
+overlay.showShortcuts = true
+overlay.customPalettes = [:]
+overlay.customThemeName = nil
+overlay.peekKey = space
+overlay.modifierBadge = off
+effect.appear = pop
+effect.match = off
+effect.unmatch = off
+effect.narrow = confetti
+effect.intensity = normal
+effect.durationScale = 1.0
+border.effect = off
+border.glow = true
+border.width = 1.5
+border.cycleSeconds = 3.0
+sound.match = 
+sound.unmatch = 
+sound.activate = 
+sound.volume = 0.5
+behavior.autoClickOnUnique = true
+behavior.roles = ["Button", "MenuItem", "MenuButton", "CheckBox", "RadioButton", "PopUpButton", "Link", "TabGroup", "Tab", "TextField", "SearchField"]
+behavior.webRoles = nil
+behavior.excludeApps = []
+behavior.minSize = 6.0
+behavior.perApp = [:]
+regional.minWidth = 200.0
+regional.minHeight = 100.0
+grid.cols = 12
+grid.rows = 8
+grid.recursiveCols = 3
+grid.recursiveRows = 3
+grid.nestMinSize = 100.0
+grid.maxDepth = 3
+chord.leader = 
+chord.timeoutMs = 600.0
+search.synonyms = [:]

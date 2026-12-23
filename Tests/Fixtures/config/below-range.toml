@@ -1,0 +1,37 @@
+# Every number under its minimum.
+[overlay]
+font-size = 1
+
+[overlay.themes.mine]
+pill-bg-alpha = -0.5
+
+[overlay.effect]
+duration-scale = 0.01
+
+[overlay.border]
+width = 0
+color-cycle-seconds = -1
+
+[overlay.sound]
+volume = -1
+
+[behavior]
+min-size = -4
+
+[behavior."com.google.Chrome"]
+min-size = -50
+
+[regional]
+min-width = -1
+min-height = -1
+
+[grid]
+cols = 1
+rows = 0
+recursive-cols = 1
+recursive-rows = -3
+max-depth = 0
+nest-min-size = 0
+
+[chord]
+timeout-ms = -1

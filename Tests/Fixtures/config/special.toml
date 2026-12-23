@@ -1,0 +1,16 @@
+# Keys that follow a rule of their own: a palette with the name of a built-in
+# theme, a table for one app that sets nothing, an effect that draws as another
+# one, and keys that perch once had.
+[overlay.themes.dracula]
+accent = "#ff8800"
+
+[overlay.theme.old]
+accent = "#ff8800"
+
+[overlay.effect]
+narrow = "confetti"
+
+[overlay.border]
+color-cycle-ms = 5000
+
+[behavior."com.google.Chrome"]

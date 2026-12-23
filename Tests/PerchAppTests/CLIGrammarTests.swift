@@ -1,4 +1,5 @@
 import CLIKit
+import ConfigSchema
 import DaemonKit
 import Foundation
 import Testing
@@ -76,6 +77,7 @@ private func perchDaemonMayRun() -> Bool {
 
     @Test func usageErrors() {
         #expect(resolve("--grid") == .failure(.flagBeforeDomain("--grid")))
+        #expect(resolve("--foo") == .failure(.unknownFlag("--foo", domain: nil, suggestion: nil)))
         #expect(resolve("overlay") == .failure(.missingVerb(domain: "overlay")))
         #expect(resolve("overlay", "--grid", "--search")
                 == .failure(.incompatibleVerbs(["--grid", "--search"], domain: "overlay")))
@@ -208,33 +210,52 @@ private func perchDaemonMayRun() -> Bool {
 
     @Test func emitSchemaPrintsTheSchemaByteForByte() {
         #expect(CLIKit.dispatch(["config", "--emit-schema"], grammar)
-                == CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok, stdout: PerchConfig.jsonSchema))
+                == CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok, stdout: PerchConfig.file.spec.jsonSchema()))
+    }
+
+    private func validate(_ text: String) -> CLIKit.Outcome {
+        PerchCLI.validation(of: PerchConfig.file.load(text: text))
     }
 
     @Test func validateSummarisesAValidConfigOnStdout() {
-        let outcome = PerchCLI.validation(of: "")
-        #expect(outcome == .ok("perch: loaded hotkey=shift+space, "
-                               + "alphabet=\"\(PerchConfig.defaultAlphabet)\", "
-                               + "\(PerchConfig.defaultRoles.count) role(s)"))
+        #expect(validate("") == .ok("perch: loaded hotkey=shift+space, "
+                                    + "alphabet=\"\(PerchConfig.defaultAlphabet)\", "
+                                    + "\(PerchConfig.defaultRoles.count) role(s)"))
+    }
+
+    @Test func validateSaysThatThereIsNoFile() {
+        let missing = ConfigFile("/nonexistent/config.toml", seed: .default, spec: PerchConfig.configSpec)
+        let outcome = PerchCLI.validation(of: missing.load())
+        #expect(outcome.exitCode == CLIKit.ExitCode.ok)
+        #expect(outcome.stdout.hasPrefix(
+            "perch: no file at /nonexistent/config.toml: every setting has its default\nperch: loaded "))
     }
 
     @Test func validatePassesTheShippedTemplate() throws {
         let template = try String(contentsOf: repoRoot.appendingPathComponent("config.toml"), encoding: .utf8)
-        #expect(PerchCLI.validation(of: template).exitCode == CLIKit.ExitCode.ok)
+        #expect(validate(template).exitCode == CLIKit.ExitCode.ok)
     }
 
-    /// A schema violation and a file that does not parse are both "the
-    /// command failed": exit 1, every reason on stderr, nothing on stdout.
-    @Test func validateFailsWithExitOne() {
-        let violation = PerchCLI.validation(of: "[overlay]\nbogus-key = 1\n")
-        #expect(violation.exitCode == 1)
-        #expect(violation.stdout.isEmpty)
-        #expect(violation.stderr.contains("bogus-key"))
-        #expect(violation.stderr.hasSuffix("perch: 1 validation error(s)\n"))
+    /// What the daemon uses as it is written is no reason to fail.
+    @Test func validatePassesASettingThatOnlyHasANote() {
+        let outcome = validate("[overlay.effect]\nnarrow = \"confetti\"")
+        #expect(outcome.exitCode == CLIKit.ExitCode.ok)
+        #expect(outcome.stdout.hasPrefix("perch: overlay.effect.narrow: "))
+    }
 
-        let unparseable = PerchCLI.validation(of: "[overlay\nbad")
-        #expect(unparseable.exitCode == 1)
-        #expect(unparseable.stderr.hasPrefix("perch: config.toml: not parseable — "))
+    /// Exit 1, every reason on stderr and nothing on stdout.
+    @Test(arguments: [
+        ("[overlay]\nbogus-key = 1", "perch: overlay.bogus-key (config.toml:2:1): "),
+        ("[overlya]\nfont-size = 20", "perch: overlya (config.toml:1:1): "),
+        ("[overlya]", "perch: overlya (config.toml:1:1): "),
+        ("[overlay\nbad", "perch: not valid TOML (config.toml:1), so nothing in it is used: "),
+    ])
+    func validateFailsWithExitOne(_ text: String, _ opening: String) {
+        let outcome = validate(text)
+        #expect(outcome.exitCode == 1)
+        #expect(outcome.stdout.isEmpty)
+        #expect(outcome.stderr.hasPrefix(opening), "\(outcome.stderr)")
+        #expect(outcome.stderr.filter { $0 == "\n" }.count == 1)
     }
 }
 

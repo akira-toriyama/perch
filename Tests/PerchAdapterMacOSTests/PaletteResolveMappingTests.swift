@@ -42,7 +42,7 @@ final class PaletteResolveMappingTests: XCTestCase {
     /// sill's `resolve` of the same spec (the convergence is byte-identical),
     /// so this catches any field-swap in the mapping.
     func testNamedThemeRolesMatchSillResolve() {
-        let cfg = PerchConfig.parse("[overlay]\ntheme = \"dracula\"")
+        let cfg = decoded("[overlay]\ntheme = \"dracula\"")
         let palette = HintPainter.resolvePalette(cfg: cfg)
         let sill = resolve(perchThemeSpec("dracula"))
         assertSameColor(palette.accentColor, sill.primary, "accent ↦ resolved.primary")
@@ -55,7 +55,7 @@ final class PaletteResolveMappingTests: XCTestCase {
     /// sentinel (0 ⇒ controlAccentColor), now resolved INSIDE PaletteKit —
     /// not perch's old hand-roll. The pill keeps its concrete white text.
     func testSystemThemeResolvesAccentToControlAccent() {
-        let cfg = PerchConfig.parse("[overlay]\ntheme = \"system\"")
+        let cfg = decoded("[overlay]\ntheme = \"system\"")
         let palette = HintPainter.resolvePalette(cfg: cfg)
         assertSameColor(palette.accentColor, .controlAccentColor,
                         "system theme accent ↦ controlAccentColor (sentinel)")
@@ -67,7 +67,7 @@ final class PaletteResolveMappingTests: XCTestCase {
     /// override, layered AFTER sill's resolve (which models none). The body
     /// roles still come from the theme.
     func testAccentOverrideWinsOverThemeAccent() {
-        let cfg = PerchConfig.parse(
+        let cfg = decoded(
             "[overlay]\ntheme = \"dracula\"\naccent = \"#ff00ff\"")
         let palette = HintPainter.resolvePalette(cfg: cfg)
         assertSameColor(palette.accentColor, NSColor(hex: 0xFF00FF),
@@ -79,7 +79,7 @@ final class PaletteResolveMappingTests: XCTestCase {
     /// `accent = "system"` (the default) means "no override" — the theme's
     /// own accent shows through unchanged.
     func testAccentSystemKeepsThemeAccent() {
-        let cfg = PerchConfig.parse(
+        let cfg = decoded(
             "[overlay]\ntheme = \"dracula\"\naccent = \"system\"")
         let palette = HintPainter.resolvePalette(cfg: cfg)
         assertSameColor(palette.accentColor, resolve(perchThemeSpec("dracula")).primary,

@@ -1,0 +1,120 @@
+hotkey.active (config.toml:3:10): expected string
+hotkey.cancel (config.toml:4:10): expected string
+labels.alphabet (config.toml:7:12): expected string
+labels.prioritise-center (config.toml:8:21): expected boolean
+overlay.theme (config.toml:11:9): expected string
+overlay.accent (config.toml:12:10): expected string
+overlay.pill-shape (config.toml:13:14): expected string
+overlay.font-size (config.toml:14:13): expected number
+overlay.blur-enabled (config.toml:15:16): expected boolean
+overlay.anim-enabled (config.toml:16:16): expected boolean
+overlay.shortcut-badge (config.toml:17:18): expected boolean
+overlay.peek-key (config.toml:18:12): expected string
+overlay.show-modifier-badge (config.toml:19:23): expected string
+overlay.themes.mine.pill-bg (config.toml:22:11): expected string
+overlay.themes.mine.accent (config.toml:23:10): expected string
+overlay.themes.mine.text (config.toml:24:8): expected string
+overlay.themes.mine.miss (config.toml:25:8): expected string
+overlay.themes.mine.pill-bg-alpha (config.toml:26:17): expected number
+overlay.themes.mine.font (config.toml:27:8): expected string
+overlay.effect.appear (config.toml:30:10): expected string
+overlay.effect.match (config.toml:31:9): expected string
+overlay.effect.unmatch (config.toml:32:11): expected string
+overlay.effect.narrow (config.toml:33:10): expected string
+overlay.effect.intensity (config.toml:34:13): expected string
+overlay.effect.duration-scale (config.toml:35:18): expected number
+overlay.border.effect (config.toml:38:10): expected string
+overlay.border.glow (config.toml:39:8): expected boolean
+overlay.border.width (config.toml:40:9): expected number
+overlay.border.color-cycle-seconds (config.toml:41:23): expected number
+overlay.sound.match (config.toml:44:9): expected string
+overlay.sound.unmatch (config.toml:45:11): expected string
+overlay.sound.activate (config.toml:46:12): expected string
+overlay.sound.volume (config.toml:47:10): expected number
+exclude.apps (config.toml:50:8): expected array of strings
+behavior.auto-click-on-unique (config.toml:53:24): expected boolean
+behavior.roles (config.toml:54:9): expected array of strings
+behavior.min-size (config.toml:55:12): expected number
+behavior.web.roles (config.toml:58:9): expected array of strings
+behavior.com.google.Chrome.roles (config.toml:61:9): expected array of strings
+behavior.com.google.Chrome.min-size (config.toml:62:12): expected number
+behavior.com.google.Chrome.auto-click-on-unique (config.toml:63:24): expected boolean
+behavior.com.google.Chrome.appear-effect (config.toml:64:17): expected string
+behavior.com.google.Chrome.match-effect (config.toml:65:16): expected string
+behavior.com.google.Chrome.unmatch-effect (config.toml:66:18): expected string
+behavior.com.google.Chrome.narrow-effect (config.toml:67:17): expected string
+regional.min-width (config.toml:70:13): expected number
+regional.min-height (config.toml:71:14): expected number
+grid.cols (config.toml:74:8): expected integer
+grid.rows (config.toml:75:8): expected integer
+grid.recursive-cols (config.toml:76:18): expected integer
+grid.recursive-rows (config.toml:77:18): expected integer
+grid.max-depth (config.toml:78:13): expected integer
+grid.nest-min-size (config.toml:79:17): expected number
+chord.leader (config.toml:82:10): expected string
+chord.timeout-ms (config.toml:83:14): expected number
+search.synonyms.close (config.toml:86:9): expected array of strings
+
+hotkey.active = shift+space
+hotkey.cancel = esc
+labels.alphabet = asdfjklghqweruiopzxcvbnm
+labels.prioritiseCenter = true
+overlay.theme = system
+overlay.accent = system
+overlay.pillShape = pill
+overlay.fontSize = 15.0
+overlay.blurEnabled = true
+overlay.animEnabled = true
+overlay.showShortcuts = true
+overlay.customPalettes."mine".background.rgb = 0
+overlay.customPalettes."mine".background.alpha = 1.0
+overlay.customPalettes."mine".foreground.rgb = 16777215
+overlay.customPalettes."mine".foreground.alpha = 1.0
+overlay.customPalettes."mine".muted.rgb = 16777215
+overlay.customPalettes."mine".muted.alpha = 1.0
+overlay.customPalettes."mine".primary.rgb = 16777215
+overlay.customPalettes."mine".primary.alpha = 1.0
+overlay.customPalettes."mine".error.rgb = 15680580
+overlay.customPalettes."mine".error.alpha = 1.0
+overlay.customPalettes."mine".font = mono
+overlay.customPalettes."mine".secondary = nil
+overlay.customPalettes."mine".border = nil
+overlay.customPalettes."mine".hover = nil
+overlay.customPalettes."mine".selection = nil
+overlay.customPalettes."mine".backgroundAlpha = 0.55
+overlay.customPalettes."mine".backgroundMode = fixed
+overlay.customPalettes."mine".tertiary = nil
+overlay.customThemeName = nil
+overlay.peekKey = space
+overlay.modifierBadge = off
+effect.appear = pop
+effect.match = off
+effect.unmatch = off
+effect.narrow = off
+effect.intensity = normal
+effect.durationScale = 1.0
+border.effect = off
+border.glow = true
+border.width = 1.5
+border.cycleSeconds = 3.0
+sound.match = 
+sound.unmatch = 
+sound.activate = 
+sound.volume = 0.5
+behavior.autoClickOnUnique = true
+behavior.roles = ["Button", "MenuItem", "MenuButton", "CheckBox", "RadioButton", "PopUpButton", "Link", "TabGroup", "Tab", "TextField", "SearchField"]
+behavior.webRoles = nil
+behavior.excludeApps = []
+behavior.minSize = 6.0
+behavior.perApp = [:]
+regional.minWidth = 200.0
+regional.minHeight = 100.0
+grid.cols = 12
+grid.rows = 8
+grid.recursiveCols = 3
+grid.recursiveRows = 3
+grid.nestMinSize = 100.0
+grid.maxDepth = 3
+chord.leader = 
+chord.timeoutMs = 600.0
+search.synonyms = [:]

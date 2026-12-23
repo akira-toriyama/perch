@@ -38,77 +38,27 @@ let package = Package(
         .library(name: "PerchCore", targets: ["PerchCore"]),
     ],
     dependencies: [
-        // Shared theming foundation (plan atelier). perch is the
-        // "pure twin": PerchCore consumes the AppKit-free `Palette`
-        // module (ThemeSpec / paletteFor / FontKind / canonicalThemeNames),
-        // the `Toml` module — the family's ONE TOML implementation (perch's
-        // in-tree TOML.swift folded into sill in Phase 1.6, then moved out to
-        // the standalone swift-toml-edit repo at sill 0.11.0) — and, since
-        // 0.9.0, the `ConfigSchema` module: one
-        // declarative `Spec` drives BOTH the config.toml decode and the
-        // JSON Schema emitted for taplo completion (`perch config --emit-schema`),
-        // so the two never drift. PerchCore reads config via
-        // `Toml.parseFlat` (the flat, lenient skin); the multi-line
-        // `[behavior].roles` array that the old single-line parser
-        // silently skipped now parses correctly. The adapter resolves the
-        // spec to NSColors through `PaletteKit` and adds only perch's
-        // `[overlay].accent` override + pill fill on top. Since 1.10.0 the
-        // adapter also links `Effects` — sill's shared dynamic-theming
-        // atom — so the overlay's animated neon border stops
-        // re-implementing facet's `[border]` hue table and shares ONE
-        // border vocabulary with the family (see the PerchAdapterMacOS
-        // target deps below). Pinned to a SemVer tag for
-        // release/CI reproducibility; `.upToNextMinor` keeps it on a single
-        // minor (a sill minor can still break, so don't auto-jump).
-        // 3.5.0 was the first whose `ConfigSchema` ships DynamicValue leaf
-        // values + the quoted-header typed open map (t-wnvm) — the typed
-        // `.dynamicTable` shapes in PerchConfig+Spec need both. Crossing
-        // sill v2.0.0 also brings the macOS-26 platform floor (applied to
-        // `platforms` above in the same move). For local, atomic sill↔perch
-        // editing, temporarily swap this line for `.package(path: "../sill")`.
-        // Since v6 `paletteFor` is FAILABLE (returns `ThemeSpec?` — the
-        // `?? .terminal` clamp is gone, sill t-0j0z): `perchThemeSpec`
-        // unwraps loudly on its pre-validated names. v6 also ships
-        // `RetiredTheme` tombstones, which own the `catppuccin-latte`
-        // cut-list entry perch used to hand-copy (and mis-copy).
-        // COUPLED with the swift-toml-edit pin below: sill >= 8.1.0 requires
-        // swift-toml-edit 3.x, sill <= 8.0.x requires 2.x — so the two lines
-        // move TOGETHER or `swift package resolve` fails. Dependabot ignores
-        // akira-toriyama/*, so nothing else will warn about this.
-        // Floor 10.5.0 = the first tag with `ScreenCoords`, the conversion
-        // between CG and AppKit coordinates, and `Glob` (sill#261). 10.3.0
-        // was the first with `DaemonKit` (sill#249), the link
-        // between the daemon and its CLI (liveness by a locked
-        // /tmp/perch.lock, the DNC post, the status file). 10.0.0 is the
-        // CLIKit major (sill#246): perch's command line is one
-        // `CLIKit.Grammar` (PerchCLI.swift). 9.1.0 brought `FileWatch`
-        // (sill#244), the config watcher PerchApp hot-reloads through;
-        // `LogKit` (sill#210) is PerchCore's `log`.
+        // sill, the family's shared library. PerchCore takes only its modules
+        // without AppKit: `Palette` (themes), `ConfigSchema` (config.toml: one
+        // `Spec` decodes it, checks it and emits its JSON Schema), `LogKit`,
+        // `Glob`, `ScreenCoords`. The adapter adds `PaletteKit` and `Effects`,
+        // the executable `CLIKit`, `FileWatch` and `DaemonKit`.
+        // `.upToNextMinor` because a sill minor can still break, so no jump
+        // happens by itself. sill also decides the version of swift-toml-edit,
+        // whose types reach perch only through `ConfigSchema`.
+        // To edit sill and perch together, swap this line for
+        // `.package(path: "../sill")`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "10.5.0")),
-        // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
-        // Provides the `Toml` module PerchCore reads config with
-        // (`Toml.parseFlat`); the module name is unchanged so `import Toml`
-        // survives. Lives in its own repo since sill 0.11.0.
-        // 3.0.0 routes the nested `Toml.parse` through the strict tiler, so
-        // it now THROWS on spellings the old line scanner accepted (triple
-        // quotes, `[]` headers, invalid bare keys, control chars in
-        // comments). perch feels that only in `PerchConfig.validate`
-        // (`config --validate` reports it and exits 1; the daemon load path
-        // `try?`s it into zero warnings and keeps going on `parseFlat`).
-        // `parseFlat` itself is UNCHANGED — still the lenient line scanner.
-        .package(url: "https://github.com/akira-toriyama/swift-toml-edit.git",
-                 .upToNextMajor(from: "3.0.0")),
+                 .upToNextMinor(from: "13.0.0")),
     ],
     targets: [
         .target(
             name: "PerchCore",
             dependencies: [
                 .product(name: "Palette", package: "sill"),
-                .product(name: "Toml", package: "swift-toml-edit"),
-                // ConfigSchema: one declarative `Spec` drives BOTH the
-                // config.toml decode and the JSON Schema emitted for taplo
-                // completion (`perch config --emit-schema`) — so the two never drift.
+                // ConfigSchema: `PerchConfig.file` reads, decodes and checks
+                // config.toml by one `Spec`, which also emits its JSON Schema
+                // (`perch config --emit-schema`).
                 .product(name: "ConfigSchema", package: "sill"),
                 // LogKit: the family's two-level logger. `Logging.swift`
                 // declares the process-wide `log` (/tmp/perch.log, switched
@@ -163,8 +113,8 @@ let package = Package(
                 // (`PerchCLI.grammar`); CLIKit derives argv resolution,
                 // help, `--version`, the usage errors and the exit.
                 .product(name: "CLIKit", package: "sill"),
-                // ConfigSchema: shared schema engine. `config --validate`
-                // surfaces ValidationError from PerchConfig.validate (t-0029).
+                // ConfigSchema: `config --validate` and `--doctor` report
+                // what a `ConfigLoad` found.
                 .product(name: "ConfigSchema", package: "sill"),
                 // FileWatch: the family's config-file watcher. The daemon
                 // hot-reloads ~/.config/perch/config.toml through it (it

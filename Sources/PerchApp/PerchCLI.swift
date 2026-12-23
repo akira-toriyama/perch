@@ -32,7 +32,7 @@ enum PerchCLI {
                     "overlay", "hint / mode entry (needs a running daemon)",
                     verbs: overlayModes.map { mode in
                         CLIKit.Verb(mode.command.verb, mode.summary, modifiers: ["--theme"],
-                                    run: { inv in overlay(mode.command, inv) })
+                                    needsDaemon: true, run: { inv in overlay(mode.command, inv) })
                     },
                     modifiers: [
                         CLIKit.Modifier(
@@ -40,7 +40,7 @@ enum PerchCLI {
                             "live theme override until `daemon --reload` ('' clears it):\n"
                                 + "a built-in theme, `random`, or an [overlay.themes.<name>]\n"
                                 + "custom palette",
-                            standalone: { inv in overlay(nil, inv) }),
+                            needsDaemon: true, standalone: { inv in overlay(nil, inv) }),
                     ]),
                 CLIKit.Domain(
                     "daemon", "lifecycle (needs a running daemon)",
@@ -48,18 +48,18 @@ enum PerchCLI {
                         CLIKit.Verb(ControlCommand.reload.verb,
                                     "re-read ~/.config/perch/config.toml\n"
                                         + "(also clears an `overlay --theme` override)",
-                                    run: { _ in send(.reload) }),
+                                    needsDaemon: true, run: { _ in send(.reload) }),
                         CLIKit.Verb("--show", "print the active hotkey, alphabet and last event",
-                                    run: showStatus),
+                                    needsDaemon: true, run: showStatus),
                         CLIKit.Verb(ControlCommand.quit.verb, "stop the running daemon",
-                                    run: { _ in send(.quit) }),
+                                    needsDaemon: true, run: { _ in send(.quit) }),
                     ]),
                 CLIKit.Domain(
                     "config", "settings (no daemon required)",
                     verbs: [
                         CLIKit.Verb("--validate",
                                     "check config.toml against the schema; exit 1 when it\n"
-                                        + "does not parse or breaks the schema",
+                                        + "cannot be read, is not TOML or breaks the schema",
                                     run: validate),
                         CLIKit.Verb("--doctor",
                                     "health report: Accessibility, config, daemon, hotkey,\n"
@@ -91,9 +91,10 @@ enum PerchCLI {
                     ]),
             ],
             exitCodes: [
-                1: "the command failed (stderr says why): config.toml does not parse\n"
-                    + "or breaks the schema (config --validate), a config --doctor check\n"
-                    + "failed, or ax --* has no Accessibility grant or no frontmost app",
+                1: "the command failed (stderr says why): config.toml cannot be read,\n"
+                    + "is not TOML or breaks the schema (config --validate), a config\n"
+                    + "--doctor check failed, or ax --* has no Accessibility grant or no\n"
+                    + "frontmost app",
             ],
             footer: """
             ENVIRONMENT
@@ -181,37 +182,29 @@ enum PerchCLI {
 
     @MainActor
     static func validate(_: CLIKit.Invocation) -> CLIKit.Outcome {
-        validation(of: (try? String(contentsOfFile: PerchConfig.path, encoding: .utf8)) ?? "")
+        validation(of: PerchConfig.file.load())
     }
 
-    /// `config --validate` on `source` (a missing file reads as ""): the
-    /// STRUCTURAL check against the same `configSpec` that drives the
-    /// decode and `--emit-schema`. Exit 1 with every violation on stderr
-    /// when `source` does not parse or breaks the schema — the mismatches
-    /// the daemon's lenient load clamps or ignores; exit 0 with a one-line
-    /// summary of what the daemon would load.
-    static func validation(of source: String) -> CLIKit.Outcome {
-        let errors: [ValidationError]
-        do {
-            errors = try PerchConfig.validate(source)
-        } catch {
-            return .fail(1, "perch: config.toml: not parseable — \(error)")
-        }
-        guard errors.isEmpty else {
-            let lines = errors.map { "perch: \($0.message)" }
-                + ["perch: \(errors.count) validation error(s)"]
+    /// `config --validate`: exit 1 with every reason on stderr when the file
+    /// cannot be read, is not TOML or breaks the schema, and exit 0 with a
+    /// one-line summary of the config when the daemon uses the file as it is
+    /// written. What is worth knowing about a valid file comes before the
+    /// summary.
+    static func validation(of load: ConfigLoad<PerchConfig>) -> CLIKit.Outcome {
+        let lines = (load.messages + (load.root?.notes ?? [])).map { "perch: \($0)" }
+        guard load.isValid, let cfg = load.root else {
             return .fail(1, lines.joined(separator: "\n"))
         }
-        let cfg = PerchConfig.parse(source)
         // Per-app overrides and synonym groups surface only when present —
         // the at-a-glance proof that those sections parsed (issue #37).
         let perApp = cfg.behavior.perApp.isEmpty
             ? "" : ", \(cfg.behavior.perApp.count) per-app override(s)"
         let synonyms = cfg.search.synonyms.isEmpty
             ? "" : ", \(cfg.search.synonyms.count) synonym group(s)"
-        return .ok("perch: loaded hotkey=\(cfg.hotkey.active), "
-                   + "alphabet=\"\(cfg.labels.alphabet)\", "
-                   + "\(cfg.behavior.roles.count) role(s)\(perApp)\(synonyms)")
+        let summary = "perch: loaded hotkey=\(cfg.hotkey.active), "
+            + "alphabet=\"\(cfg.labels.alphabet)\", "
+            + "\(cfg.behavior.roles.count) role(s)\(perApp)\(synonyms)"
+        return .ok((lines + [summary]).joined(separator: "\n"))
     }
 
     @MainActor
@@ -223,7 +216,7 @@ enum PerchCLI {
     /// which would append a newline the file does not have.
     @MainActor
     static func emitSchema(_: CLIKit.Invocation) -> CLIKit.Outcome {
-        CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok, stdout: PerchConfig.jsonSchema)
+        CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok, stdout: PerchConfig.file.spec.jsonSchema())
     }
 
     // MARK: - ax domain (standalone diagnostics)
@@ -266,7 +259,8 @@ enum PerchCLI {
         guard AXTrust.isTrusted() else { return axNotGranted }
         guard let front = NSWorkspace.shared.frontmostApplication else { return noFrontmost }
         let bid = front.bundleIdentifier ?? "<no bundle id>"
-        let elements = enumerator(AXUIElementSource(config: PerchConfig.load()))
+        let load = PerchConfig.file.load()
+        let elements = enumerator(AXUIElementSource(config: load.root ?? .default))
         var lines = ["perch \(label) → \(bid) (pid \(front.processIdentifier))",
                      "found \(elements.count) labelable element(s):"]
         for (i, e) in elements.enumerated() {
@@ -281,7 +275,12 @@ enum PerchCLI {
                              Int(f.minX), Int(f.minY), Int(f.width), Int(f.height))
             lines.append("  \(num)  \(role)  \(pos)  \(title)")
         }
-        return .ok(lines.joined(separator: "\n"))
+        // A daemon that starts on a refused file runs on the defaults too.
+        let refused = load.root == nil
+            ? load.messages.map { "perch: \($0)\n" } + ["perch: the defaults are used\n"] : []
+        return CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok,
+                              stdout: lines.joined(separator: "\n") + "\n",
+                              stderr: refused.joined())
     }
 
     static let noFrontmost = CLIKit.Outcome.fail(

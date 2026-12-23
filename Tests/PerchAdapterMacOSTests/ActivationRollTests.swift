@@ -12,7 +12,7 @@ struct ActivationRollTests {
     private func canvas() -> OverlayCanvas {
         OverlayCanvas(
             frame: NSRect(x: 0, y: 0, width: 100, height: 100),
-            config: PerchConfig.parse("""
+            config: decoded("""
                 [overlay.effect]
                 appear = "random"
 
@@ -48,7 +48,7 @@ struct ActivationRollTests {
     @Test func aReloadNeverLeavesRandomToTheFrames() {
         let canvas = canvas()
         canvas.beginActivation(bundleID: nil)
-        canvas.updateConfig(PerchConfig.parse("""
+        canvas.updateConfig(decoded("""
             [overlay.effect]
             appear = "random"
 

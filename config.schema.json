@@ -117,7 +117,7 @@
             "TextField",
             "SearchField"
           ],
-          "description" : "AX roles to label (no `AX` prefix). Empty entries dropped.",
+          "description" : "AX roles to label (no `AX` prefix).",
           "items" : {
             "type" : "string"
           },
@@ -284,7 +284,7 @@
           "properties" : {
             "color-cycle-seconds" : {
               "default" : 3,
-              "description" : "Hue rotation period (seconds). Clamped 0..120 (0 locks the color); out-of-range falls back to 3.0.",
+              "description" : "Hue rotation period (seconds). Clamped 0..120 (0 locks the color).",
               "maximum" : 120,
               "minimum" : 0,
               "type" : "number"
@@ -310,7 +310,7 @@
             },
             "width" : {
               "default" : 1.5,
-              "description" : "Border line width (pt). Clamped 0.5..30; out-of-range falls back to 1.5.",
+              "description" : "Border line width (pt). Clamped 0.5..30.",
               "maximum" : 30,
               "minimum" : 0.5,
               "type" : "number"
@@ -338,7 +338,7 @@
             },
             "duration-scale" : {
               "default" : 1,
-              "description" : "Multiplier on every animation duration. Clamped 0.1..5.0; out-of-range falls back to 1.0.",
+              "description" : "Multiplier on every animation duration. Clamped 0.1..5.0.",
               "maximum" : 5,
               "minimum" : 0.10000000000000001,
               "type" : "number"
@@ -442,7 +442,7 @@
         },
         "show-modifier-badge" : {
           "default" : "off",
-          "description" : "Modifier-badge corner annotation: off / glyph / action. The quoted bool spellings map to glyph / off; a bare bool falls back to off.",
+          "description" : "Modifier-badge corner annotation: off / glyph / action. The quoted bool spellings map to glyph / off.",
           "enum" : [
             "off",
             "glyph",
@@ -497,10 +497,12 @@
             "description" : "One user palette; every key optional with a per-key default.",
             "properties" : {
               "accent" : {
+                "default" : "white",
                 "description" : "Border / matched glow / prefix colour token. Default white.",
                 "type" : "string"
               },
               "font" : {
+                "default" : "mono",
                 "description" : "Pill font family. Default mono.",
                 "enum" : [
                   "mono",
@@ -511,6 +513,7 @@
                 "type" : "string"
               },
               "miss" : {
+                "default" : "#ef4444",
                 "description" : "Red-flash override colour token.",
                 "type" : "string"
               },
@@ -525,6 +528,7 @@
                 "type" : "number"
               },
               "text" : {
+                "default" : "white",
                 "description" : "Unrolled label colour token. Default white.",
                 "type" : "string"
               }

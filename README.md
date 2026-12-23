@@ -174,8 +174,8 @@ swap one kind apiece (so the two read differently at a glance):
 
 - **`appear`** — pills entering. Kinds: `off` / `pop` /
   `cascade` / `fade-in` / `drop-in` / `bloom` / `random`. Default
-  `pop` (150ms scale-in). Exit-side kinds (`fade`, `explode`, …)
-  silently fall back to `pop`.
+  `pop` (150ms scale-in). The exit-side kinds (`fade`, `explode`,
+  …) are not kinds of `appear`.
 - **`match`** — winning pill on resolve. Kinds: `off` / `fade` /
   **`explode`** / `drop` / `rise` / `slide-left` / `slide-right` /
   `vibrate` / `fireworks` / `confetti` / `random`.
@@ -213,12 +213,19 @@ density / depth / nest-min-size, `[chord]` leader + timeout, and
 `[overlay].shortcut-badge` — lives in [config.toml](config.toml).
 Every knob has a heredoc explaining what it does + the clamp range.
 
+A mistake in the file does not stop perch. A number out of range stops
+at the nearest bound, and any other value that a key cannot hold leaves
+the key at its default. A file that is not valid TOML is not used at
+all: perch keeps the settings it has, or starts with the defaults,
+until the file is fixed. `perch config --validate` lists every mistake
+with its line, except unknown keyboard keys and roles. So does `/tmp/perch.log`.
+
 ## CLI
 
 | Command | Needs | Purpose |
 |---|---|---|
 | `perch` | — | run the daemon (agent; waits for the hotkey) |
-| `perch config --validate` | — | check `~/.config/perch/config.toml` against the schema; exit 1 when it does not parse or breaks the schema |
+| `perch config --validate` | — | check `~/.config/perch/config.toml` against the schema; exit 1 when it cannot be read, is not TOML or breaks the schema |
 | `perch config --doctor [--json]` | — | health report (Accessibility, config, daemon, hotkey, screens, frontmost app, log file); `--json` prints the same report as JSON |
 | `perch config --emit-schema` | — | print the config.toml JSON Schema (Draft-07) to stdout |
 | `perch overlay --activate` | daemon | show hint overlay now (CLI alternative to the hotkey) |

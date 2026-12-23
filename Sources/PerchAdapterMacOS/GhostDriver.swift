@@ -39,9 +39,8 @@ final class GhostDriver {
         intensity: EffectIntensity,
         duration: TimeInterval
     ) {
-        // Particle kinds (fireworks / confetti) downgrade to .fade
-        // for the narrow context — see Config.parseEffect for the
-        // user-facing warning. Per-event logging would spam.
+        // The particle kinds draw as a fade here; `PerchConfig.notes`
+        // tells the user.
         let safe: MatchEffect =
             (kind == .fireworks || kind == .confetti) ? .fade : kind
         guard safe != .off, safe != .random else { return }
