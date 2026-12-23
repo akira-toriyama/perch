@@ -405,7 +405,7 @@ The five-stage filter of AX enumeration. Each stage exists to kill one
 
 Stages 4 and 5 look only at frames: they are `ElementFilter` in PerchCore.
 - Details: [docs/architecture.md](architecture.md) "AX filter chain"
-- **Don't call it:** ax pipeline, element filter
+- **Don't call it:** ax pipeline, element filter (`ElementFilter` is stages 4 and 5 alone)
 
 ### `ax --dump`
 The diagnostic command that **enumerates and prints every AX element perch

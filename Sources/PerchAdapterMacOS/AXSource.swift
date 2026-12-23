@@ -11,7 +11,7 @@
 //   5. Keep only nodes whose role (without `AX`) is in `roles`,
 //      that support `kAXPressAction` (rules out decorative
 //      divs that map to a role but don't actually click), and
-//      whose frame intersects the window's frame.
+//      whose frame has its centre in the window's frame.
 //   6. De-duplicate near-overlapping pills (`ElementFilter`)
 //      so a tightly nested AX tree doesn't pile a wall of pills
 //      on the same visible button.
@@ -37,7 +37,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
 
     // Whole config snapshot. Used as the source-of-truth for both
     // the global `[behavior]` knobs (via `config.behavior.roles` / `config.behavior.webRoles`
-    // / `config.behavior.minSize` / `config.behavior.excludeApps`) and per-app override
+    // / `config.behavior.minSize` / `config.behavior.excludes`) and per-app override
     // resolution at enumerate-time (`config.effectiveX(for:)`).
     //
     // Held as a single value rather than destructured Sets so updateConfig
