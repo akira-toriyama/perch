@@ -8,7 +8,7 @@ final class Journal: @unchecked Sendable {
     var lines: [String] = []
 }
 
-final class FakeTap: KeyEventSource, @unchecked Sendable {
+final class FakeTap: KeyEventSource {
     let journal: Journal
     let works: Bool
     var handlers: KeyHandlers?

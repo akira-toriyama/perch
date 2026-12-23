@@ -46,6 +46,13 @@ struct ModeSessionTests {
         }
     }
 
+    @Test func aTapThatGivesUpEndsTheMode() throws {
+        let (mode, tap) = make()
+        mode.start()
+        try #require(tap.handlers).gaveUp()
+        #expect(journal.lines == ["open", "install", "close", "uninstall", "onEnd"])
+    }
+
     @Test func aTapThatCannotBeInstalledEndsTheMode() {
         let (mode, _) = make(works: false)
         #expect(!mode.start())
@@ -57,7 +64,7 @@ struct ModeSessionTests {
     @Test func theTapListensOnlyForWhatTheModeUses() throws {
         let (plain, plainTap) = make()
         plain.start()
-        #expect(plainTap.handlers?.keyUp == nil)
+        #expect(plainTap.handlers?.release == nil)
         #expect(plainTap.handlers?.modifiers == nil)
 
         journal.lines = []
@@ -65,8 +72,10 @@ struct ModeSessionTests {
         mode.start()
         let handlers = try #require(tap.handlers)
         #expect(handlers.keyDown(key(" ", code: KeyCode.space)) == false)
-        #expect(handlers.keyUp?(KeyCode.space) == false)
-        #expect(handlers.keyUp?(KeyCode.space) == true)
+        let release = try #require(handlers.release)
+        #expect(release.key == KeyCode.space)
+        #expect(release.reachesApp() == false)
+        #expect(release.reachesApp() == true)
         handlers.modifiers?(.maskShift)
         #expect(journal.lines == ["open", "install", "peek true", "peek false", "modifiers"])
     }

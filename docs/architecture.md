@@ -310,9 +310,23 @@ CGEvent ─ KeyTap ─→ KeyPress ─ ModeKeys ─→ KeyReply ─→ ModeSessi
 `[hotkey].cancel` and `[overlay].peek-key`. `ModeSession` is the start and the
 stop that every mode shares. Its stop calls the mode's `close()` before it
 removes the tap, so drag mode releases the mouse button while no key can reach
-the app. Drag mode handles a key after the tap's callback has returned
-(`KeyTap(answersLater:)` says why). When a key ends the mode and is meant for
-the app, the tap posts that key again.
+the app.
+
+`KeyTap` runs on a thread of its own, and the mode answers on the main thread:
+
+1. The callback swallows the key and returns at once. So a key that is typed
+   while the main thread is busy does not reach the app.
+2. After the callback has returned, the mode answers the keys in the order they
+   were typed. The comment of `KeyTap` says what goes wrong with a mouse event
+   that is posted earlier.
+3. When the app is to get the key, the tap posts it again with a mark in
+   `eventSourceUserData`, and lets the marked key pass.
+
+A modifier reaches the app at once, and so does the release of a key, with two
+exceptions: the release waits behind its own press, and the mode answers the
+release of the peek key. When the oldest key has waited for its answer for
+5 seconds, the tap drops the keys that it holds and leaves the keyboard to the
+app, and the mode ends when the main thread is back.
 
 ## Multi-screen + display-coord conversion
 

@@ -1,4 +1,4 @@
-// Session-level CGEventTap for keyDown capture during hint mode.
+// Session-level CGEventTap for the keys while a mode is up.
 //
 // Why a tap and not `NSEvent.addLocalMonitorForEvents`: perch runs
 // as an accessory app that *never takes focus* — taking focus would
@@ -18,132 +18,297 @@ import AppKit
 import CoreGraphics
 import Foundation
 import PerchCore
+import Synchronization
 
-/// What a mode does with the keyboard's events. `keyDown` and `keyUp` return
-/// whether the event reaches the app; nil means that every event of that kind
-/// does. `modifiers` only watches: a held modifier always reaches the app, or
-/// Cmd-Tab would stop working while a mode is up.
+/// What a mode does with the keyboard's events. A `Bool` says whether the
+/// event reaches the app.
 struct KeyHandlers: Sendable {
-    var keyDown: @Sendable (KeyPress) -> Bool
-    var keyUp: (@Sendable (CGKeyCode) -> Bool)?
-    var modifiers: (@Sendable (CGEventFlags) -> Void)?
+    var keyDown: @MainActor @Sendable (KeyPress) -> Bool
+    /// The one key whose release the mode answers too. Every other release
+    /// reaches the app.
+    var release: (key: CGKeyCode, reachesApp: @MainActor @Sendable () -> Bool)?
+    /// Only watches: a held modifier always reaches the app, or Cmd-Tab would
+    /// stop working while a mode is up.
+    var modifiers: (@MainActor @Sendable (CGEventFlags) -> Void)?
+    /// The source has given up on the mode, which must end. The keys that it
+    /// held are gone.
+    var gaveUp: @MainActor @Sendable () -> Void
 }
 
 /// Where the key events come from: `KeyTap`, or a stand-in in a test.
-protocol KeyEventSource: AnyObject, Sendable {
+@MainActor
+protocol KeyEventSource: AnyObject {
     /// False when the source cannot deliver events.
     func install(_ handlers: KeyHandlers) -> Bool
     func uninstall()
 }
 
-final class KeyTap: KeyEventSource, @unchecked Sendable {
+/// Swallows a key on its own thread, and lets the mode answer it later on the
+/// main thread. A key that the mode gives to the app is posted again.
+///
+/// The callback never waits for the main thread. macOS turns a tap off that
+/// does not answer for about a second, and gives the key to the app, so a
+/// main thread that is busy (the first pill to be drawn compiles a shader for
+/// seconds) would leak what the user types.
+///
+/// The mode answers only after the callback has returned. A mouse event that
+/// is posted before that goes wrong (macOS 26.5, measured on 2026-12-22): the
+/// app does not get the press of a click, and a button released with a
+/// modifier held stays down in the combined session state.
+@MainActor
+final class KeyTap: KeyEventSource {
 
-    var handlers: KeyHandlers?
-    private var tap: CFMachPort?
-    private var runLoopSource: CFRunLoopSource?
-    private let answersLater: Bool
+    /// A key that the tap has swallowed and the mode has not answered yet.
+    private struct Held: @unchecked Sendable {
+        /// A copy, which only the main thread reads.
+        let event: CGEvent
+        let isRelease: Bool
+        let code: CGKeyCode
+        let time: TimeInterval
+    }
+
+    private struct State: @unchecked Sendable {
+        var port: CFMachPort?
+        /// Nil when the mode has ended.
+        var handlers: KeyHandlers?
+        /// In the order they were typed. The first one is being answered.
+        var held: [Held] = []
+        /// The presses that the tap has posted again and not seen yet. What is
+        /// typed meanwhile would overtake them.
+        var sent: Set<CGKeyCode> = []
+        /// The main thread was away for too long. The app gets every key from
+        /// then on, and the mode ends when the main thread is back.
+        var gaveUp = false
+
+        mutating func givesUp(at now: TimeInterval) -> Bool {
+            if !gaveUp, let oldest = held.first, now - oldest.time > KeyTap.patience {
+                gaveUp = true
+                log.line("keytap: no answer for \(Int(KeyTap.patience)) s — "
+                    + "the keys go to the app, and the mode will end")
+            }
+            return gaveUp
+        }
+    }
+
+    /// How long the oldest key waits for its answer. macOS would take the
+    /// keyboard back from a tap whose callback hangs. This callback never
+    /// does, so the tap has to let go by itself.
+    nonisolated static let patience: TimeInterval = 5
+
+    private nonisolated let state = Mutex(State())
+    private nonisolated let clock: @Sendable () -> TimeInterval
     private let send: (CGEvent) -> Void
 
-    /// With `answersLater`, a keyDown is swallowed, and its handler runs when
-    /// the callback has returned. A mode that holds a mouse button needs
-    /// this: when the button is released before the callback of a key with a
-    /// modifier returns, it stays down in the combined session state until
-    /// the next release, whichever thread posts it (macOS 26.5, measured on
-    /// 2026-12-22). `send` then posts the key when the handler gives it to
-    /// the app. Only an answer that ends the mode may give it, or this tap
-    /// would get the key again.
     init(
-        answersLater: Bool = false,
+        clock: @escaping @Sendable () -> TimeInterval = { CACurrentMediaTime() },
         send: @escaping (CGEvent) -> Void = { $0.post(tap: .cghidEventTap) }
     ) {
-        self.answersLater = answersLater
+        self.clock = clock
         self.send = send
     }
 
-    deinit { uninstall() }
+    var handlers: KeyHandlers? {
+        get { state.withLock { $0.handlers } }
+        set { state.withLock { $0.handlers = newValue } }
+    }
+
+    /// Marks the keys that this tap posts, which pass it. The tap of another
+    /// mode takes them: when that mode is up by then, they are for it.
+    private nonisolated var mark: Int64 { Int64(Int(bitPattern: ObjectIdentifier(self))) }
 
     /// Does nothing when the tap is already installed. Creating it fails
     /// without the Accessibility grant.
     func install(_ handlers: KeyHandlers) -> Bool {
-        guard tap == nil else { return true }
-        self.handlers = handlers
+        guard state.withLock({ $0.port == nil }) else { return true }
 
-        var types: [CGEventType] = [.keyDown]
-        if handlers.keyUp != nil { types.append(.keyUp) }
+        var types: [CGEventType] = [.keyDown, .keyUp]
         if handlers.modifiers != nil { types.append(.flagsChanged) }
         let mask = types.reduce(CGEventMask(0)) { $0 | 1 << $1.rawValue }
-        let userInfo = Unmanaged.passUnretained(self).toOpaque()
+        // `close` gives this up, after the last callback.
+        let userInfo = Unmanaged.passRetained(self)
 
         guard let port = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
             options: .defaultTap,
             eventsOfInterest: mask,
-            callback: { _, type, event, userInfo in
-                guard let userInfo else { return Unmanaged.passUnretained(event) }
-                let tap = Unmanaged<KeyTap>.fromOpaque(userInfo).takeUnretainedValue()
-                return tap.reachesApp(type, event) ? Unmanaged.passUnretained(event) : nil
-            },
-            userInfo: userInfo
+            callback: Self.callback,
+            userInfo: userInfo.toOpaque()
         ) else {
+            userInfo.release()
             log.line("keytap: tapCreate failed (missing Accessibility?)")
             return false
         }
 
-        tap = port
-        let src = CFMachPortCreateRunLoopSource(nil, port, 0)
-        CFRunLoopAddSource(CFRunLoopGetCurrent(), src, .commonModes)
-        runLoopSource = src
+        state.withLock {
+            $0.port = port
+            $0.handlers = handlers
+        }
+        CFRunLoopAddSource(
+            KeyTapThread.runLoop, CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes)
+        CFRunLoopWakeUp(KeyTapThread.runLoop)
         CGEvent.tapEnable(tap: port, enable: true)
         return true
     }
 
-    func reachesApp(_ type: CGEventType, _ event: CGEvent) -> Bool {
+    /// Not written inside `install`, where it would belong to the main actor
+    /// and trap on the thread of the tap.
+    private nonisolated static let callback: CGEventTapCallBack = { _, type, event, userInfo in
+        guard let userInfo else { return Unmanaged.passUnretained(event) }
+        let tap = Unmanaged<KeyTap>.fromOpaque(userInfo).takeUnretainedValue()
+        return tap.reachesApp(type, event) ? Unmanaged.passUnretained(event) : nil
+    }
+
+    /// What the callback answers, on the thread of the tap.
+    nonisolated func reachesApp(_ type: CGEventType, _ event: CGEvent) -> Bool {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
-            // The system disables a tap that answers too slowly. Left like
-            // that, the overlay would stay up and hear no key.
-            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            // Left like that, the overlay would stay up and hear no key.
+            let port = state.withLock { $0.handlers == nil ? nil : $0.port }
+            if let port {
+                CGEvent.tapEnable(tap: port, enable: true)
+                let reason = type == .tapDisabledByTimeout ? "Timeout" : "UserInput"
+                log.line("keytap: tapDisabledBy\(reason) — turned on again")
+            }
             return true
-        case .keyDown:
-            guard answersLater, let key = event.copy() else {
-                return handlers?.keyDown(KeyPress(event)) ?? true
+        case .keyDown, .keyUp:
+            if event.getIntegerValueField(.eventSourceUserData) == mark {
+                if type == .keyDown { state.withLock { _ = $0.sent.remove(event.keyCode) } }
+                return true
             }
-            nonisolated(unsafe) let held = key
-            DispatchQueue.main.async {
-                // No handlers: a key before this one has ended the mode.
-                if self.handlers?.keyDown(KeyPress(held)) ?? true { self.send(held) }
-            }
+            guard hold(event, isRelease: type == .keyUp) else { return true }
+            onMain { self.answerNext() }
             return false
-        case .keyUp:
-            let code = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
-            return handlers?.keyUp?(code) ?? true
         case .flagsChanged:
-            handlers?.modifiers?(event.flags)
+            let flags = event.flags
+            onMain { self.handlers?.modifiers?(flags) }
             return true
         default:
             return true
         }
     }
 
+    /// The run loop hands `work` over when the callback has returned.
+    private nonisolated func onMain(_ work: @escaping @MainActor @Sendable () -> Void) {
+        KeyTapThread.perform { DispatchQueue.main.async(execute: work) }
+    }
+
+    /// False when the event is not for the mode.
+    private nonisolated func hold(_ event: CGEvent, isRelease: Bool) -> Bool {
+        guard let copy = event.copy() else { return false }
+        let key = Held(
+            event: copy, isRelease: isRelease, code: event.keyCode, time: clock())
+        return state.withLock { state in
+            // After the mode has ended, a key still waits behind the ones that
+            // the app has not got yet.
+            guard state.handlers != nil || !state.held.isEmpty || !state.sent.isEmpty,
+                  !state.givesUp(at: key.time)
+            else { return false }
+            // The app gets a release at once, but never before its press.
+            guard !isRelease || key.code == state.handlers?.release?.key
+                    || state.sent.contains(key.code)
+                    || state.held.contains(where: { $0.code == key.code })
+            else { return false }
+            state.held.append(key)
+            return true
+        }
+    }
+
+    /// Let the mode answer the oldest key. Runs once for each key held.
+    private func answerNext() {
+        let now = clock()
+        let next = state.withLock { $0.givesUp(at: now) ? nil : $0.held.first }
+        // The answer itself may take so long that the tap gives up.
+        if let next, answer(next), !state.withLock({ $0.gaveUp }) {
+            next.event.setIntegerValueField(.eventSourceUserData, value: mark)
+            if !next.isRelease { state.withLock { _ = $0.sent.insert(next.code) } }
+            send(next.event)
+        }
+        let gaveUp = state.withLock { state in
+            if state.gaveUp { state.held = [] } else { state.held.removeFirst() }
+            return state.gaveUp
+        }
+        if gaveUp { handlers?.gaveUp() }
+        removeIfDone()
+    }
+
+    /// Without handlers, a key before this one has ended the mode.
+    private func answer(_ key: Held) -> Bool {
+        guard let handlers else { return true }
+        guard key.isRelease else { return handlers.keyDown(KeyPress(key.event, time: key.time)) }
+        return key.code == handlers.release?.key ? handlers.release?.reachesApp() ?? true : true
+    }
+
     func uninstall() {
         handlers = nil
-        if let src = runLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetCurrent(), src, .commonModes)
-            runLoopSource = nil
-        }
-        if let port = tap {
+        removeIfDone()
+    }
+
+    /// Without handlers and held keys the tap only lets events pass. It goes
+    /// away in two steps, because an event that is on its way through a tap is
+    /// lost when its port closes (macOS 26.5: 10 of 40 keys were lost or came
+    /// late, 2026-12-23), and the key that ended the mode is often on its way.
+    private func removeIfDone() {
+        guard isDone else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.linger) {
+            guard self.isDone, let port = self.state.withLock({ $0.port }) else { return }
+            self.state.withLock { $0.port = nil }
             CGEvent.tapEnable(tap: port, enable: false)
-            CFMachPortInvalidate(port)
-            tap = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.linger) { self.close(port) }
         }
+    }
+
+    private var isDone: Bool { state.withLock { $0.handlers == nil && $0.held.isEmpty } }
+
+    private func close(_ port: CFMachPort) {
+        nonisolated(unsafe) let port = port
+        // On the thread of the callback, so that none is running.
+        KeyTapThread.perform {
+            CFMachPortInvalidate(port)
+            Unmanaged.passUnretained(self).release()
+        }
+    }
+
+    private static let linger: TimeInterval = 0.5
+}
+
+/// The thread whose run loop calls the tap. It lives as long as perch, and
+/// sleeps while no mode is up.
+enum KeyTapThread {
+    nonisolated(unsafe) static let runLoop: CFRunLoop = {
+        nonisolated(unsafe) var runLoop: CFRunLoop?
+        let started = DispatchSemaphore(value: 0)
+        let thread = Thread {
+            runLoop = CFRunLoopGetCurrent()
+            // A run loop with nothing to wait for returns at once.
+            RunLoop.current.add(NSMachPort(), forMode: .common)
+            started.signal()
+            CFRunLoopRun()
+        }
+        thread.name = "perch.keytap"
+        thread.qualityOfService = .userInteractive
+        thread.start()
+        started.wait()
+        return runLoop!
+    }()
+
+    /// Runs `work` in the next turn of the run loop.
+    static func perform(_ work: @escaping @Sendable () -> Void) {
+        CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue, work)
+        CFRunLoopWakeUp(runLoop)
+    }
+}
+
+extension CGEvent {
+    fileprivate var keyCode: CGKeyCode {
+        CGKeyCode(getIntegerValueField(.keyboardEventKeycode))
     }
 }
 
 extension KeyPress {
     /// Reads a keyDown event. Main thread only: it asks AppKit for the
     /// current keyboard layout.
-    init(_ event: CGEvent) {
+    init(_ event: CGEvent, time: TimeInterval = 0) {
         var length = 0
         var units = [UniChar](repeating: 0, count: 4)
         event.keyboardGetUnicodeString(
@@ -158,10 +323,10 @@ extension KeyPress {
             ? nil
             : NSEvent(cgEvent: event)?.characters(byApplyingModifiers: [])
         self.init(
-            code: CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode)),
+            code: event.keyCode,
             flags: event.flags,
             typed: typed,
             bare: bare?.lowercased() ?? typed,
-            time: CACurrentMediaTime())
+            time: time)
     }
 }

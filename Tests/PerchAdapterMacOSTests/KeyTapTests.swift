@@ -1,55 +1,207 @@
 import CoreGraphics
 import Foundation
+import Synchronization
 import Testing
 import PerchCore
 @testable import PerchAdapterMacOS
 
-/// What the tap does with a keyDown. No tap is installed here, and no event is
-/// posted.
+/// What the tap does with the keys, on the thread that it runs on. No tap is
+/// installed here, and no event is posted.
 @MainActor
 struct KeyTapTests {
 
-    private let journal = Journal()
+    /// The time that the tap reads.
+    private final class Clock: Sendable {
+        private let time = Mutex<TimeInterval>(0)
+        var now: TimeInterval {
+            get { time.withLock { $0 } }
+            set { time.withLock { $0 = newValue } }
+        }
+    }
 
-    private func make(answersLater: Bool) -> KeyTap {
-        let tap = KeyTap(answersLater: answersLater, send: { [journal] event in
-            journal.lines.append("send \(event.getIntegerValueField(.keyboardEventKeycode))")
+    private final class Sent {
+        var events: [CGEvent] = []
+    }
+
+    private let journal = Journal()
+    private let clock = Clock()
+    private let sent = Sent()
+
+    /// The tap of a mode that ends at key 7 and gives it to the app.
+    private func make() -> KeyTap {
+        let tap = KeyTap(clock: { [clock] in clock.now }, send: { [journal, sent] event in
+            let up = event.type == .keyUp ? " up" : ""
+            journal.lines.append("send \(event.getIntegerValueField(.keyboardEventKeycode))\(up)")
+            sent.events.append(event)
         })
-        tap.handlers = KeyHandlers(keyDown: { [journal, weak tap] key in
-            journal.lines.append("answer \(key.code)")
-            guard key.code == 7 else { return false }
-            tap?.uninstall()
-            return true
-        })
+        tap.handlers = KeyHandlers(
+            keyDown: { [journal, weak tap] key in
+                journal.lines.append("answer \(key.code)")
+                guard key.code == 7 else { return false }
+                tap?.uninstall()
+                return true
+            },
+            gaveUp: { [journal, weak tap] in
+                journal.lines.append("gave up")
+                tap?.uninstall()
+            })
         return tap
     }
 
-    private func keyDown(_ code: CGKeyCode) throws -> CGEvent {
-        try #require(CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true))
+    private func key(_ code: CGKeyCode, up: Bool = false) throws -> CGEvent {
+        try #require(CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: !up))
     }
 
-    /// Run what the main queue holds now.
-    private func nextTurn() async {
-        await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+    /// Whether each event reaches the app. The main thread is blocked until
+    /// the tap has said so for all of them.
+    private func type(_ events: CGEvent..., into tap: KeyTap) throws -> [Bool] {
+        try type(events, into: tap)
     }
 
-    @Test func aKeyIsAnsweredInTheCallback() throws {
-        let tap = make(answersLater: false)
-        #expect(tap.reachesApp(.keyDown, try keyDown(2)) == false)
-        #expect(tap.reachesApp(.keyDown, try keyDown(7)) == true)
-        #expect(journal.lines == ["answer 2", "answer 7"])
-    }
-
-    /// Drag mode releases the button while it answers, so the callback must
-    /// have returned by then, and the app gets the key only after that.
-    @Test func aLaterAnswerRunsAfterTheCallbackAndThenSendsTheKey() async throws {
-        let tap = make(answersLater: true)
-        for code: CGKeyCode in [2, 7, 2] {
-            #expect(tap.reachesApp(.keyDown, try keyDown(code)) == false)
+    private func type(_ events: [CGEvent], into tap: KeyTap) throws -> [Bool] {
+        nonisolated(unsafe) let events = events
+        nonisolated(unsafe) var reached: [Bool] = []
+        let done = DispatchSemaphore(value: 0)
+        KeyTapThread.perform {
+            reached = events.map { tap.reachesApp($0.type, $0) }
+            done.signal()
         }
+        try #require(done.wait(timeout: .now() + 10) == .success, "the tap waits for the main thread")
+        return reached
+    }
+
+    /// Let the mode answer every key that the tap holds.
+    private func answers() async {
+        await withCheckedContinuation { done in
+            KeyTapThread.perform { DispatchQueue.main.async { done.resume() } }
+        }
+    }
+
+    @Test func aBusyMainThreadLeaksNoKeyAndAnswersInOrder() async throws {
+        let tap = make()
+        #expect(try type(key(2), key(7), key(2), into: tap) == [false, false, false])
         #expect(journal.lines.isEmpty)
-        await nextTurn()
+        await answers()
         // The mode has ended at 7, so the last key is the app's.
         #expect(journal.lines == ["answer 2", "answer 7", "send 7", "send 2"])
+        #expect(try type(sent.events, into: tap) == [true, true])
+        #expect(try type(key(2), into: tap) == [true])
+    }
+
+    /// The main thread is free here. A click that the answer posts before the
+    /// callback has returned does not reach the app.
+    @Test func theAnswerWaitsUntilTheCallbackHasReturned() async throws {
+        let tap = make()
+        nonisolated(unsafe) let event = try key(2)
+        let inCallback = Mutex(false)
+        tap.handlers?.keyDown = { [journal] _ in
+            journal.lines.append("in callback: \(inCallback.withLock { $0 })")
+            return false
+        }
+        await withCheckedContinuation { done in
+            KeyTapThread.perform {
+                inCallback.withLock { $0 = true }
+                _ = tap.reachesApp(.keyDown, event)
+                Thread.sleep(forTimeInterval: 0.05)
+                inCallback.withLock { $0 = false }
+                done.resume()
+            }
+        }
+        await answers()
+        #expect(journal.lines == ["in callback: false"])
+    }
+
+    /// The tap is still there when the app gets a key from it.
+    @Test func aKeyThatTheTapHasSentPassesItButNotTheTapOfTheNextMode() async throws {
+        let tap = make()
+        tap.handlers?.keyDown = { _ in true }
+        #expect(try type(key(3), into: tap) == [false])
+        await answers()
+        let back = try #require(sent.events.first)
+        #expect(try type(back, into: tap) == [true])
+        #expect(try type(back, into: make()) == [false])
+    }
+
+    @Test func aReleaseIsHeldOnlyBehindItsPress() async throws {
+        let tap = make()
+        #expect(try type(key(2, up: true), into: tap) == [true])
+        #expect(try type(key(7), key(3, up: true), key(7, up: true), into: tap) == [false, true, false])
+        await answers()
+        #expect(journal.lines == ["answer 7", "send 7", "send 7 up"])
+    }
+
+    /// What is typed while a key is on its way back through the tap would
+    /// reach the app before it.
+    @Test func theAppGetsASentKeyBeforeWhatWasTypedAfterIt() async throws {
+        let tap = make()
+        #expect(try type(key(7), into: tap) == [false])
+        await answers()
+        #expect(try type(key(7, up: true), key(3), into: tap) == [false, false])
+        await answers()
+        #expect(journal.lines == ["answer 7", "send 7", "send 7 up", "send 3"])
+        #expect(try type(sent.events, into: tap) == [true, true, true])
+        #expect(try type(key(3, up: true), into: tap) == [true])
+    }
+
+    /// The peek key: the mode decides whether the app gets its release.
+    @Test(arguments: [true, false])
+    func theModeAnswersTheReleaseOfItsOwnKey(_ reaches: Bool) async throws {
+        let tap = make()
+        tap.handlers?.release = (49, { [journal] in
+            journal.lines.append("release")
+            return reaches
+        })
+        #expect(try type(key(49, up: true), into: tap) == [false])
+        await answers()
+        #expect(journal.lines == (reaches ? ["release", "send 49 up"] : ["release"]))
+    }
+
+    @Test func modifiersReachTheAppAtOnce() async throws {
+        let tap = make()
+        tap.handlers?.modifiers = { [journal] in journal.lines.append("modifiers \($0.rawValue)") }
+        let shift = try key(56)
+        shift.type = .flagsChanged
+        shift.flags = .maskShift
+        #expect(try type(key(2), shift, into: tap) == [false, true])
+        await answers()
+        #expect(journal.lines == ["answer 2", "modifiers \(CGEventFlags.maskShift.rawValue)"])
+    }
+
+    /// A main thread that never comes back must not take the keyboard along.
+    @Test func theTapLetsGoOfTheKeyboardAndTheModeEnds() async throws {
+        let tap = make()
+        #expect(try type(key(2), key(7), into: tap) == [false, false])
+        clock.now = KeyTap.patience
+        #expect(try type(key(2), into: tap) == [false])
+        clock.now = KeyTap.patience + 0.1
+        #expect(try type(key(2), key(2, up: true), key(3), into: tap) == [true, true, true])
+        await answers()
+        #expect(journal.lines == ["gave up"])
+        #expect(tap.handlers == nil)
+    }
+
+    @Test func aKeyThatIsAnsweredTooLateEndsTheModeInstead() async throws {
+        let tap = make()
+        #expect(try type(key(2), key(7), into: tap) == [false, false])
+        clock.now = KeyTap.patience + 0.1
+        await answers()
+        #expect(journal.lines == ["gave up"])
+        #expect(try type(key(2), into: tap) == [true])
+    }
+
+    /// The answer to a key can be what keeps the main thread busy.
+    @Test func aKeyIsNotSentWhenItsOwnAnswerTookTooLong() async throws {
+        let tap = make()
+        let last = try key(3)
+        var reached: [Bool] = []
+        tap.handlers?.keyDown = { [clock] _ in
+            clock.now = KeyTap.patience + 0.1
+            reached = (try? self.type(last, into: tap)) ?? []
+            return true
+        }
+        #expect(try type(key(2), into: tap) == [false])
+        await answers()
+        #expect(reached == [true])
+        #expect(journal.lines == ["gave up"])
     }
 }

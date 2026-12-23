@@ -364,9 +364,11 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   mode と同じ verb はそれを終わらせ、違う verb は切り替える。見分けるのは verb で、mode の class ではない（`--menu` と
   `--windows` はどちらも `SearchMode`）。排他や切り替えの分岐を `Controller` に書かない。共有の `stop()` は、`close()` の **後に** tap を外す。この順を変えない: `DragMode` の
   `close()` は mouse のボタンを放し、ボタンが押されている間はキーをアプリに届かせない。
-- **`DragMode` の tap だけは、キーを callback が返った後に処理する**（`KeyTap(answersLater: true)`）。修飾キーを押したままの
-  キーの callback が返る前に mouse のボタンを放すと、combined session の button の状態が down のまま残る。別の thread から post
-  しても同じ。mode を終えてアプリに渡るキーは、ボタンを放した後に post し直す。
+- **`KeyTap` の callback は専用の thread で動き、key を飲み込んですぐ返す。mode が答えるのは、callback が返った後の main
+  thread。** callback の中で main を待たない: 約 1 秒答えないと macOS が tap を無効にし、待っていた key をアプリに渡す。
+  callback が返る前に mouse の event を post しない: click の down がアプリに届かず、修飾キーを押したまま放した button は、
+  combined session の状態が down のまま残る。別の thread から post しても同じ。アプリに渡す key は、答えの後に目印を付けて
+  post し直す。
 - **`ScrollMode` と `SearchMode` は `HintMode` と並列の mode**。この 2 つがあるのは、hint mode の
   「ラベルを打ってクリックする」UX に越えられない限界があるため: scroll はラベルを選ぶ形では表せず、クリックできるものが
   数百あるアプリ（Xcode、Logic）ではアルファベットが足りない。

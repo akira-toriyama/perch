@@ -168,7 +168,8 @@ event, so the space would land in a focused text field).
 
 ### KeyTap
 The `CGEventTap` used to **capture keys while a mode is up**. Captures keys
-system-wide, returns `nil` to swallow them, and never activates perch. A mode
+system-wide, returns `nil` to swallow them, and never activates perch. It has a
+thread of its own, so a busy main thread leaks no key to the app. A mode
 reaches it through `ModeKeyTap`, which joins it to the mode's [[key vocabulary]]
 and is the one place that resolves `[hotkey].cancel` and `[overlay].peek-key`. The
 reason `NSApp.activate` + an `NSEvent` local monitor are not used: it avoids
