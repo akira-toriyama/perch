@@ -46,7 +46,7 @@ the diagnostic order:
    per-app tuning, add a `[behavior."<bundle-id>"]` section
    (issue #37) — raise `min-size`, narrow `roles`, or set
    `auto-click-on-unique = false` for that app alone. Adding
-   the bundle to `[behavior].exclude-apps` remains the
+   the bundle to `[exclude].apps` remains the
    nuclear option (no hints at all in that app).
 
 ## Empty pill-shaped frosted rectangles at the bottom of the screen

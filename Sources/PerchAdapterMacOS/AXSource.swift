@@ -11,8 +11,8 @@
 //   5. Keep only nodes whose role (without `AX`) is in `roles`,
 //      that support `kAXPressAction` (rules out decorative
 //      divs that map to a role but don't actually click), and
-//      whose frame intersects the window's frame.
-//   6. De-duplicate near-overlapping pills (within `proximityPx`)
+//      whose frame has its centre in the window's frame.
+//   6. De-duplicate near-overlapping pills (`ElementFilter`)
 //      so a tightly nested AX tree doesn't pile a wall of pills
 //      on the same visible button.
 //   7. Build a backend-neutral `UIElement` for each survivor;
@@ -37,7 +37,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
 
     // Whole config snapshot. Used as the source-of-truth for both
     // the global `[behavior]` knobs (via `config.behavior.roles` / `config.behavior.webRoles`
-    // / `config.behavior.minSize` / `config.behavior.excludeApps`) and per-app override
+    // / `config.behavior.minSize` / `config.behavior.excludes`) and per-app override
     // resolution at enumerate-time (`config.effectiveX(for:)`).
     //
     // Held as a single value rather than destructured Sets so updateConfig
@@ -85,21 +85,8 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
     private let nativeMaxDepth = 32
     private let webMaxDepth = 64
 
-    /// Two elements whose top-left corners are within this many
-    /// points are considered "the same visible target" for the
-    /// purposes of de-duplication. AX trees from web-shell apps
-    /// (Cursor, VS Code, Slack) often expose a stack of 3-5 nodes
-    /// at the same place (container ➜ wrapper ➜ button); we keep
-    /// the first one that supports `kAXPressAction` and drop the
-    /// rest. 8pt is still tight enough not to collapse genuinely
-    /// adjacent toolbar buttons (those are typically ≥ 20pt apart
-    /// on macOS).
-    private let proximityPx: CGFloat = 8
-
     /// Window frame captured at the top of each `enumerate()` for
-    /// the in-bounds filter. `.zero` means "no clipping" (we
-    /// couldn't read the window's frame for some reason — falls
-    /// open rather than hiding everything).
+    /// `ElementFilter.insideWindow`. `.zero` when it could not be read.
     private var windowFrame: CGRect = .zero
 
     /// Pids we've already flipped `AXManualAccessibility = true` on.
@@ -297,20 +284,12 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         // `effectiveX(for:)` (typo-tolerance preserved). The policy
         // IS the resolved state for this enumeration; no instance
         // state is mutated mid-walk.
-        let effRoles = config.behavior.effectiveRoles(for: root.bundleID)
-        let effMinSize = CGFloat(
-            config.behavior.effectiveMinSize(for: root.bundleID))
+        let policy = WalkPolicy.hints(config.behavior, for: root.bundleID)
         if config.behavior.perApp[root.bundleID] != nil {
             log.debug("ax: per-app override \(root.bundleID) "
-                      + "roles=\(effRoles.count) "
-                      + "min-size=\(Int(effMinSize))")
+                      + "roles=\(policy.nativeRoles.count) "
+                      + "min-size=\(Int(policy.minWidth))")
         }
-        let policy = WalkPolicy(
-            nativeRoles: Set(effRoles),
-            webRoles: Set(config.behavior.webRoles),
-            minWidth: effMinSize,
-            minHeight: effMinSize,
-            requirePress: true)
         return runWalk(window: root.window, policy: policy,
                        label: "hint", bundleID: root.bundleID,
                        pid: root.pid)
@@ -325,12 +304,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
     /// that usually aren't pressable.
     public func enumerateRegions() -> [UIElement] {
         guard let root = prepareWalkRoot() else { return [] }
-        let policy = WalkPolicy(
-            nativeRoles: Self.regionalRoles,
-            webRoles: Self.regionalRoles,
-            minWidth: CGFloat(config.regional.minWidth),
-            minHeight: CGFloat(config.regional.minHeight),
-            requirePress: false)
+        let policy = WalkPolicy.regions(config.regional)
         return runWalk(window: root.window, policy: policy,
                        label: "region", bundleID: root.bundleID,
                        pid: root.pid)
@@ -366,7 +340,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             log.debug("ax: no frontmost app")
             return []
         }
-        if config.behavior.excludeApps.contains(bundleID) {
+        if config.behavior.excludes(bundleID) {
             log.debug("ax: excluded app \(bundleID)")
             return []
         }
@@ -407,18 +381,10 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
     ) {
         if depth > 8 { return }
         let rawRole = (copyAttribute(node, kAXRoleAttribute) as? String) ?? ""
-        let role = rawRole.hasPrefix("AX")
-            ? String(rawRole.dropFirst(2)) : rawRole
+        let role = AXRoles.bare(rawRole)
         let title = (copyAttribute(node, kAXTitleAttribute) as? String) ?? ""
 
-        let path: String
-        if !title.isEmpty {
-            path = pathPrefix.isEmpty
-                ? title
-                : "\(pathPrefix) > \(title)"
-        } else {
-            path = pathPrefix
-        }
+        let path = MenuItemText.path(of: title, below: pathPrefix)
 
         // Emit pressable leaves with non-empty title. AXMenu wraps
         // a submenu; AXMenuBar / AXMenuBarItem are containers; only
@@ -474,7 +440,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             guard app.activationPolicy == .regular,
                   let bundleID = app.bundleIdentifier
             else { continue }
-            if config.behavior.excludeApps.contains(bundleID) { continue }
+            if config.behavior.excludes(bundleID) { continue }
             let pid = app.processIdentifier
             let appName = app.localizedName ?? bundleID
 
@@ -697,7 +663,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             log.debug("ax: no frontmost app")
             return nil
         }
-        if config.behavior.excludeApps.contains(bundleID) {
+        if config.behavior.excludes(bundleID) {
             log.debug("ax: excluded app \(bundleID)")
             return nil
         }
@@ -809,7 +775,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         let ctx = WalkCtx(maxDepth: nativeMaxDepth, inWebArea: false)
         walk(window, depth: 0, ctx: ctx, policy: policy,
              pid: pid, into: &raw)
-        let pruned = dedupNearOverlaps(raw)
+        let pruned = ElementFilter.dedupNearOverlaps(raw)
         if pruned.count != raw.count {
             log.debug("ax: de-dup \(raw.count) → \(pruned.count)")
         }
@@ -1180,45 +1146,19 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         return role == kAXWindowRole as String
     }
 
-    /// Read the AX-bound shortcut on a menu item (issue #58).
-    /// Returns the macOS canonical glyph form (`⌃⌥⇧⌘<key>`) or
-    /// `nil` if the item has no character-based shortcut.
-    ///
-    /// `kAXMenuItemCmdChar` is the trigger character (string,
-    /// usually one Unicode scalar). `kAXMenuItemCmdModifiers` is
-    /// a Carbon-style bitmask with an unusual convention:
-    ///
-    ///   bit 0 (1)  →  ⌃ Control
-    ///   bit 1 (2)  →  ⌥ Option
-    ///   bit 2 (4)  →  ⇧ Shift
-    ///   bit 3 (8)  →  **no command** (cmd is implied unless this
-    ///                  bit is set)
-    ///
-    /// So `kAXMenuItemCmdModifiers == 0` means `⌘<char>`, not
-    /// "no modifiers". This matches Carbon's `kMenuShiftModifier`
-    /// / `kMenuNoCommandModifier` constants documented for
-    /// `CGEventCreateKeyboardEvent` & friends.
-    ///
-    /// Items that bind via `kAXMenuItemCmdVirtualKey` /
-    /// `kAXMenuItemCmdGlyph` (function keys, Tab, arrow keys, …)
-    /// fall through to `nil` for v1 — the glyph-table mapping is
-    /// in scope for a follow-up. Char-bound shortcuts cover the
-    /// overwhelming majority of menu commands users reach for.
+    /// The shortcut of a menu item (issue #58), as `MenuItemText` writes it.
+    /// `nil` for an item without one, and for one whose key has no character
+    /// (F-keys, Tab, arrows): AX reports those in `AXMenuItemCmdVirtualKey`
+    /// and `AXMenuItemCmdGlyph`, which perch does not read.
     private func readMenuShortcut(_ node: AXUIElement) -> String? {
-        let char = (copyAttribute(
-            node, "AXMenuItemCmdChar") as? String) ?? ""
-        guard !char.isEmpty else { return nil }
-        let mods = (copyAttribute(
-            node, "AXMenuItemCmdModifiers") as? Int) ?? 0
-        // Canonical macOS glyph order: ⌃⌥⇧⌘<key>. Cmd is last —
-        // appending (not prepending) keeps "⌘⇧N" wrong; "⇧⌘N"
-        // right.
-        var glyphs = ""
-        if mods & 1 != 0 { glyphs += "⌃" }
-        if mods & 2 != 0 { glyphs += "⌥" }
-        if mods & 4 != 0 { glyphs += "⇧" }
-        if mods & 8 == 0 { glyphs += "⌘" }
-        return glyphs + char.uppercased()
+        guard let char = copyAttribute(
+            node, kAXMenuItemCmdCharAttribute) as? String,
+              !char.isEmpty
+        else { return nil }
+        let modifiers = (copyAttribute(
+            node, kAXMenuItemCmdModifiersAttribute) as? Int) ?? 0
+        return MenuItemText.shortcut(
+            char: char, modifiers: .init(rawValue: modifiers))
     }
 
     /// Emoji picker (#55) id encoding: `"emoji:<glyph>"`. Returns
@@ -1474,34 +1414,6 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         let inWebArea: Bool
     }
 
-    /// Per-enumeration filter knobs. Built fresh in `enumerate()` /
-    /// `enumerateRegions()` so each mode pins its own role list,
-    /// size floor, and press-support rule without touching the
-    /// instance state used by other call sites.
-    private struct WalkPolicy {
-        /// Roles to accept outside an `AXWebArea`. Hint mode uses
-        /// `[behavior].roles`; regional mode uses `regionalRoles`.
-        let nativeRoles: Set<String>
-        /// Roles to accept inside an `AXWebArea` subtree. Hint mode
-        /// uses `[behavior.web].roles`; regional mode uses the
-        /// same `regionalRoles` set (Group/Article/Section etc.
-        /// work identically in web context).
-        let webRoles: Set<String>
-        /// Reject elements whose frame is narrower than this on
-        /// the X axis.
-        let minWidth: CGFloat
-        /// Reject elements whose frame is shorter than this on
-        /// the Y axis. Separate from `minWidth` so regional mode
-        /// can demand a "200×100" landscape minimum (issue #34
-        /// — articles are wide but not very tall).
-        let minHeight: CGFloat
-        /// If `true`, the element must advertise `kAXPressAction`
-        /// (or `kAXShowMenuAction`). False for regional mode, where
-        /// the action is usually `.copyTitle` / `.focus` against a
-        /// container that doesn't press.
-        let requirePress: Bool
-    }
-
     private func walk(
         _ node: AXUIElement,
         depth: Int,
@@ -1514,21 +1426,14 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
 
         // Role check — keep it cheap, before reading frame / title.
         let rawRole = (copyAttribute(node, kAXRoleAttribute) as? String) ?? ""
-        let role = rawRole.hasPrefix("AX")
-            ? String(rawRole.dropFirst(2)) : rawRole
+        let role = AXRoles.bare(rawRole)
 
-        // Inside a web area the role allow-list switches to the
-        // policy's `webRoles`; outside, `nativeRoles`. Same set in
-        // regional mode (containers behave identically in web vs
-        // native context); hint mode diverges when the user tunes
-        // `[behavior.web].roles` separately.
-        let activeRoles = ctx.inWebArea ? policy.webRoles : policy.nativeRoles
-        if activeRoles.contains(role),
+        if policy.accepts(role: role, inWebArea: ctx.inWebArea),
            let frame = rawFrameOf(node,
                                   minWidth: policy.minWidth,
                                   minHeight: policy.minHeight),
            !policy.requirePress || supportsPress(node),
-           insideWindow(frame) {
+           ElementFilter.insideWindow(frame, window: windowFrame) {
             let title = (copyAttribute(node, kAXTitleAttribute) as? String)
                 ?? (copyAttribute(node, kAXValueAttribute) as? String)
                 ?? ""
@@ -1560,7 +1465,7 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             // enjoy. Log once per bundle so the line is the obvious
             // signal "perch just promoted this bundle".
             if let bid = lastEnumeratedBundleID,
-               !Self.isChromiumBundle(bid),
+               !RendererWake.isChromiumBundle(bid),
                !discoveredWebBundles.contains(bid) {
                 discoveredWebBundles.insert(bid)
                 log.line(
@@ -1658,19 +1563,6 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
             || names.contains(kAXShowMenuAction as String)
     }
 
-    /// `true` when `frame`'s CENTRE is inside the focused window's
-    /// frame. Stricter than `intersects` — drops elements that
-    /// dangle off the visible window (the off-screen scroll tail
-    /// of a large AX tree, hidden modal backers, items still in
-    /// the tree from a recent resize). Falls open (always true)
-    /// when we couldn't read the window's frame.
-    private func insideWindow(_ frame: CGRect) -> Bool {
-        guard windowFrame.width > 0, windowFrame.height > 0
-        else { return true }
-        let centre = CGPoint(x: frame.midX, y: frame.midY)
-        return windowFrame.contains(centre)
-    }
-
     /// Quartz-level on-screen bounds for the topmost normal-layer
     /// window of `pid`. Returned in top-left-origin screen coords
     /// (same convention as AX `kAXPosition`). Returns `nil` when
@@ -1706,79 +1598,13 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
         return rect.intersection(visible)
     }
 
-    /// Bundle IDs that warrant flipping `AXEnhancedUserInterface`
-    /// to wake the renderer-accessibility tree. Chromium browsers
-    /// + the Electron apps perch users routinely reach for. Not
-    /// exhaustive — extending the list is the cheapest way to add
-    /// web-content coverage to a newly-reported app, no other code
-    /// change needed.
-    private static let chromiumPrefixes: [String] = [
-        // Chromium browsers
-        "com.google.Chrome",
-        "com.microsoft.edgemac",
-        "org.chromium",
-        "com.brave.Browser",
-        "company.thebrowser.Browser",   // Arc
-        "com.vivaldi.Vivaldi",
-        "com.operasoftware.Opera",
-        // Electron apps
-        "com.microsoft.VSCode",
-        "com.todesktop.",                // Cursor, others
-        "com.tinyspeck.slackmacgap",
-        "com.hnc.Discord",
-        "com.figma.Desktop",
-        "com.spotify.client",
-        "com.notion.id",
-    ]
-
-    static func isChromiumBundle(_ bundleID: String) -> Bool {
-        chromiumPrefixes.contains { bundleID.hasPrefix($0) }
-    }
-
     /// `true` when `bundleID` is either in the static Chromium /
     /// Electron allow-list OR a runtime-discovered WKWebView host
     /// (issue #38). The two routes converge on a single wake gate
     /// so the rest of the code path doesn't care how the bundle
     /// got there.
     private func isWebBearing(_ bundleID: String) -> Bool {
-        Self.isChromiumBundle(bundleID)
+        RendererWake.isChromiumBundle(bundleID)
             || discoveredWebBundles.contains(bundleID)
-    }
-
-    /// Role allow-list for regional hint mode (issue #34). Large
-    /// containers users typically want to *select* rather than
-    /// *click* — article bodies, sidebars, split panes, scrollable
-    /// outlines, embedded images. Single set, applied identically
-    /// inside and outside `AXWebArea` (the same role tokens land in
-    /// both: macOS AX surfaces HTML `<article>` / `<section>` /
-    /// `<aside>` as the same `AXGroup`-family roles).
-    static let regionalRoles: Set<String> = [
-        "Group",
-        "Article",
-        "Section",
-        "SplitGroup",
-        "ScrollArea",
-        "Outline",
-        "Image",
-    ]
-
-    /// Drop elements whose top-left corner is within `proximityPx`
-    /// of another already-kept element's top-left. Keeps the
-    /// FIRST one encountered (depth-first, ancestors before
-    /// descendants), which is usually the most "container-like"
-    /// match — and either container or leaf is a fine click target
-    /// since they fire the same AX action.
-    private func dedupNearOverlaps(_ elements: [UIElement]) -> [UIElement] {
-        var kept: [UIElement] = []
-        kept.reserveCapacity(elements.count)
-        for e in elements {
-            let p = e.frame.origin
-            let collides = kept.contains { other in
-                abs(other.frame.origin.x - p.x) < proximityPx
-                    && abs(other.frame.origin.y - p.y) < proximityPx
-            }
-            if !collides { kept.append(e) }
-        }
-        return kept
     }
 }

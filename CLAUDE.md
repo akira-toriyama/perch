@@ -51,9 +51,10 @@ top-level code では **ない**）。`PerchAppTests` の `@testable import Perc
   **bridge** — `perchThemeSpec` / `ThemeSelection` に、perch の pill の半透明度と、暗い pill 用の独自の
   `system` spec を加えたもの — と、`PillShape` / AppearEffect / MatchEffect / UnmatchEffect / BorderEffect /
   EffectIntensity / ModifierBadgeStyle）、`Labeler`、`Models`、`UIElementSource`、`SearchFilter`、`EmojiTable`、
-  `ModeKeys` と mode ごとの `KeyVocabulary`（キーの意味）、プロセスの logger である `log`。`PerchAdapterMacOS` は
-  OS を包む層（AX の列挙、Carbon RegisterEventHotKey、NSPanel のオーバーレイ、AXPress、NSSound）で、それらの型が
-  現れるのは **ここだけ**。`PerchAdapterTest` は、ラベル付けを端から端までテストするための合成の対応物。層を
+  `ModeKeys` と mode ごとの `KeyVocabulary`（キーの意味）、AX の列挙が値だけで決めること（`WalkPolicy`、`AXRoles`、
+  `ElementFilter`、`MenuItemText`、`RendererWake`）、プロセスの logger である `log`。`PerchAdapterMacOS` は OS を包む層
+  （AX の列挙、Carbon RegisterEventHotKey、NSPanel のオーバーレイ、AXPress、NSSound）で、それらの型が現れるのは
+  **ここだけ**。`PerchAdapterTest` は、ラベル付けを端から端までテストするための合成の対応物。層を
   またぎたくなったら、それは必ず protocol が欠けているということ。
 - **静的な theme のカタログは `sill` から来る**（計画 atelier の共有 theming ライブラリ）。perch の中にカタログは
   持たない。`PerchCore` は、sill の純粋で AppKit を使わない `Palette` module（`ThemeSpec` / `paletteFor` /
@@ -428,7 +429,7 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
     session で組み立てた古い文字列が、後の、ウィンドウでない copyTitle に漏れることはない。
 
   アプリは `.activationPolicy == .regular` に絞るので、UI の無い背景のツール（ユーザーが切り替えられるウィンドウを持たない
-  もの）が一覧を膨らませることはない。アプリごとの除外は、hint mode と同じ設定項目の `[behavior].exclude-apps` が受け持つ。
+  もの）が一覧を膨らませることはない。アプリごとの除外は、hint mode と同じ設定項目の `[exclude].apps` が受け持つ。
 
 ### log
 

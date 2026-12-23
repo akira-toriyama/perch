@@ -17,6 +17,7 @@
 import ConfigSchema
 import CoreGraphics
 import Foundation
+import Glob
 import Palette
 import Toml
 
@@ -240,7 +241,7 @@ public struct BehaviorConfig: Sendable {
     /// Role allow-list used inside an `AXWebArea` subtree. Falls
     /// back to `roles` when not explicitly configured.
     public var webRoles: [String]
-    /// Bundle IDs to ignore (perch won't activate over these apps).
+    /// Bundle-id globs of the apps to ignore. Read it through `excludes`.
     public var excludeApps: [String]
     /// Min frame size for an element to be labeled. Clamped >= 0.
     public var minSize: Double
@@ -259,6 +260,11 @@ public struct BehaviorConfig: Sendable {
         self.excludeApps = excludeApps
         self.minSize = minSize
         self.perApp = perApp
+    }
+
+    /// True when a glob of `[exclude].apps` matches `bundleID`.
+    public func excludes(_ bundleID: String) -> Bool {
+        excludeApps.contains { globMatch(bundleID, pattern: $0) }
     }
 
     /// Effective `roles` allow-list for `bundleID`.

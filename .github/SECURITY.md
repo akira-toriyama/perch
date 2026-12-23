@@ -33,7 +33,7 @@ upgrading.
 
 `config.toml` is treated as a trusted input — it's the user's own
 file on their own machine. perch does not curl, share, or sync
-this file. The `exclude-apps` list is the only knob that can
+this file. The `[exclude].apps` list is the only knob that can
 *expand* what perch ignores; there is no `include-apps` allow-list
 flag that could be used to grant perch access to apps the user
 didn't explicitly grant Accessibility to. macOS's TCC is the only
