@@ -12,7 +12,7 @@
 # key at its default. A file that is not valid TOML is not used at all:
 # perch keeps the settings it has, or starts with the defaults, until
 # the file is fixed. `perch config --validate` lists every mistake with
-# its line, and so does /tmp/perch.log.
+# its line, except unknown keyboard keys and roles. So does /tmp/perch.log.
 #
 # This file is the SOURCE OF TRUTH for what perch does. The app
 # never writes to it and never auto-generates an example — what

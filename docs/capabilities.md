@@ -167,7 +167,7 @@ app.
   TOML is refused as a whole. (Decided on 2026-12-15 for every app that decodes
   with sill. The baseline put some numbers out of range back to their default and
   used the lines of a broken file that it could read. The retired spellings
-  `color-cycle-ms` and `[overlay.theme.<name>]` went with it: they are unknown
+  `color-cycle-ms` and `[overlay.theme.<name>]` went with it: they are not valid
   keys.)
 - Runtime files and names that other tools depend on: `/tmp/perch.lock`,
   `/tmp/perch.status`, `/tmp/perch.log`, the notification

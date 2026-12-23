@@ -218,7 +218,7 @@ at the nearest bound, and any other value that a key cannot hold leaves
 the key at its default. A file that is not valid TOML is not used at
 all: perch keeps the settings it has, or starts with the defaults,
 until the file is fixed. `perch config --validate` lists every mistake
-with its line, and so does `/tmp/perch.log`.
+with its line, except unknown keyboard keys and roles. So does `/tmp/perch.log`.
 
 ## CLI
 

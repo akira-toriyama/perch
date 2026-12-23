@@ -153,7 +153,7 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
 - **一貫性が得られるなら、設定の破壊的変更をしてよい。** 見た目の面を続けて作っていた時期に、ユーザーが繰り返し示した
   姿勢は「破壊的変更は OK — 一貫性のほうが大事」だった（メモリ `user-collaboration-style` を見る）。破壊して入れた例:
   PerchConfig の sub-struct への refactor（PR #89）、`show-modifier-badge` の Bool → 文字列 enum（PR #92/#96）、
-  `[overlay.theme.<name>]` → 複数形の `[overlay.themes.<name>]`（PR #95）。古い key は、知らない key として log と
+  `[overlay.theme.<name>]` → 複数形の `[overlay.themes.<name>]`（PR #95）。古い書き方は、ほかの誤りと同じく log と
   `config --validate` に出る。読み替えは書かない。新しい名前まで伝えるときは、宣言に `.rejected(key, 理由)` を足す。
 - **`PerchConfig` は 11 個の sub-struct に分かれている**（PR #89）: `hotkey` / `labels` / `overlay` / `effect` /
   `border` / `sound` / `behavior` / `regional` / `grid` / `chord` / `search` — TOML の section と 1:1 で対応する。
