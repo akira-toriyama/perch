@@ -139,7 +139,7 @@ public final class SearchMode: ModeSession {
 
 /// Minimal canvas for search mode: paints the query strip at top
 /// centre + numbered pills over each AX match. Doesn't share with
-/// OverlayCanvas (the hint-mode canvas) to keep the visual rules
+/// `OverlayView` (hint mode and the grid) to keep the visual rules
 /// for each mode isolated — search mode never needs scale-in,
 /// matched-prefix glow, or miss-flash; hint mode never needs the
 /// query strip.

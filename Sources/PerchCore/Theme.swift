@@ -14,20 +14,16 @@
 //     app-specific overlay sill deliberately omits: the frosted-pill
 //     translucency (`perchPillAlpha`), plus perch's own dark-pill
 //     `system` spec;
-//   * the pill geometry (`PillShape`) and the transient hint-overlay
-//     MOTION effects (`MatchEffect` / `UnmatchEffect` / `AppearEffect`)
-//     and the modifier-badge style — perch-specific pill choreography
-//     sill's color-only `Effects` deliberately doesn't cover.
-//     (`BorderEffect` stays here as a config token too, but since sill
-//     1.10 its DRAWING delegates to sill's shared `Effects` atom —
-//     `borderEffectFor` + `resolveBorder` in the adapter — so the neon
-//     border shares ONE vocabulary with facet instead of a perch-local
-//     hue table. `EffectIntensity` is sill's shared knob since 0.6.x
-//     adoption — typealiased below with a CGFloat `scale` shim.)
+//   * the names that config.toml takes: `PillShape`, `AppearEffect`,
+//     `MatchEffect`, `UnmatchEffect`, `BorderEffect` and the
+//     modifier-badge style. The adapter maps them onto sill, whose
+//     `Effects` holds how each one moves or colours a pill.
+//     `EffectIntensity` is sill's own, typealiased below with a
+//     CGFloat `scale` shim.
 //
 // Stays in Core (no AppKit / CoreGraphics colors): the parsed config
 // carries `ThemeSpec` + the enums across the seam; the Adapter
-// (HintPainter) resolves them into NSColors at draw time.
+// (`ResolvedPalette.overlay`) resolves them into NSColors.
 
 import CoreGraphics
 import Foundation
@@ -134,12 +130,12 @@ extension RandomizableEffect {
 }
 
 /// What the modifier-badge corner annotation shows when a modifier
-/// is held during hint mode.
+/// is held in hint mode or the grid.
 ///   - `.off` — no badge at all
 ///   - `.glyph` — `⌃⌥⇧⌘` Apple-canonical glyphs (the historical
 ///     behaviour; off-but-with-modifier renders as `⌘`, `⇧`, etc.)
-///   - `.action` — glyph + a short action verb (`⌘ Copy`, `⇧ Right`,
-///     `⌥ Focus`, `⌘⇧ Chain`) so the user reads exactly what the
+///   - `.action` — glyph + a short action verb (in hint mode `⌘ Copy`, `⇧ Right`,
+///     `⌥ Focus`, `⇧⌘ Chain`) so the user reads exactly what the
 ///     resolve will do
 public enum ModifierBadgeStyle: String, CaseIterable, Sendable {
     case off

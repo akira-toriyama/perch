@@ -49,21 +49,6 @@ the diagnostic order:
    the bundle to `[exclude].apps` remains the
    nuclear option (no hints at all in that app).
 
-## Empty pill-shaped frosted rectangles at the bottom of the screen
-
-Mirror image of the labeled pills at the top — bug signature is
-that for every label visible at row Y, there's a label-less
-frost at row `screenHeight - Y`. The cause is a Y-axis mismatch
-between the painter's coords (top-left, isFlipped) and the
-blur layer's coords (bottom-left, default CALayer).
-
-This was the PR #16 fix — `OverlayCanvas.layoutPills()` now flips
-each pill rect when handing it to the mask path. If a regression
-shows the same signature, the suspect is a NEW thing being added
-to the mask layer (a search-header strip, a scroll indicator,
-etc.) without the flip. See the blur-mask coordinate
-constraint in CLAUDE.md → オーバーレイ.
-
 ## "ax: front=com.apple.loginwindow" in the log
 
 The OS briefly handed loginwindow the frontmost role — usually

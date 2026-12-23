@@ -196,7 +196,7 @@ shortcut-badge = true
 # The search modes have no peek key: a query may hold a space.
 peek-key = "space"
 
-# Modifier-key badge — when a modifier is held during hint mode,
+# Modifier-key badge — when a modifier is held in hint mode or the grid,
 # decorate each pill's top-right corner so the user reads the
 # action that will fire on resolve without having to remember the
 # Cmd/Shift/Alt mapping.
@@ -204,7 +204,8 @@ peek-key = "space"
 #   "off"     — no badge (default — keeps pills clean).
 #   "glyph"   — show ⌃⌥⇧⌘ glyph only.
 #   "action"  — show glyph + verb: "⌘ Copy", "⇧ Right", "⌥ Focus",
-#               "⌘⇧ Chain". Highest legibility, slightly wider badge.
+#               "⇧⌘ Chain"; in the grid "⌘ Move", "⇧ Right", "⇧⌘ Chain".
+#               Highest legibility, slightly wider badge.
 show-modifier-badge = "off"
 
 

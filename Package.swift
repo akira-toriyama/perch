@@ -41,8 +41,8 @@ let package = Package(
         // sill, the family's shared library. PerchCore takes only its modules
         // without AppKit: `Palette` (themes), `ConfigSchema` (config.toml: one
         // `Spec` decodes it, checks it and emits its JSON Schema), `LogKit`,
-        // `Glob`, `ScreenCoords`. The adapter adds `PaletteKit` and `Effects`,
-        // the executable `CLIKit`, `FileWatch` and `DaemonKit`.
+        // `Glob`, `ScreenCoords`. The adapter adds `PaletteKit`, `ThemeKitUI`,
+        // `Effects` and `Motion`, the executable `CLIKit`, `FileWatch` and `DaemonKit`.
         // `.upToNextMinor` because a sill minor can still break, so no jump
         // happens by itself. sill also decides the version of swift-toml-edit,
         // whose types reach perch only through `ConfigSchema`.
@@ -161,9 +161,8 @@ let package = Package(
                 // catalog (`borderEffectFor`) after the 1.10 convergence.
                 "PerchCore",
                 .product(name: "Effects", package: "sill"),
-                // PaletteResolveMappingTests pins the sill-PaletteKit colour
-                // convergence (ROADMAP #5): `resolvePalette` reads sill's
-                // resolved roles + sentinel and layers perch's accent override.
+                // PaletteResolveMappingTests: `ResolvedPalette.overlay` takes
+                // sill's colours and puts perch's `accent` over them.
                 .product(name: "PaletteKit", package: "sill"),
             ]),
     ]
