@@ -12,14 +12,15 @@ UI、設定、コードの用語は、すべて [`docs/glossary.md`](docs/glossa
 ## これは何か
 
 `perch` — キーボードで UI を操作する macOS 用の navigator。グローバルな hotkey（既定は `shift+space`）を押すと、
-perch は最前面のネイティブアプリの、クリックできる要素のすべてに短い文字列のラベルを付ける。ラベルを打つと
+perch は最前面のアプリの、クリックできる要素のすべてに短い文字列のラベルを付ける。ラベルを打つと
 クリックになる。
 
-**MVP の範囲は、ネイティブの Mac アプリだけ** — Chrome / Electron / web view は明示的に除いている（AX tree が
-巨大で、backend ごとの癖への対応が要る。[docs/architecture.md](docs/architecture.md) の *M2+* を見る）。
+**対象は、ネイティブの Mac アプリと web の内容の両方** — Chromium 系のブラウザ、Electron のアプリ、WKWebView を
+埋め込んだアプリの中身にもラベルを付ける。web の AX tree は巨大で、backend ごとの癖への対応がある（下の「オーバーレイ」の
+AX の項目と、[docs/architecture.md](docs/architecture.md) の *M2+* を見る）。
 
 構造の上では [stroke](https://github.com/akira-toriyama/stroke) /
-[facet](https://github.com/akira-toriyama/facet) の兄弟にあたる: Swift 6、macOS 13+、3 層の hexagonal な分割。
+[facet](https://github.com/akira-toriyama/facet) の兄弟にあたる: Swift 6、macOS 26+、3 層の hexagonal な分割。
 
 ## build と実行
 
@@ -47,7 +48,8 @@ top-level code では **ない**）。`PerchAppTests` の `@testable import Perc
 ### 層の規則（プロジェクトの背骨）
 
 - **3 層は譲れない**: `PerchCore` は純粋なロジック（CoreGraphics は可、AppKit / AX / Carbon は **不可**）。現在
-  そこに含まれるのは、`Config`（`~/.config/perch/config.toml` の型付きの view）、`Theme`（sill の theme への
+  そこに含まれるのは、`Config`（`~/.config/perch/config.toml` の型付きの view）、`PerchConfig+Spec`（config.toml の
+  宣言 1 つから、decode・検証・JSON Schema を導く）、`LiveConfig`、`OverlayArea`、`VisionCoords`、`Theme`（sill の theme への
   **bridge** — `perchThemeSpec` / `ThemeSelection` に、perch の pill の半透明度と、暗い pill 用の独自の
   `system` spec を加えたもの — と、`PillShape` / AppearEffect / MatchEffect / UnmatchEffect / BorderEffect /
   EffectIntensity / ModifierBadgeStyle）、`Labeler`、`Models`、`UIElementSource`、`SearchFilter`、`EmojiTable`、
@@ -63,7 +65,8 @@ top-level code では **ない**）。`PerchAppTests` の `@testable import Perc
   する: `HintPainter.resolvePalette` が選ばれた spec を `PaletteKit.resolve` に渡し、役割ごとの色が `NSColor` で
   返る。perch が足すのは sill がモデル化しないものだけ: `[overlay].accent` による上書きと、pill の塗り。adapter は
   pill の塗りを、`PaletteKit` からではなく、spec の背景色と pill の半透明度から取る。サードパーティの SwiftPM 依存は
-  ゼロのまま保つ。sill への依存は自前のもので、pin してある（url + `.upToNextMinor`、lockfile はコミット済み）。
+  ゼロのまま保つ。依存は自前の 2 つで、pin してある（url で、sill は `.upToNextMinor`、swift-toml-edit は
+  `.upToNextMajor`。lockfile はコミット済み）。2 つの pin は組で動かす（理由は `Package.swift` のコメント）。
   sill と perch を不可分に編集するときは、`Package.swift` の url の依存を `.package(path: "../sill")` に差し替える。
 - **`UIElementSource` が継ぎ目**:
   [Sources/PerchCore/UIElementSource.swift](Sources/PerchCore/UIElementSource.swift) が protocol を宣言し、
@@ -90,12 +93,17 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
 - **`act(id:as:)` は、AX を軸とする dispatch（hint、regional、search、menu、windows）に
   `AXUIElementPerformAction(_, kAXPressAction)` を使う**。AX press は邪魔が少なく（focus が変わらず、カーソルも
   飛ばない）、ネイティブの UI テストがコントロールを動かす方法とも一致する。
-  **Mouse synthesis carve-out（マウス合成の例外）**: M4 系列（`overlay --grid` / `overlay --rgrid` /
-  `overlay --nudge` / `overlay --drag` と、修飾キーを押したままのクリックの変種）は、AX を明示的に迂回する — これらの
-  mode には定義上 AX の対象が無いので、`CGEvent` のマウスイベントが **唯一の** dispatch の経路になる。grid / nudge の
-  クリックでは、カーソルが目に見えて **飛ぶ**。Figma の canvas / Photoshop / 独自描画の UI に届くための、受け入れた
-  トレードオフである。**AX を軸とする経路で `CGEvent` に手を伸ばさない** — hint / search / menu / windows に合成
-  クリックを足そうとしているなら、手を止めて考え直す。
+  **Mouse synthesis carve-out（マウス合成の例外）**: クリックとカーソルの移動を合成してよいのは、次の 2 つだけ。どちらも
+  カーソルが目に見えて **飛ぶ**。
+  - **AX の対象が無い mode**: `overlay --grid` / `overlay --rgrid` / `overlay --nudge` / `overlay --drag` /
+    `overlay --vision`。`CGEvent` のマウスイベントが **唯一の** dispatch の経路になる。Figma の canvas / Photoshop /
+    独自描画の UI に届くための、受け入れたトレードオフである。
+  - **AX press では表せないクリック**: chord の `,m` / `,h`（Cmd / Shift を押したクリック）と `,d` / `,t`（double /
+    triple click）。hint の経路から、解決した要素の中央に `CGEvent` を撃つ。`kAXPressAction` は、修飾キーもクリックの
+    回数も運べない。
+
+  **ほかの操作では、AX を軸とする経路で `CGEvent` のクリックに手を伸ばさない** — hint / search / menu / windows に
+  合成クリックを足そうとしているなら、手を止めて考え直す。
 - id は `"\(pid):\(seq)"` で、`seq` は **1 回の列挙** の中だけで単調に増えるカウンタ。side-table は毎回の
   `enumerate()` の先頭で空にするので、前の列挙の id は解決できない。これが「ユーザーが打っている間に、ラベルの付いた
   要素が消えた」という race を防ぐ。
@@ -220,8 +228,9 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
     `NSColor.controlAccentColor` と暗い pill の色合いを保つ（従来の見た目）。`[overlay].accent` は palette の accent
     を上書きするので、ユーザーはどの theme の本体にも自分の強調色を重ねられる。
     [docs/glossary.md](docs/glossary.md) の "theme palette" / "custom palette" / "pill shape" を見る。
-- **effect の channel**（PR #86 / #87 / #93）: 4 つの方向が 1 つの種類の語彙を共有する（none / fade / explode /
-  drop / rise / slide-* / vibrate / fireworks / confetti / random）:
+- **effect の channel**（PR #86 / #87 / #93）は 4 つ。`match` と `narrow` は 1 つの種類の語彙を共有する（off / fade /
+  explode / drop / rise / slide-* / vibrate / fireworks / confetti / random）。`unmatch` は、その `explode` を `shake` に
+  替えたもの。`appear` は別の語彙を持つ（off / pop / cascade / fade-in / drop-in / bloom / random）:
   - `[overlay.effect].appear` — 登場（既定の `pop` は、従来の 150ms の `0.85 → 1.0` の拡大）。
   - `[overlay.effect].match` — 解決したときに選ばれた pill。AXPress は並行して発火するので、クリックの遅延は
     変わらない。
@@ -241,10 +250,11 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   `[overlay.effect]` に落ちる。OverlayCanvas は、`activeBundleID` を key として、`effectiveAppear()` /
   `effectiveMatch()` / `effectiveUnmatch()` / `effectiveNarrow()` で読む。
 - **修飾キーの badge**（PR #92）: `[overlay].show-modifier-badge` は文字列 enum（`"off"` / `"glyph"` /
-  `"action"`）で、bool ではない。PR #96 で bool の後方互換を落とした — TOML の裸の bool は、log を出して `"off"` に
-  戻る。`"action"` は `⌘ Copy` / `⇧ Right` / `⌥ Focus` / `⌘⇧ Chain` を描き、解決すると何が起きるかをユーザーが読める
-  ようにする。`"glyph"` は `⌃⌥⇧⌘` だけ。
-- **枠の neon**（PR #91）: `[overlay.border]`（`effect` / `glow` / `width` / `cycle-seconds`）。オーバーレイが出ている
+  `"action"`）で、bool ではない。TOML の裸の bool は、log を出して `"off"` に戻る（PR #96）。引用符つきの bool の綴り
+  （`"true"` / `"on"` / `"false"` など）は、parser も schema も受け付け、`"glyph"` か `"off"` に読む。`"action"` は
+  `⌘ Copy` / `⇧ Right` / `⌥ Focus` / `⌘⇧ Chain` を描き、解決すると何が起きるかをユーザーが読めるようにする。`"glyph"` は
+  `⌃⌥⇧⌘` だけ。
+- **枠の neon**（PR #91）: `[overlay.border]`（`effect` / `glow` / `width` / `color-cycle-seconds`）。オーバーレイが出ている
   間、`OverlayCanvas.startBorderCycle` が 30Hz の色相の tick を動かす。
 - **sound**（PR #91）:
   [`Sources/PerchAdapterMacOS/SoundPlayer.swift`](Sources/PerchAdapterMacOS/SoundPlayer.swift) が
@@ -287,14 +297,16 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   Ctrl だけ — ユーザー自身のショートカット（Ctrl-C など）のために空けてあり、システムの割り当ては動き続ける。
 - **chord を後置する action mode（issue #57）** は、上の修飾キーによる dispatch の代わりに選べる方式。
   `[chord].leader` が空でなければ、裸の解決は `HintKeys` の chord の待ちに入る: 選ばれた pill だけが残り、
-  tap は入ったままで、`HintMode` が `[chord].timeout-ms` の時計を動かす。`,c|o|u|s` は `.copyTitle` / `.revealInFinder` /
-  `.copyURL` / `.speakTitle` で確定する。timeout とほかのキーは `.press` で確定する。Esc は全体を中止する。
+  tap は入ったままで、`HintMode` が `[chord].timeout-ms` の時計を動かす。leader の後の文字が action を選ぶ: `c`
+  `.copyTitle`、`o` `.revealInFinder`、`u` `.copyURL`、`s` `.speakTitle`、`m` `.synthCmdClick`、`h` `.synthShiftClick`、`d`
+  `.doubleClick`、`t` `.tripleClick`、`g` `.nestedGrid`（正本は `HintKeys.chordActions`）。timeout とほかのキーは
+  `.press` で確定する。Esc は全体を中止する。
   **既定は leader が空 → chord mode は OFF** なので、裸の解決の UX は軽快なまま — 使うには設定を変えるだけでよい。chord
   の state machine は **`HintKeys`（hint mode）だけ** にある。search mode の変種（`overlay --search` /
   `overlay --menu` / `overlay --windows` / `overlay --emoji`）は、修飾キーだけの対応を保つ。本当の需要が無いのに、chord
   をそちらへ広げない — 数字で選ぶ UX（`1-9`）が、複数の操作に切り替える場合をすでに覆っている。新しい action は
-  `AXUIElementSource.act(...)` で dispatch する: `.copyURL` は `kAXURLAttribute` を読む（NSURL か NSString — 両方を
-  扱う）。`.revealInFinder` も同じものを読み、file-URL を `NSWorkspace.activateFileViewerSelecting` に通す。
+  `AXUIElementSource.act(...)` で dispatch する（`.nestedGrid` だけは、`GridMode` に入るので `Controller` が扱う）:
+  `.copyURL` は `kAXURLAttribute` を読む（NSURL か NSString — 両方を扱う）。`.revealInFinder` も同じものを読み、file-URL を `NSWorkspace.activateFileViewerSelecting` に通す。
   `.speakTitle` は、instance が長く持つ `speechSynth` に `AVSpeechUtterance` を積む。
   **`speechSynth` をローカル変数にしない** — synth が解放されると、発話が止まる。
 - **panel は、接続されているすべての NSScreen の和集合を覆う**。`NSScreen.main.frame` ではない。AX の位置は、主
@@ -339,8 +351,8 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
 - **AX の列挙は、5 段の filter chain を通る**（`docs/architecture.md` の "AX filter chain" を見る）: 見えている子の
   walk → 役割の許可リスト → `supportsPress` → `insideWindow`（Quartz の境界を visibleFrame に丸める） →
   `dedupNearOverlaps`。どの段も、web の外枠を持つアプリで報告された特定の壊れ方のためにある。対応するバグを確かめずに段を
-  外さない。診断の行 `ax: bounds … → filter=…` と `ax: de-dup M → N` は `log.line`（常に on）なので、ユーザーは
-  `PERCH_DEBUG=1` で実行し直さずに `/tmp/perch.log` をバグ報告に添付できる。
+  外さない。診断の行 `ax: bounds … → filter=…` は `log.line`（常に on）なので、ユーザーは `PERCH_DEBUG=1` で実行し直さずに
+  `/tmp/perch.log` をバグ報告に添付できる。`ax: de-dup M → N` は `log.debug` で、5 段目が何かを落としたときだけ出る。
 
 ### scroll mode・search mode・regional mode・menu mode・ウィンドウの切り替え・emoji の選択・grid mode・vision の hint
 
@@ -393,8 +405,8 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   かけ、認識した文字列ごとに `UIElement` を 1 つ出す。dispatch は、認識した重心での、合成した `CGEvent` のマウスクリック
   （AX の対象は無い — grid と同じ）。結果の id はクリックの点を直接 encode する（`"vision:<x>:<y>"`）ので、dispatch に
   side-table は要らない。Vision の `boundingBox` は、左下を原点とする画面に対する割合（0..1）で、`VisionCoords` が CG の
-  frame に変える。**画面収録の TCC の許可** が要る。許可が無いと `CGDisplayCreateImage` は nil を
-  返す。log を出して空を返すので、オーバーレイは crash せずに黙って消える。遅延は 1 回の呼び出しにつき 100-400ms —
+  frame に変える。**画面収録の TCC の許可** が要る。許可が無いと ScreenCaptureKit のキャプチャが
+  失敗する。log を出して空を返すので、オーバーレイは crash せずに黙って消える。遅延は 1 回の呼び出しにつき 100-400ms —
   意図して使う `overlay --vision` の fallback としては許せるが、既定の経路にはできない。
   **vision の結果を hint の walker に統合しようとしない** — 遅延の性質も dispatch の経路も違い、混ぜると pipeline が
   混乱する。
@@ -412,7 +424,8 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   `[grid].recursive-cols × .recursive-rows`（既定 **3×3**）を使う。1 段の密度が小さいので、毎回の選択が 1 文字のラベルで
   済む。`[grid].max-depth` は **1..10** に丸める（3×3 がピクセル単位の精度まで届く余地を持つように、PR #88 で 5 から上げた
   — 4K で 3⁷≈2pt のセル、軸ごとに 3¹⁰≈59k のセル）。grid mode は `PillPlacement.elementCenter` で `OverlayCanvas` を共有する
-  （PR #87）ので、hint mode が持つ見た目の面（theme / shape / effect / border / sound / modifier-badge）をすべて受け継ぐ。
+  （PR #87）ので、theme / shape / font / border / modifier-badge と `appear` / `narrow` の effect を受け継ぐ。`match` と
+  `unmatch` の effect、`unmatch` の音、アプリごとの effect の上書きは、grid では働かない。
 - **grid での hold-to-peek**（PR #87）: `[overlay].peek-key`（既定 `"space"`）は、`overlay --grid` / `overlay --rgrid` でも
   働く。Space が以前持っていた「今の深さの中央をクリックする」役割は、`Return` / `KeypadEnter` だけに移したので、peek が
   確定クリックのショートカットを隠すことはない。
@@ -420,9 +433,8 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   `enumerateWindows()` が `NSWorkspace.runningApplications` → 各 pid の `AXUIElementCreateApplication` →
   `kAXWindowsAttribute` と walk する。hint mode / menu mode と違う、adapter だけの癖が 2 つある:
   - **dispatch は役割で分かれる。** `AXUIElementSource.act(id:as:)` は `kAXRoleAttribute == "AXWindow"` を確かめ、
-    `.press` / `.pressContinuous` を `kAXRaiseAction` と、所有する側の `NSRunningApplication.activate(...)` に通す
-    （`if #available(macOS 14.0, *)` で分け、option が deprecated になった Sonoma+ では `.activateIgnoringOtherApps` を
-    落とす）。ウィンドウへの `kAXPressAction` は、たいてい何もしない — press の経路を再び入れない。
+    `.press` / `.pressContinuous` を `kAXRaiseAction` と、所有する側の `NSRunningApplication.activate()` に通す。
+    ウィンドウへの `kAXPressAction` は、たいてい何もしない — press の経路を再び入れない。
   - **`.copyTitle` はラベルの cache を使う。** `customLabelById` は、`enumerateWindows()` が組み立てた
     `"<App> — <Window Title>"` を保存する。`act(id:.copyTitle)` は、生きた `kAXTitleAttribute` に落ちる前にそれを読む。
     どの列挙（`prepareWalkRoot`、`enumerateMenu`、`enumerateWindows`）でも先頭で空にするので、前のウィンドウの mode の
@@ -486,7 +498,7 @@ dispatch: AXPress ok → id=<pid>:<seq>
 **build し直した後の AX の許可**: `swift build` は binary に ad-hoc で署名し直すので、Accessibility の許可が落ちることが
 ある。症状は、`perch config --doctor` の `AXIsProcessTrusted() = false` か、ユーザーが「hint が出なくなった」と報告して
 いる間に `/tmp/perch.log` のすべての AX の呼び出しに出る `kAXErrorAPIDisabled`（-25211）。恒久的な直し方:
-`./setup-signing-cert.sh` を 1 回実行する。`./package.sh`（`./run.sh` と `./run.sh --dev` が呼ぶ）は、その identity で
+`./setup-signing-cert.sh` を 1 回実行する。`./package.sh`（`./run.sh` が呼ぶ）は、その identity で
 Perch.app / Perch-dev.app に署名するので、TCC は許可を変わらない証明書に結び付け、許可はその後の build をまたいで残る。
 `perch config --doctor`（Daemon の行が、`/tmp/perch.lock` を持つ pid を示す）で何が動いているかを確かめ、起動し直す前に
 `./stop.sh` で余分な instance を片付ける。
@@ -535,10 +547,9 @@ Perch.app / Perch-dev.app に署名するので、TCC は許可を変わらな�
   `CLIKit.DoctorReport`: `Doctor.Facts.gather()` が machine を読み、`Doctor.report(_:)` はその純粋関数。判定（失敗なら
   exit 1）は、Accessibility と、解析できないか schema に反する config.toml。残り（無い設定ファイル、daemon、hotkey、画面、
   最前面のアプリ、log）は事実。`--json` は同じ report を JSON で出力する。
-- **`overlay --activate` / `overlay --scroll` / `overlay --search` / `overlay --cancel` は、グローバルな hotkey を CLI に
-  映したもの** で、`daemon --reload` と同じ DNC の channel で送る。これがあるので、perch に組み込みの Carbon の hotkey を手放さずに、
-  Karabiner / skhd / Raycast の script コマンドから 3 つの mode のどれでも起動でき、shell script からの起動も安く済む。どれも
-  入口と対称で、mode が出ている間の 2 度目の呼び出しは cancel になる（`overlay --cancel` と同じ経路）。
+- **`overlay` の verb は、グローバルな hotkey を CLI に広げたもの** で、`daemon --reload` と同じ DNC の channel で送る。これがあるので、perch に組み込みの Carbon の hotkey を手放さずに、
+  Karabiner / skhd / Raycast の script コマンドからどの mode でも起動でき、shell script からの起動も安く済む。mode が出ている間に、
+  その mode の verb をもう一度呼ぶと cancel になる（`overlay --cancel` と同じ経路）。
   これらを 2 つ目の IPC の仕組みに分けて流さない — 観測者は `installControlObserver` 1 つだけ。
 - **daemon とその CLI は `PerchApp.link` で出会う**。sill の `DaemonKit.DaemonLink`
   （[Sources/PerchApp/Control.swift](Sources/PerchApp/Control.swift)、sill の `docs/daemon-link.md`）である。生存の確認は lock で
@@ -571,9 +582,9 @@ Perch.app / Perch-dev.app に署名するので、TCC は許可を変わらな�
 
 ## 慣習
 
-- **commit メッセージ**: gitmoji が動かす — `<:gitmoji:>[(<scope>)][!] <subject>`。先頭の `:code:` が type で **ある**
-  （Conventional の `<type>` の語は引退した。古い `<type>(scope):` の token は、lint が受け付けて無視するので、古い履歴は今も
-  通る）。機械が読む正本は `glyph rules`。手元の hook は、clone ごとに 1 回入れる: `glyph hook install`。
+- **commit メッセージ**: 文法の正本は [glyph.toml](glyph.toml) — `<:code:>[(<scope>)]<sigil> <subject>`。sigil は必須で、
+  version を決めるのは sigil だけ。shortcode は `glyph emoji` で選ぶ。Conventional の `<type>(scope):` は lint が拒む。
+  手元の hook は、clone ごとに 1 回入れる: `glyph hook install`。
 - **docs は英語だけで書き、コードを先にする** — fleet の
   [doc-consistency policy](https://github.com/akira-toriyama/.github/blob/main/docs/doc-consistency-policy.md) に従う（翻訳を
   保存しない — 日本語の読み手は、英語の docs を必要なときに訳す。事実はコードと CLI にあり、docs はそれを指す）。
@@ -626,12 +637,11 @@ perch の API とアーキテクチャの決定に影響した外部の資料。
   `config.toml` は平らなドット区切りの section という subset を使うが、新しい `.toml` の面を限るのは共有ライブラリであって、
   手元の parser の予算ではない。
 - [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
-  *(reviewed 2026-07-20)* — **引退した祖先** で、由来を示すためだけに残す。その `<type>(<scope>)<!>: <subject>` の文法で
-  書くことは、もうない: 今は先頭の `:code:` が type（慣習の節を見る）。glyph の lint は古い `<type>(scope):` の token を受け付けて
-  無視するので、古い履歴は通り続ける — それは過去への寛容であって、2 つ目の正しい形ではない。
+  *(reviewed 2026-07-20)* — **引退した祖先** で、由来を示すためだけに残す。その `<type>(<scope>)<!>: <subject>` の形は、
+  glyph の lint が拒む（慣習の節を見る）。
 - [Gitmoji](https://gitmoji.dev/)
-  *(reviewed 2026-07-20)* — 先頭の `:code:` を選ぶ元の語彙。どの code が何を意味し、どの bump を持つかは `glyph rules`（表は
-  `--md`） — 機械が読む正本。ここに並べ直さず、code を引退した `feat` / `fix` の語に対応付け直さない。文章の規則は、アカウント
+  *(reviewed 2026-07-20)* — 先頭の `:code:` を選ぶ元の語彙。どの code を選ぶかは `glyph emoji` に、どの bump になるかは
+  code ではなく sigil にある。ここに並べ直さず、code を引退した `feat` / `fix` の語に対応付け直さない。文章の規則は、アカウント
   全体の [CONTRIBUTING.md](https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md) にある。CI が
   `commit-lint.yml` で強制する。
 
@@ -681,7 +691,8 @@ perch の API とアーキテクチャの決定に影響した外部の資料。
   [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)。perch が使うもの: `Palette`（theme の
   カタログ） / `PaletteKit`（spec → `NSColor` の resolver） / `Effects`（枠の cycle） / `CLIKit`（コマンドラインの文法） /
   `ConfigSchema`（taplo の schema） / `LogKit`（logger の `log`） / `FileWatch`（設定の hot reload） / `DaemonKit`（daemon と
-  その CLI をつなぐ link: lock、DNC の post、status ファイル） / `ScreenCoords`（CG の座標 ⇔ AppKit の座標）。
+  その CLI をつなぐ link: lock、DNC の post、status ファイル） / `ScreenCoords`（CG の座標 ⇔ AppKit の座標） /
+  `Glob`（`[exclude].apps` の照合）。
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** — family で唯一の TOML 実装（`Toml` module、toml_edit の
   Swift への移植）。perch は config.toml の解析に使う。
 

@@ -78,11 +78,11 @@ if you see it during normal use, the OS is in a transient state.
 What it says — `CGEvent.tapCreate` returned nil. Two causes:
 
 1. **Accessibility not granted to this binary.** `perch config --doctor`
-   should already show `✗ Accessibility: NOT granted`. Grant in
+   should already show `✗  Accessibility  not granted`. Grant in
    System Settings → Privacy & Security → Accessibility. If
    you're running `.build/debug/perch` directly, the grant is
    keyed to that exact binary path — every rebuild reinvalidates
-   it. Use `./run.sh` (release Perch.app) for sustained
+   it. Use `./run.sh` (Perch-dev.app) for sustained
    testing — the bundle id stays stable.
 2. **Another tap holds the slot.** Rare — only happens with
    misbehaving keyboard remappers (Karabiner with a bad rule,

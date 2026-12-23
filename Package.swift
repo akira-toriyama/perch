@@ -12,8 +12,8 @@
 //   PerchAdapterMacOS     real-world glue: AX tree enumeration via
 //                         AXUIElementCopyAttributeValue, global hotkey
 //                         (Carbon RegisterEventHotKey), overlay panel,
-//                         and AXPress dispatch. The ONLY module that
-//                         imports AppKit / ApplicationServices.
+//                         and AXPress dispatch. The only module that
+//                         imports ApplicationServices or Carbon.
 //
 //   PerchAdapterTest      synthetic UIElementSource for end-to-end
 //                         tests of label assignment + dispatch flow
@@ -59,8 +59,8 @@ let package = Package(
         // border vocabulary with the family (see the PerchAdapterMacOS
         // target deps below). Pinned to a SemVer tag for
         // release/CI reproducibility; `.upToNextMinor` keeps it on a single
-        // minor (a sill minor can still break, so don't auto-jump). Floor
-        // 3.5.0 = the release whose `ConfigSchema` ships DynamicValue leaf
+        // minor (a sill minor can still break, so don't auto-jump).
+        // 3.5.0 was the first whose `ConfigSchema` ships DynamicValue leaf
         // values + the quoted-header typed open map (t-wnvm) — the typed
         // `.dynamicTable` shapes in PerchConfig+Spec need both. Crossing
         // sill v2.0.0 also brings the macOS-26 platform floor (applied to
@@ -94,7 +94,7 @@ let package = Package(
         // it now THROWS on spellings the old line scanner accepted (triple
         // quotes, `[]` headers, invalid bare keys, control chars in
         // comments). perch feels that only in `PerchConfig.validate`
-        // (`config --validate` reports it and exits 2; the daemon load path
+        // (`config --validate` reports it and exits 1; the daemon load path
         // `try?`s it into zero warnings and keeps going on `parseFlat`).
         // `parseFlat` itself is UNCHANGED — still the lenient line scanner.
         .package(url: "https://github.com/akira-toriyama/swift-toml-edit.git",

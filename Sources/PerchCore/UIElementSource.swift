@@ -45,7 +45,7 @@ public protocol UIElementSource: AnyObject, Sendable {
     func enumerateMenu() -> [UIElement]
 
     /// Issue #73 (M5) — OCR / Vision-based hint enumerator. Reads
-    /// the focused screen via `CGDisplayCreateImage` + Apple's
+    /// the primary display via ScreenCaptureKit + Apple's
     /// `Vision.framework` `VNRecognizeTextRequest`, emits one
     /// `UIElement` per recognized text region. AX-blind territory
     /// (Figma canvas, image labels, web `<canvas>` text) becomes

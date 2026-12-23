@@ -29,7 +29,7 @@ or by a fixture (`SyntheticUIElementSource` in
               │                 │   - Labeler (alphabet assignment)
               │                 │   - ModeKeys (what a key does in a mode)
               │                 │   - WalkPolicy, ElementFilter (what an AX walk keeps)
-              │                 │   - TOML parser, PerchConfig
+              │                 │   - PerchConfig (config.toml, decoded and checked by one spec)
               │                 │   - UIElementSource protocol (the seam)
               │                 │  no AppKit / AX / Carbon
               └────────┬────────┘
@@ -40,6 +40,7 @@ or by a fixture (`SyntheticUIElementSource` in
 │  PerchAdapterMacOS    │         │  PerchAdapterTest    │  adapter
 │   AXSource            │         │   SyntheticUIElement │
 │     (AX walk, dedup,  │         │   Source             │
+│      Vision OCR,      │         │                      │
 │      visible-children,│         │                      │
 │      window-bounds    │         │   (no real AX;       │
 │      filter,          │         │    feeds canned      │
@@ -64,9 +65,12 @@ or by a fixture (`SyntheticUIElementSource` in
 │   SearchMode          │         │                      │
 │     (type-to-filter,  │         │                      │
 │      digit picks)     │         │                      │
-│   (the only place AX/ │         │                      │
-│   AppKit/Carbon/CG    │         │                      │
-│   live)               │         │                      │
+│   GridMode, NudgeMode,│         │                      │
+│   DragMode            │         │                      │
+│     (synthetic mouse  │         │                      │
+│      events, no AX)   │         │                      │
+│   (the only place that│         │                      │
+│   calls AX or Carbon) │         │                      │
 └───────────────────────┘         └──────────────────────┘
 ```
 
@@ -189,6 +193,10 @@ the raw AX tree down to "what's actually on screen and clickable":
    `ax: web-area entered at depth=N → maxDepth 32 → 64`.
 2. **Role allow-list** — only nodes whose `kAXRole` is in
    `[behavior].roles` (Button, MenuItem, Link, Tab, …) survive.
+   Inside an `AXWebArea` the list is `[behavior.web].roles`
+   instead (`WalkPolicy.webRoles`), which inherits
+   `[behavior].roles` when it is not set. A per-app `roles`
+   override replaces only the list for outside web areas.
 3. **`supportsPress`** — the node must advertise
    `kAXPressAction` or `kAXShowMenuAction`. Eliminates
    role-bearing-but-inert containers that web shells expose as
@@ -205,16 +213,16 @@ the raw AX tree down to "what's actually on screen and clickable":
    and drop the rest. Either ancestor or leaf fires the same
    AX action, so collapsing the stack is safe.
 
-A diagnostic line lands in `/tmp/perch.log` on every enumerate:
+Every enumerate writes two lines to `/tmp/perch.log`, which answer
+most "pills outside / over wrong elements" reports:
 
 ```
 ax: bounds cg=(…) ax=(…) → filter=(…)
 ax: enumerated N hint(s) in <bundle-id>
-ax: de-dup M → N
 ```
 
-— invaluable when triaging "pills outside / over wrong elements"
-reports.
+With `PERCH_DEBUG` set, `ax: de-dup M → N` comes between them when
+stage 5 dropped something.
 
 ## CLI surface
 
@@ -349,7 +357,7 @@ it.
 
 ## Roadmap
 
-All milestones below are **shipped**. Issue numbers link to the
+All milestones below are **shipped**, except where one says so. Issue numbers link to the
 canonical PR(s) on the GitHub project board (`perch roadmap`).
 
 - **M1** — native AppKit / SwiftUI apps, vim-style hint pills
@@ -406,8 +414,8 @@ canonical PR(s) on the GitHub project board (`perch roadmap`).
   walker for last-mile precision; `overlay --drag` (#69, M4-δ) does
   keyboard-driven mouseDown / move / mouseUp. The chord suffix
   family gained modifier-held synthetic clicks (`,m` / `,h` —
-  #70, M4-ε), sticky modifiers (#71, M4-ζ), and multi-click
-  (`,d` / `,t` — #72, M4-η). Dispatch is synthetic `CGEvent`
+  #70, M4-ε) and multi-click (`,d` / `,t` — #72, M4-η).
+  Sticky modifiers (#71, M4-ζ) were not built. Dispatch is synthetic `CGEvent`
   mouse events — the cursor visibly jumps; that's the carve-out
   for reaching AX-invisible UI (Figma canvas, Photoshop, web
   `<canvas>`).
@@ -436,8 +444,8 @@ canonical PR(s) on the GitHub project board (`perch roadmap`).
 - [CLAUDE.md](../CLAUDE.md) — non-obvious constraints to read
   before editing (the side-table-clearing policy, the disjoint
   prefix invariant, NSPanel non-activating-style rationale, …)
-- [commit-convention.md](commit-convention.md) — message format
-  + release flow
+- [commit-convention.md](commit-convention.md) — where the commit
+  message format is defined
 - [stroke's architecture.md](https://github.com/akira-toriyama/stroke/blob/main/docs/architecture.md)
   — same hexagonal pattern, different domain (mouse gestures
   + cursor-anchored window target)
