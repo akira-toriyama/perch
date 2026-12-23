@@ -53,7 +53,7 @@ struct CurrentModeTests {
     @Test func aModeThatEndedByItselfIsNoLongerUp() throws {
         let (_, tap) = try #require(use("grid"))
         let leave = KeyPress(code: 0xff, typed: "x", bare: "x")
-        #expect(try #require(tap.handlers).keyDown(leave))
+        #expect(try #require(tap.handlers).press(leave))
         #expect(use("grid") != nil)
         #expect(journal.lines == ["read", "open", "install"])
 

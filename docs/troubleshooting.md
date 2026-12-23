@@ -89,14 +89,20 @@ What it says — `CGEvent.tapCreate` returned nil. Two causes:
    Hammerspoon with a hot-reload bug). `pgrep -lf` for those
    and restart them.
 
-## "tapDisabledByTimeout" or "tapDisabledByUserInput" in the log
+## "keytap: tapDisabledByTimeout" or "keytap: tapDisabledByUserInput" in the log
 
-The KeyTap had a slow callback and the OS disabled it. perch's
-trampoline re-enables on the next event automatically (the
-`CGEvent.tapEnable(tap:, enable: true)` call inside the callback);
-if it didn't, you'd see hint mode stop responding to keys after
-~100ms of CPU pressure. The log is here so a "hint mode froze
-once" report has the cause.
+macOS turned the KeyTap off, and perch turned it on again. In between,
+the keys went to the app below. macOS does this when the callback gives
+no answer for about a second. The callback does not wait for perch's
+main thread, so look for what stopped the whole process, such as a
+debugger or `kill -STOP`.
+
+## "keytap: no answer for 5 s" in the log
+
+perch's main thread was busy for more than 5 seconds while a mode was
+up. The KeyTap dropped the keys that it held and left the keyboard to
+the app, and the mode ends when the main thread is back. The log lines
+before this one say what perch was doing.
 
 ## The hotkey doesn't fire at all
 

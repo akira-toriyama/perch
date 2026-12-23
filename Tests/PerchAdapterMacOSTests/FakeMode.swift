@@ -8,7 +8,7 @@ final class Journal: @unchecked Sendable {
     var lines: [String] = []
 }
 
-final class FakeTap: KeyEventSource, @unchecked Sendable {
+final class FakeTap: KeyEventSource {
     let journal: Journal
     let works: Bool
     var handlers: KeyHandlers?
@@ -23,6 +23,15 @@ final class FakeTap: KeyEventSource, @unchecked Sendable {
     }
     func uninstall() {
         journal.lines.append("uninstall")
+    }
+}
+
+extension KeyHandlers {
+    /// Whether the app gets the key, once the mode has done what it asks for.
+    @MainActor func press(_ key: KeyPress) -> Bool {
+        let (reachesApp, act) = keyDown(key)
+        act()
+        return reachesApp
     }
 }
 

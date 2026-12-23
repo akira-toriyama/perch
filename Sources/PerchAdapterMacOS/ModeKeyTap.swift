@@ -8,7 +8,7 @@ public final class ModeKeyTap<Vocabulary: KeyVocabulary> {
     public typealias Reply = KeyReply<Vocabulary.Action>
 
     private var keys: ModeKeys<Vocabulary>
-    private let peeks: Bool
+    private let peekKey: CGKeyCode?
     private let onModifiers: ((CGEventFlags) -> Void)?
     private let source: any KeyEventSource
     private(set) var isInstalled = false
@@ -25,10 +25,13 @@ public final class ModeKeyTap<Vocabulary: KeyVocabulary> {
         let peek = Self.resolvePeekKeyCode(peekKey)
         self.keys = ModeKeys(
             vocabulary, cancelKey: Self.resolveCancelKeyCode(cancelKey), peekKey: peek)
-        self.peeks = peek != nil
+        self.peekKey = peek
         self.onModifiers = onModifiers
         self.source = source
     }
+
+    /// A tap that nobody owns would keep the keyboard.
+    isolated deinit { if isInstalled { source.uninstall() } }
 
     var vocabulary: Vocabulary {
         get { keys.vocabulary }
@@ -38,30 +41,23 @@ public final class ModeKeyTap<Vocabulary: KeyVocabulary> {
     /// `answer` gets the reply to each event. False when the tap cannot be
     /// created, which usually means that the Accessibility grant is missing.
     func install(answer: @escaping @MainActor (Reply) -> Void) -> Bool {
-        // The tap's run loop source is on the main run loop, so its callbacks
-        // arrive on the main thread.
-        var handlers = KeyHandlers(keyDown: { [weak self] key in
-            MainActor.assumeIsolated {
-                guard let self else { return true }
+        var handlers = KeyHandlers(
+            keyDown: { [weak self] key in
+                guard let self else { return (true, {}) }
                 let reply = self.keys.keyDown(key)
+                return (reply.reachesApp, { answer(reply) })
+            },
+            gaveUp: { answer(.quit) })
+        if let peekKey {
+            handlers.release = (peekKey, { [weak self] in
+                guard let self else { return true }
+                let reply = self.keys.keyUp(peekKey)
                 answer(reply)
                 return reply.reachesApp
-            }
-        })
-        if peeks {
-            handlers.keyUp = { [weak self] code in
-                MainActor.assumeIsolated {
-                    guard let self else { return true }
-                    let reply = self.keys.keyUp(code)
-                    answer(reply)
-                    return reply.reachesApp
-                }
-            }
+            })
         }
         if onModifiers != nil {
-            handlers.modifiers = { [weak self] flags in
-                MainActor.assumeIsolated { self?.onModifiers?(flags) }
-            }
+            handlers.modifiers = { [weak self] in self?.onModifiers?($0) }
         }
         isInstalled = source.install(handlers)
         return isInstalled

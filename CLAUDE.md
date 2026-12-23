@@ -69,10 +69,10 @@ top-level code では **ない**）。`PerchAppTests` の `@testable import Perc
   `.upToNextMajor`。lockfile はコミット済み）。2 つの pin は組で動かす（理由は `Package.swift` のコメント）。
   sill と perch を不可分に編集するときは、`Package.swift` の url の依存を `.package(path: "../sill")` に差し替える。
 - **`UIElementSource` が継ぎ目**:
-  [Sources/PerchCore/UIElementSource.swift](Sources/PerchCore/UIElementSource.swift) が protocol を宣言し、
-  Controller に見えるのは常に `UIElementSource` だけ。本物か合成かは、アプリの起動時に選ぶ。新しい列挙の戦略
-  （Electron の AX adapter、CGWindowList の fallback、…）を足すことは、Adapter の module に `UIElementSource` の
-  新しい準拠型を足すことを意味する — Core に `#if` を入れることは決してない。
+  [Sources/PerchCore/UIElementSource.swift](Sources/PerchCore/UIElementSource.swift) が protocol を宣言する。
+  `Controller` は本物の `AXUIElementSource` を直接持ち、合成の `SyntheticUIElementSource` を使うのは test だけ。
+  新しい列挙の戦略（Electron の AX adapter、CGWindowList の fallback、…）を足すことは、Adapter の module に
+  `UIElementSource` の新しい準拠型を足すことを意味する — Core に `#if` を入れることは決してない。
 - **hint のオーバーレイは `PerchAdapterMacOS` に置く**。別の View module にはしない
   （[Sources/PerchAdapterMacOS/OverlayWindow.swift](Sources/PerchAdapterMacOS/OverlayWindow.swift)）。これは
   プロジェクトで唯一の画面上の UI で、Core の `Hint` の値で動く純粋な AppKit/CG の描画。2 つ目の UI の面が現れない
@@ -364,9 +364,12 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   mode と同じ verb はそれを終わらせ、違う verb は切り替える。見分けるのは verb で、mode の class ではない（`--menu` と
   `--windows` はどちらも `SearchMode`）。排他や切り替えの分岐を `Controller` に書かない。共有の `stop()` は、`close()` の **後に** tap を外す。この順を変えない: `DragMode` の
   `close()` は mouse のボタンを放し、ボタンが押されている間はキーをアプリに届かせない。
-- **`DragMode` の tap だけは、キーを callback が返った後に処理する**（`KeyTap(answersLater: true)`）。修飾キーを押したままの
-  キーの callback が返る前に mouse のボタンを放すと、combined session の button の状態が down のまま残る。別の thread から post
-  しても同じ。mode を終えてアプリに渡るキーは、ボタンを放した後に post し直す。
+- **`KeyTap` の callback は専用の thread で動き、key を飲み込んですぐ返す。mode が答えるのは、callback が返った後の main
+  thread。** callback の中で main を待たない: 約 1 秒答えないと macOS が tap を無効にし、待っていた key をアプリに渡す。
+  callback が返る前に mouse の event を post しない: click の down がアプリに届かず、修飾キーを押したまま放した button は、
+  combined session の状態が down のまま残る。別の thread から post しても同じ。アプリに渡す key は、答えの後に目印を付けて
+  post し直す。down を post し直した key は、up も post し直す。tap が down を受けていない key（mode に入った hotkey）の
+  up は、止めずに通す。片方だけを post し直すと、次に押した hotkey が効かない。
 - **`ScrollMode` と `SearchMode` は `HintMode` と並列の mode**。この 2 つがあるのは、hint mode の
   「ラベルを打ってクリックする」UX に越えられない限界があるため: scroll はラベルを選ぶ形では表せず、クリックできるものが
   数百あるアプリ（Xcode、Logic）ではアルファベットが足りない。

@@ -1,6 +1,6 @@
-// The seam that lets the Controller see clickable UI elements
-// without knowing about AX. Real impl: AXUIElementSource (in
-// PerchAdapterMacOS). Test impl: SyntheticUIElementSource (in
+// The seam between the clickable UI elements and AX. Real impl:
+// AXUIElementSource (in PerchAdapterMacOS), which the Controller
+// holds directly. Test impl: SyntheticUIElementSource (in
 // PerchAdapterTest) — feeds canned elements for the labeling /
 // dispatch pipeline.
 
