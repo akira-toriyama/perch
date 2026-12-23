@@ -219,16 +219,17 @@ end users `brew install` instead of running this script —
 optimising the bare invocation for the daily contributor flow:
 
 ```sh
-./run.sh                   # DEBUG Perch-dev.app + tail log (default)
+./run.sh                   # Perch-dev.app + tail log (default)
 ./run.sh --no-tail         # same, skip the tail
-./run.sh --release         # release Perch.app, single launch, no tail
+./run.sh --release         # Perch.app, single launch, no tail
                            #   (pre-publish verification)
 ```
 
-The dev bundle (`Perch-dev.app` / `com.perch.perch.dev`) keeps
-its own TCC grant alongside any brew-installed `Perch.app` —
-both can coexist. The launched app inherits `PERCH_DEBUG=1` so
-the per-walk filter-chain drop reasons land in the log.
+Both bundles hold the same release build. The dev bundle
+(`Perch-dev.app` / `com.perch.perch.dev`) keeps its own TCC grant
+alongside any brew-installed `Perch.app` — both can coexist. The
+launched app inherits `PERCH_DEBUG=1` so the per-walk filter-chain
+drop reasons land in the log.
 
 ## See also
 

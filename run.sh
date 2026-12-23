@@ -3,14 +3,14 @@
 # point — only repo contributors run this; end users `brew install`
 # the release.
 #
-#   ./run.sh                    DEBUG → Perch-dev.app, signed with
+#   ./run.sh                    Perch-dev.app, signed with
 #                               the persistent identity, log tail
 #                               attached. The everyday dev loop.
 #                               (com.perch.perch.dev — TCC isolated
 #                                from any brew-installed Perch.app)
 #   ./run.sh --no-tail          same as above but skip the tail
 #                               (use another pane: `tail -F /tmp/perch.log`)
-#   ./run.sh --release          release → Perch.app, single launch,
+#   ./run.sh --release          Perch.app, single launch,
 #                               no tail. For pre-publish verification
 #                               that the production bundle still
 #                               works.
@@ -31,7 +31,7 @@
 set -e
 cd "$(dirname "$0")"
 
-MODE_FLAG="--dev"         # → package.sh debug build, Perch-dev.app
+MODE_FLAG="--dev"         # → package.sh builds Perch-dev.app
 APP="Perch-dev.app"
 TAIL=1
 for arg in "$@"; do
