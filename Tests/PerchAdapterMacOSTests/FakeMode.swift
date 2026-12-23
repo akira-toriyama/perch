@@ -26,6 +26,15 @@ final class FakeTap: KeyEventSource {
     }
 }
 
+extension KeyHandlers {
+    /// Whether the app gets the key, once the mode has done what it asks for.
+    @MainActor func press(_ key: KeyPress) -> Bool {
+        let (reachesApp, act) = keyDown(key)
+        act()
+        return reachesApp
+    }
+}
+
 struct Letters: KeyVocabulary {
     mutating func press(_ key: KeyPress) -> KeyReply<String> {
         key.bare == "x" ? .leave : .perform(key.bare)

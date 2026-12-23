@@ -23,7 +23,11 @@ import Synchronization
 /// What a mode does with the keyboard's events. A `Bool` says whether the
 /// event reaches the app.
 struct KeyHandlers: Sendable {
-    var keyDown: @MainActor @Sendable (KeyPress) -> Bool
+    /// `act` does what the key asks for. It can block: the press of a button
+    /// that opens a modal alert comes back after 1.5 s (macOS 26.5, measured
+    /// on 2026-12-23). What the user types into the alert meanwhile waits only
+    /// when the app is to get the key before it.
+    var keyDown: @MainActor @Sendable (KeyPress) -> (reachesApp: Bool, act: () -> Void)
     /// The one key whose release the mode answers too. Every other release
     /// reaches the app.
     var release: (key: CGKeyCode, reachesApp: @MainActor @Sendable () -> Bool)?
@@ -71,7 +75,8 @@ final class KeyTap: KeyEventSource {
         var port: CFMachPort?
         /// Nil when the mode has ended.
         var handlers: KeyHandlers?
-        /// In the order they were typed. The first one is being answered.
+        /// In the order they were typed. A key that the app gets stays here
+        /// until it is sent.
         var held: [Held] = []
         /// The presses that the tap has posted again and not seen yet. What is
         /// typed meanwhile would overtake them.
@@ -218,14 +223,18 @@ final class KeyTap: KeyEventSource {
     private func answerNext() {
         let now = clock()
         let next = state.withLock { $0.givesUp(at: now) ? nil : $0.held.first }
-        // The answer itself may take so long that the tap gives up.
-        if let next, answer(next), !state.withLock({ $0.gaveUp }) {
-            next.event.setIntegerValueField(.eventSourceUserData, value: mark)
-            if !next.isRelease { state.withLock { _ = $0.sent.insert(next.code) } }
-            send(next.event)
+        if let next {
+            let (reachesApp, act) = answer(next)
+            if !reachesApp { state.withLock { _ = $0.held.removeFirst() } }
+            act()
+            if reachesApp {
+                // `act` may take so long that the tap gives up.
+                if !state.withLock({ $0.gaveUp }) { sendAgain(next) }
+                state.withLock { _ = $0.held.removeFirst() }
+            }
         }
         let gaveUp = state.withLock { state in
-            if state.gaveUp { state.held = [] } else { state.held.removeFirst() }
+            if state.gaveUp { state.held = [] }
             return state.gaveUp
         }
         if gaveUp { handlers?.gaveUp() }
@@ -233,10 +242,17 @@ final class KeyTap: KeyEventSource {
     }
 
     /// Without handlers, a key before this one has ended the mode.
-    private func answer(_ key: Held) -> Bool {
-        guard let handlers else { return true }
+    private func answer(_ key: Held) -> (reachesApp: Bool, act: () -> Void) {
+        guard let handlers else { return (true, {}) }
         guard key.isRelease else { return handlers.keyDown(KeyPress(key.event, time: key.time)) }
-        return key.code == handlers.release?.key ? handlers.release?.reachesApp() ?? true : true
+        let isForTheMode = key.code == handlers.release?.key
+        return (isForTheMode ? handlers.release?.reachesApp() ?? true : true, {})
+    }
+
+    private func sendAgain(_ key: Held) {
+        key.event.setIntegerValueField(.eventSourceUserData, value: mark)
+        if !key.isRelease { state.withLock { _ = $0.sent.insert(key.code) } }
+        send(key.event)
     }
 
     func uninstall() {

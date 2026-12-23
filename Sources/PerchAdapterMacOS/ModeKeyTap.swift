@@ -43,10 +43,9 @@ public final class ModeKeyTap<Vocabulary: KeyVocabulary> {
     func install(answer: @escaping @MainActor (Reply) -> Void) -> Bool {
         var handlers = KeyHandlers(
             keyDown: { [weak self] key in
-                guard let self else { return true }
+                guard let self else { return (true, {}) }
                 let reply = self.keys.keyDown(key)
-                answer(reply)
-                return reply.reachesApp
+                return (reply.reachesApp, { answer(reply) })
             },
             gaveUp: { answer(.quit) })
         if let peekKey {

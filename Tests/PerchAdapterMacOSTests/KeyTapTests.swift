@@ -37,9 +37,7 @@ struct KeyTapTests {
         tap.handlers = KeyHandlers(
             keyDown: { [journal, weak tap] key in
                 journal.lines.append("answer \(key.code)")
-                guard key.code == 7 else { return false }
-                tap?.uninstall()
-                return true
+                return key.code == 7 ? (true, { tap?.uninstall() }) : (false, {})
             },
             gaveUp: { [journal, weak tap] in
                 journal.lines.append("gave up")
@@ -96,7 +94,7 @@ struct KeyTapTests {
         let inCallback = Mutex(false)
         tap.handlers?.keyDown = { [journal] _ in
             journal.lines.append("in callback: \(inCallback.withLock { $0 })")
-            return false
+            return (false, {})
         }
         await withCheckedContinuation { done in
             KeyTapThread.perform {
@@ -114,7 +112,7 @@ struct KeyTapTests {
     /// The tap is still there when the app gets a key from it.
     @Test func aKeyThatTheTapHasSentPassesItButNotTheTapOfTheNextMode() async throws {
         let tap = make()
-        tap.handlers?.keyDown = { _ in true }
+        tap.handlers?.keyDown = { _ in (true, {}) }
         #expect(try type(key(3), into: tap) == [false])
         await answers()
         let back = try #require(sent.events.first)
@@ -141,6 +139,21 @@ struct KeyTapTests {
         #expect(journal.lines == ["answer 7", "send 7", "send 7 up", "send 3"])
         #expect(try type(sent.events, into: tap) == [true, true, true])
         #expect(try type(key(3, up: true), into: tap) == [true])
+    }
+
+    @Test func theLastActionOfAModeDoesNotHoldBackWhatIsTypedMeanwhile() async throws {
+        let tap = make()
+        let next = try key(3)
+        var reached: [Bool] = []
+        tap.handlers?.keyDown = { [weak tap] _ in
+            (false, {
+                tap?.uninstall()
+                reached = (try? self.type(next, into: tap!)) ?? []
+            })
+        }
+        #expect(try type(key(2), into: tap) == [false])
+        await answers()
+        #expect(reached == [true])
     }
 
     /// The peek key: the mode decides whether the app gets its release.
@@ -195,9 +208,10 @@ struct KeyTapTests {
         let last = try key(3)
         var reached: [Bool] = []
         tap.handlers?.keyDown = { [clock] _ in
-            clock.now = KeyTap.patience + 0.1
-            reached = (try? self.type(last, into: tap)) ?? []
-            return true
+            (true, {
+                clock.now = KeyTap.patience + 0.1
+                reached = (try? self.type(last, into: tap)) ?? []
+            })
         }
         #expect(try type(key(2), into: tap) == [false])
         await answers()
