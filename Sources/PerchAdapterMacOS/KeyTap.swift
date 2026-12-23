@@ -44,6 +44,11 @@ struct KeyHandlers: Sendable {
 protocol KeyEventSource: AnyObject {
     /// False when the source cannot deliver events.
     func install(_ handlers: KeyHandlers) -> Bool
+    /// Answer no key from now on, and give none to the app either, until
+    /// `uninstall()`. The keys of that time are for the mode that comes next.
+    func hold()
+    /// What `hold()` has kept goes to the mode that is up by then, or to the
+    /// app when there is none.
     func uninstall()
 }
 
@@ -63,7 +68,7 @@ protocol KeyEventSource: AnyObject {
 final class KeyTap: KeyEventSource {
 
     /// A key that the tap has swallowed and the mode has not answered yet.
-    private struct Held: @unchecked Sendable {
+    struct Held: @unchecked Sendable {
         /// A copy, which only the main thread reads.
         let event: CGEvent
         let isRelease: Bool
@@ -89,6 +94,8 @@ final class KeyTap: KeyEventSource {
         /// time that it is pressed (macOS 26.5, measured on 2026-12-23). The
         /// press of the hotkey that entered the mode never came through here.
         var pressed: [CGKeyCode: Bool] = [:]
+        /// Between two modes, see `hold()`.
+        var isHolding = false
         /// The main thread was away for too long. The app gets every key from
         /// then on, and the mode ends when the main thread is back.
         var gaveUp = false
@@ -157,6 +164,7 @@ final class KeyTap: KeyEventSource {
             $0.port = port
             $0.handlers = handlers
         }
+        Self.current = self
         CFRunLoopAddSource(
             KeyTapThread.runLoop, CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes)
         CFRunLoopWakeUp(KeyTapThread.runLoop)
@@ -240,6 +248,7 @@ final class KeyTap: KeyEventSource {
 
     /// Let the mode answer the oldest key. Runs once for each key held.
     private func answerNext() {
+        guard !state.withLock({ $0.isHolding }) else { return }
         let now = clock()
         let next = state.withLock { $0.givesUp(at: now) ? nil : $0.held.first }
         if let next {
@@ -283,9 +292,35 @@ final class KeyTap: KeyEventSource {
         send(key.event)
     }
 
+    func hold() {
+        state.withLock { $0.isHolding = true }
+    }
+
     func uninstall() {
-        handlers = nil
+        let next = Self.current === self ? nil : Self.current
+        if next == nil { Self.current = nil }
+        let kept = state.withLock { state -> [Held] in
+            state.handlers = nil
+            guard state.isHolding else { return [] }
+            state.isHolding = false
+            // Without a next mode they stay here, and the app gets them.
+            defer { if next != nil { state.held = [] } }
+            return state.held
+        }
+        next?.take(kept)
+        for _ in kept { onMain { (next ?? self).answerNext() } }
         removeIfDone()
+    }
+
+    /// The tap of the mode that is up.
+    static weak var current: KeyTap?
+
+    /// Keys that were typed before this tap had the keyboard.
+    func take(_ kept: [Held]) {
+        state.withLock { state in
+            state.held.insert(contentsOf: kept, at: 0)
+            for key in kept { state.pressed[key.code] = key.isRelease ? nil : false }
+        }
     }
 
     /// Without handlers and held keys the tap only lets events pass. It goes
