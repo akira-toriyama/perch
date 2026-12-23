@@ -302,7 +302,13 @@ final class KeyTap: KeyEventSource {
         }
     }
 
-    private var isDone: Bool { state.withLock { $0.handlers == nil && $0.held.isEmpty } }
+    /// After a press that was posted again, the release has to pass here too.
+    var isDone: Bool {
+        state.withLock {
+            $0.handlers == nil && $0.held.isEmpty
+                && ($0.gaveUp || !$0.pressed.values.contains(true))
+        }
+    }
 
     private func close(_ port: CFMachPort) {
         nonisolated(unsafe) let port = port

@@ -178,8 +178,10 @@ struct KeyTapTests {
         #expect(try type(key(7), into: tap) == [false])
         await answers()
         #expect(try type(sent.events, into: tap) == [true])
+        #expect(!tap.isDone)
         #expect(try type(key(7, up: true), into: tap) == [false])
         await answers()
+        #expect(tap.isDone)
         #expect(journal.lines == ["answer 7", "send 7", "send 7 up"])
         #expect(try type(key(7), key(7, up: true), into: tap) == [true, true])
     }
