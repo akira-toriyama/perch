@@ -192,7 +192,7 @@ run. The rows about two displays were run with a second, virtual display of
 | search modes, Shift or Alt + a digit | The digit arrives as `!` or `¡` and goes into the query. Cmd and Cmd+Shift pick the match. `KeyPress.bare` fixes it. |
 | scroll, Ctrl+`d` / `u` / `f` | The mode ends without scrolling. † Ctrl+`b` too. `KeyPress.bare` and `ScrollKeys` fix it. |
 | hint, Cmd+Shift with a `match` effect | The effect's end hides the overlay that was just entered again. perch still counts the mode as up, so the next `--activate` only cancels. `OverlayWindow` fixes it: an effect hides only the activation it belongs to. |
-| hint, a key that matches no label | The pills do not turn red: 0 of 14 pictures of a miss whose effect was stretched to a second (2026-12-24). `OverlayScene.miss` fixes it. |
+| hint, a key that matches no label | The pills do not turn red: none did in the 3 pictures taken during a miss that was stretched to a second (2026-12-24). `OverlayScene.miss` fixes it. |
 | hint, Cmd+Shift, then a key while the elements are read again | The app gets the key: 3 of 3 reached Calculator (2026-12-23, with a stall of 1.2 s built in). `KeyTap.hold` fixes it: the mode that ends keeps the keys for the one that follows. |
 | chord wait, then `overlay --cancel` | The wait survives the cancel. The first key of the next activation presses the element of the cancelled one. † The wait ends when `timeout-ms` runs out; in an activation that is up then, the timeout presses that element too. `HintMode` fixes it: the wait ends with its activation. |
 | `--theme NAME`, then a grid or search verb | The overlay keeps the theme of the config file, with all six verbs. `LiveConfig` fixes it: every mode is given the config with the override. |
