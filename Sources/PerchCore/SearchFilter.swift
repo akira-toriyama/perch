@@ -1,4 +1,4 @@
-// Fuzzy + synonym filter pipeline used by SearchMode / MenuMode.
+// Fuzzy + synonym filter pipeline of `SearchKeys`, for every search mode.
 // Issue #53.
 //
 // The old `recompute()` in SearchMode did two passes:
@@ -26,8 +26,7 @@
 //     char queries don't shuffle visibly (no-regression rule from
 //     the issue).
 //
-// Pure logic — no AppKit / no AX. Lives in PerchCore so MenuMode
-// (#52) and any future search-flavour mode share the same ranker.
+// Pure logic — no AppKit / no AX.
 
 import Foundation
 

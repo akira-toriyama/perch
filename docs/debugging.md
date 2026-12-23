@@ -232,7 +232,7 @@ the per-walk filter-chain drop reasons land in the log.
 
 ## See also
 
-- [TROUBLESHOOTING.md](TROUBLESHOOTING.md) — common bug
+- [troubleshooting.md](troubleshooting.md) — common bug
   signatures + the fix that landed them
 - [architecture.md](architecture.md) — what the diagnostic
   fields mean structurally (filter chain, multi-screen,

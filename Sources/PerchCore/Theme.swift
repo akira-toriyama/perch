@@ -232,7 +232,7 @@ public enum MatchEffect: String, RandomizableEffect {
     /// Particles rain down past the pill with gravity. Same particle
     /// engine as `fireworks`, different emission pattern.
     case confetti
-    /// Pick a random non-`none` non-`random` kind each resolve.
+    /// Pick a random non-`off` non-`random` kind each resolve.
     case random
 }
 
@@ -262,7 +262,7 @@ public enum UnmatchEffect: String, RandomizableEffect {
     case fireworks
     /// Particles rain past each pill with gravity.
     case confetti
-    /// Pick a random non-`none` non-`random` kind each miss.
+    /// Pick a random non-`off` non-`random` kind each miss.
     case random
 }
 
@@ -292,7 +292,7 @@ public enum AppearEffect: String, RandomizableEffect {
     case dropIn = "drop-in"
     /// 0.4 → 1.0 scale + 0 → 1 alpha — like `explode` in reverse.
     case bloom
-    /// Pick a random non-`none` non-`random` kind each activation.
+    /// Pick a random non-`off` non-`random` kind each activation.
     case random
 }
 

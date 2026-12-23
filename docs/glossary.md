@@ -77,7 +77,7 @@ flowchart TB
 Unit-verifiable with XCTest.
 - Location: [`Sources/PerchCore/`](../Sources/PerchCore/)
 - Contains: `Models`, the `UIElementSource` protocol, `Labeler`, `ModeKeys` and
-  the [[key vocabulary]] of each mode, `Log`
+  the [[key vocabulary]] of each mode, `PerchConfig`, `log`
   (`Controller` is app-layer [`Sources/PerchApp/`](../Sources/PerchApp/);
   config parsing is the external swift-toml-edit `Toml`)
 - **Don't call it:** domain layer, business logic
@@ -269,7 +269,7 @@ tag. A knob orthogonal to the theme palette (colour).
 - **Don't call it:** pill geometry, hint shape
 
 ### appear effect
-The animation when the overlay appears (none / pop / cascade / fade-in /
+The animation when the overlay appears (off / pop / cascade / fade-in /
 drop-in / bloom / random). `pop` is the 150ms scale-in (the old
 [[scale-in animation]]). cascade adds a per-pill time offset for a wave feel.
 - Config: `[overlay.effect].appear`
@@ -277,7 +277,7 @@ drop-in / bloom / random). `pop` is the 150ms scale-in (the old
 - **Don't call it:** intro animation, entry animation
 
 ### match effect
-The animation played on the winning pill when a hint resolves. none / fade /
+The animation played on the winning pill when a hint resolves. off / fade /
 explode / drop / rise / slide-left / slide-right / vibrate / fireworks /
 confetti / random. Fires in parallel with AXPress, so the click is never
 delayed.
@@ -317,7 +317,7 @@ Since sill 1.10 it shares the **same** `Effects` as facet (`borderEffectFor` →
 `resolveBorder`; the home-grown hue-rotation table is gone).
 neon/cyber/vapor/kawaii blend each preset's palette; rainbow rotates the full
 hue circle. The 30Hz tick only drives redraw (phase math lives in sill = pure).
-- Config: `[overlay.border]` (effect / glow / width / cycle-seconds)
+- Config: `[overlay.border]` (effect / glow / width / color-cycle-seconds)
 - Driven by: `OverlayCanvas.startBorderCycle` (perch owns the redraw clock)
 - **Don't call it:** rainbow border, hue rotation
 
@@ -395,8 +395,9 @@ config with the override applied, and every mode is given that one.
 
 ### AX 5-stage filter chain
 The five-stage filter of AX enumeration. Each stage exists to kill one
-**concrete failure mode** of web-shell apps. The diagnostic logs
-`ax: bounds … → filter=…` / `ax: de-dup M → N` are `log.line` (always on).
+**concrete failure mode** of web-shell apps. The diagnostic log
+`ax: bounds … → filter=…` is `log.line` (always on). `ax: de-dup M → N` is
+`log.debug`, written only when stage 5 dropped something.
 1. visible-children walk
 2. role allow-list
 3. `supportsPress`
@@ -422,7 +423,7 @@ WKWebView).
 - **Don't call it:** raw ax dump, full tree dump
 
 ### `ax --regions`
-Enumerates the large containers the [[regional]] mode would label, in the same
+Enumerates the large containers [[regional mode]] would label, in the same
 format as `ax --dump`. Used to check which containers get picked up when
 tuning `[regional].min-width / min-height`.
 - **Don't call it:** regional debug, container dump
@@ -448,16 +449,15 @@ on entry** and filters in memory per keystroke (never re-enumerates). Digit
 characters like "v2" / "API 3" survive).
 - **Don't call it:** filter mode, search feature (OK as the generic term)
 
-### MenuMode (menu-bar search)
-Issue #52. The mode that **fuzzy-searches the frontmost app's whole menu
-bar**. `AXUIElementSource.enumerateMenu()` walks `kAXMenuBarAttribute`
+### menu mode
+Issue #52. The [[SearchMode]] variant that **fuzzy-searches the frontmost app's
+whole menu bar**. `AXUIElementSource.enumerateMenu()` walks `kAXMenuBarAttribute`
 recursively and enumerates every `AXMenuItem` with a path like
-`"File > Save As…"`, reusing `SearchMode`'s query pipe with `.verticalList`
-rendering. Firing goes through the shared
+`"File > Save As…"`, rendered as `.verticalList`. Firing goes through the shared
 `AXUIElementPerformAction(kAXPressAction)`. Reaches commands with no visible
 UI (Safari's `Develop > Empty Caches`, …) from the keyboard. Entry:
 `perch overlay --menu` (CLI only).
-- **Don't call it:** menu launcher, command palette
+- **Don't call it:** menu launcher, command palette, `MenuMode`
 
 ### chord-suffix action mode
 Issue #57 + #70 + #72. The part of `HintKeys` offering
@@ -487,7 +487,7 @@ colour at the pill's right edge. `AXUIElementSource` reads `AXMenuItemCmdChar`
 and `AXMenuItemCmdModifiers`, `MenuItemText.shortcut` writes them out (⌘ is
 included unless the `noCommand` bit is set), and `UIElement.shortcut` holds the
 result. `SearchCanvas.pillTextParts(...)` falls back to an empty
-gutter both for opt-out (`[overlay].show-shortcuts = false`) and for
+gutter both for opt-out (`[overlay].shortcut-badge = false`) and for
 shortcut-less items (most of them) — row width is unified to the rows that
 have shortcuts, so the Spotlight-style alignment never breaks.
 `AXMenuItemCmdVirtualKey` / `AXMenuItemCmdGlyph` (function keys / Tab /
@@ -517,17 +517,19 @@ right / Cmd middle). Ctrl is reserved by macOS Mission Control, so it has no
 step binding.
 - **Don't call it:** mouse keys, arrow cursor (OK as the generic term)
 
-### VisionHints (overlay --vision)
-Issue #73 (M5). The **final AX-bypass layer**. OCRs the primary display with
-Apple Vision's `VNRecognizeTextRequest` and turns each recognized text region
-into a `UIElement` (id `"vision:<x>:<y>"`, role `"VisionText"`, frame = the
-bounding box). Dispatch is a CGEvent centroid click (the same side-table-free
+### vision mode
+Issue #73 (M5). The [[HintMode]] variant that is the **final AX-bypass layer**.
+It OCRs the primary display with Apple Vision's `VNRecognizeTextRequest` and
+turns each recognized text region into a `UIElement` (id `"vision:<x>:<y>"`,
+role `"VisionText"`, frame = the bounding box). Dispatch is a CGEvent centroid click (the same side-table-free
 scheme as the emoji path — coordinates are encoded in the id itself). Needs
-the Screen Recording TCC; when not granted, `CGDisplayCreateImage` returns nil
+the Screen Recording TCC; when not granted, the ScreenCaptureKit capture fails
 → an empty enumeration as a silent fallback. Latency 100–400ms on Apple
 Silicon, `.fast` recognition. `VisionCoords` turns Vision's boxes (fractions of
-the display, y up from its bottom edge) into CG frames.
-- **Don't call it:** ocr hints, vision overlay (OK as the generic term)
+the display, y up from its bottom edge) into CG frames. Entry:
+`perch overlay --vision` (CLI only).
+- **Don't call it:** ocr hints, vision overlay (OK as the generic term),
+  `VisionHints`
 
 ### GridMode (coordinate grid)
 Issue #66 (M4-α) + #67 (M4-β). Hint mode's **AX-bypass fallback**, for regions
@@ -537,19 +539,19 @@ the screen union into `[grid].cols × [grid].rows` (default 12×8, clamped
 alphabet as hint mode). Firing is **not AX but a `CGEvent` warp + mouse
 down/up** (the cursor jump is an accepted design cost). Action mapping: bare →
 left click / Shift → right / Cmd → warp only / Cmd+Shift → click + re-entry.
-CLAUDE.md's "AX press never simulates a synthetic click" rule has its
-**deliberate carve-out** only in the grid family (the whole M4 series).
+CLAUDE.md's rule against synthetic clicks lists its **deliberate carve-outs**
+under "Mouse synthesis carve-out"; the grid is one of them.
 
 The **`maxDepth` knob** switches between one level (`overlay --grid`, M4-α)
 and recursive (`overlay --rgrid`, M4-β, default `[grid].max-depth = 3`,
-clamped 1..5). In recursive mode: pick a label → drill; when the depth budget
-runs out, terminal click. `space` / `Enter` go terminal from any depth;
+clamped 1..10). In recursive mode: pick a label → drill; when the depth budget
+runs out, terminal click. `Enter` goes terminal from any depth;
 `Backspace` pops one level. One `GridMode` class covers both; Controller's
 `enterGrid(_:maxDepth:frame:)` is the seam.
 - **Don't call it:** mouse grid, coordinate picker (OK as the generic term)
 
-### EmojiPicker (emoji picker)
-Issue #55. A `SearchMode` derivative whose enumerator is
+### emoji picker
+Issue #55. The [[SearchMode]] variant whose enumerator is
 `UIElementSource.enumerateEmoji()` (the curated `EmojiTable.entries` as
 `UIElement`s, id `"emoji:<glyph>"`). Rendered as `.verticalList`. Firing
 **injects the Unicode directly at the caret via
@@ -559,10 +561,11 @@ branches on the `emoji:` prefix) — **the pasteboard is never touched**. Only
 ≈400 entries (the full CLDR ≈3700 is long-tail and deliberately not covered —
 niche emoji are left to the OS picker). Entry: `perch overlay --emoji`
 (CLI only).
-- **Don't call it:** emoji typer, emoji search (OK as the generic term)
+- **Don't call it:** emoji typer, emoji search (OK as the generic term),
+  `EmojiPicker`
 
-### WindowSwitcher (cross-app window switcher)
-Issue #54. A `SearchMode` derivative whose enumerator is
+### window switcher
+Issue #54. The [[SearchMode]] variant whose enumerator is
 `UIElementSource.enumerateWindows()` (every window of every running app).
 Labels are `"<App> — <Window Title>"` (minimised windows get ` (min)`),
 rendered as `.verticalList` (same reason as `overlay --menu` — a window picker
@@ -571,17 +574,18 @@ is frame-independent). Firing is **AX `kAXRaiseAction` +
 not `kAXPressAction`. `.copyTitle` puts the whole `"App — Title"` on the
 pasteboard (via the `customLabelById` cache). Entry: `perch overlay --windows`
 (CLI only).
-- **Don't call it:** window picker, window list, cmd-tab
+- **Don't call it:** window picker, window list, cmd-tab, `WindowSwitcher`
 
-### RegionalMode (regional hint mode)
-Issue #34. The hint-mode variant that labels **large containers** (Group /
+### regional mode
+Issue #34. The [[HintMode]] variant that labels **large containers** (Group /
 Article / Section / SplitGroup / ScrollArea / Outline / Image, frame >=
 200×100). `UIElementSource.enumerateRegions()` runs the AX walk under a
 different policy (no `kAXPressAction` requirement / a large-size floor / a
 different role set). The overlay, label resolution, and action mode (Cmd →
 copyTitle is the main use) are shared with hint mode. Entry:
 `perch overlay --regional` (CLI only — no Carbon hotkey).
-- **Don't call it:** region select, container hint, regional select
+- **Don't call it:** region select, container hint, regional select,
+  `RegionalMode`
 
 ### WalkPolicy
 The per-enumeration filter knob handed to `AXUIElementSource`'s AX walker:
@@ -599,8 +603,8 @@ whose frames are `.zero`). `SearchCanvas` branches its drawing on this value.
 - **Don't call it:** result layout, result mode
 
 ### SearchFilter
-Issue #53. The **fuzzy subsequence ranker** shared by `SearchMode` /
-`MenuMode`. Per query token: synonym expansion → subsequence match over the
+Issue #53. The **fuzzy subsequence ranker** of every [[SearchMode]]
+variant. Per query token: synonym expansion → subsequence match over the
 label → score (word-boundary +8 / consecutive +4 / single char +1, penalties
 for gaps and leading skips). Returns the elements surviving an AND match of
 all tokens in descending score; ties keep input order (the no-regression
@@ -634,12 +638,13 @@ rejects). Designed so a typo can never break hint mode.
 - **Don't call it:** silent fallback, lenient mode
 
 ### per-app override
-A `[behavior."<bundle-id>"]` section **overrides `[behavior]`'s `roles` /
-`min-size` / `auto-click-on-unique` per bundle id**. Unset keys fall back to
+A `[behavior."<bundle-id>"]` section **overrides, per bundle id, `[behavior]`'s
+`roles` / `min-size` / `auto-click-on-unique` and the four effects of
+`[overlay.effect]`** (`match-effect`, …). Unset keys fall back to
 the global values, so adding a section never erases the other keys (an
 extension of the typo-tolerance policy). `AXUIElementSource.enumerate`,
 `HintMode` and `OverlayCanvas` resolve against the frontmost bundle via
-`PerchConfig.effectiveX(for:)`.
+`BehaviorConfig.effectiveX(for:)`.
 - **Don't call it:** per-bundle config, app-specific settings
 
 ### WebArea discovery
@@ -661,7 +666,7 @@ line in `/tmp/perch.log` and the `discovered-web-bundles:` line in
 ### `PERCH_DEBUG`
 The **only trigger for verbose logging** (an environment variable). There is
 no `--debug` flag (unified with the facet / chord / wand / glance family).
-`./run.sh` (and `./run.sh --dev`) set it.
+`./run.sh` sets it.
 - **Don't call it:** --debug, --verbose, log mode
 
 ### `/tmp/perch.log`

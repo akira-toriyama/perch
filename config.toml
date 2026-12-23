@@ -49,7 +49,8 @@ cancel = "esc"
 # Characters used to label clickable elements, in priority order.
 # The first len(elements) characters are used; if there are more
 # elements than letters, two-character labels are generated from
-# the same alphabet ("a", "s", ..., "aa", "as", ...).
+# the same alphabet ("a", "s", ..., "ma", "ms", ...). A letter that
+# starts a two-character label is never a label of its own.
 #
 # Default order biases the keyboard home row (asdf jkl;) so a single
 # keystroke can hit the most prominent element on screen.
@@ -187,8 +188,9 @@ shortcut-badge = true
 # temporarily hides so you can see the UI underneath. Release to
 # restore the pills. Single key, no modifiers (e.g. "space", "tab").
 # Empty disables the feature; unknown names silently disable per
-# typo-tolerance. Only applies to hint mode (`overlay --activate` /
-# `overlay --regional`); search / menu / grid modes are unaffected.
+# typo-tolerance. Works in the hint modes (`overlay --activate` /
+# `--regional` / `--vision`) and the grid modes (`--grid` / `--rgrid`).
+# The search modes have no peek key: a query may hold a space.
 peek-key = "space"
 
 # Modifier-key badge — when a modifier is held during hint mode,
@@ -213,8 +215,8 @@ show-modifier-badge = "off"
 # bare-resolve UX is preserved.
 #
 # Requires `[overlay].anim-enabled = true` (the global motion
-# kill-switch). With anim off, both knobs collapse to the
-# historical immediate-hide / 200ms-red-flash baseline.
+# kill-switch). With anim off, no effect plays, and the overlay hides
+# at once on a match and on a miss, without the red flash.
 [overlay.effect]
 
 # What pills do as the overlay APPEARS. `appear` has its OWN kind
@@ -519,6 +521,11 @@ min-size = 6
 #   <label> ,o       → reveal in Finder      (file-URL elements only)
 #   <label> ,u       → copy URL              (link / file elements)
 #   <label> ,s       → speak title via AVSpeechSynthesizer
+#   <label> ,m       → Cmd-click             (synthetic mouse click)
+#   <label> ,h       → Shift-click           (synthetic mouse click)
+#   <label> ,d       → double-click          (synthetic mouse click)
+#   <label> ,t       → triple-click          (synthetic mouse click)
+#   <label> ,g       → grid inside the element (see [grid].nest-min-size)
 #
 # Modifier-driven action mode (Cmd+as / Shift+as / Alt+as /
 # Cmd+Shift+as) is unaffected — chord is a modifier-less alternative.
@@ -580,9 +587,8 @@ max-depth = 3
 # `cols`/`rows` (which are the single-pass `overlay --grid` density)
 # because the recursive case wants FEWER cells per step so each
 # pick is a single-letter label (no 2-letter `aa`/`ab` chains).
-# Default 3×3 → at depth 3 you address 27 effective spots with
-# 9 keystrokes max; way under the alphabet length. Both clamp to
-# 2..32.
+# Default 3×3 → 9 labels per level, so three keystrokes at depth 3
+# pick one of 27×27 cells. Both clamp to 2..32.
 recursive-cols = 3
 recursive-rows = 3
 

@@ -3,10 +3,10 @@
 Keyboard-driven UI navigator for macOS. Press a global hotkey,
 type a two-letter label, click anything — no mouse, no trackpad.
 
-> Native Mac apps (AppKit / SwiftUI) only — Chrome / Electron are
-> out of scope for the MVP.
+> Works in native Mac apps (AppKit / SwiftUI) and in web content:
+> Chromium browsers, Electron apps and embedded web views.
 
-![macOS 13+](https://img.shields.io/badge/macOS-13%2B-blue)
+![macOS 26+](https://img.shields.io/badge/macOS-26%2B-blue)
 ![Swift 6](https://img.shields.io/badge/Swift-6-orange)
 ![MIT](https://img.shields.io/badge/license-MIT-green)
 
@@ -89,7 +89,7 @@ prioritise-center = true         # closest-to-center element gets 'a'
 theme = "system"                 # palette preset — see "Themes" below
 accent = "system"                # accent override on top of theme; #rrggbb literal OK
 pill-shape = "pill"              # pill / square / circle / underline / tag
-font-size = 14                   # 8..32
+font-size = 15                   # 8..32
 blur-enabled = true              # frosted-glass background per pill
 anim-enabled = true              # global motion kill-switch (off = no effects)
 peek-key = "space"               # hold to hide the overlay (hint / grid only)
@@ -97,7 +97,7 @@ show-modifier-badge = "off"      # off / glyph / action — show ⌃⌥⇧⌘ on
 
 # Animations — see "Effects" below for the kind vocabulary.
 [overlay.effect]
-appear         = "pop"           # entrance: none / pop / cascade / fade-in / drop-in / bloom / random
+appear         = "pop"           # entrance: off / pop / cascade / fade-in / drop-in / bloom / random
 match          = "off"           # on resolve (winning pill only)
 unmatch        = "off"           # on missed key (layered over red flash)
 narrow         = "off"          # on prefix-filtered pills (the ones leaving)
@@ -172,16 +172,16 @@ theme = "my-theme"
 entry kinds are distinct from exit kinds, and `match` / `unmatch`
 swap one kind apiece (so the two read differently at a glance):
 
-- **`appear`** — pills entering. Kinds: `none` / `pop` /
+- **`appear`** — pills entering. Kinds: `off` / `pop` /
   `cascade` / `fade-in` / `drop-in` / `bloom` / `random`. Default
   `pop` (150ms scale-in). Exit-side kinds (`fade`, `explode`, …)
   silently fall back to `pop`.
-- **`match`** — winning pill on resolve. Kinds: `none` / `fade` /
+- **`match`** — winning pill on resolve. Kinds: `off` / `fade` /
   **`explode`** / `drop` / `rise` / `slide-left` / `slide-right` /
   `vibrate` / `fireworks` / `confetti` / `random`.
 - **`unmatch`** — missed-key feedback (layered on red flash).
   Same as `match` except **`shake`** replaces `explode`:
-  `none` / **`shake`** / `fade` / `drop` / `rise` / `slide-left` /
+  `off` / **`shake`** / `fade` / `drop` / `rise` / `slide-left` /
   `slide-right` / `vibrate` / `fireworks` / `confetti` / `random`.
 - **`narrow`** — pill exiting when filtered by the typed prefix.
   Same kinds as `match`. `fireworks` / `confetti` downgrade to
@@ -229,7 +229,7 @@ Every knob has a heredoc explaining what it does + the clamp range.
 | `perch overlay --windows` | daemon | enter cross-app window switcher — fuzzy-match every window across every running app; `1-9` raises the window and activates its owning app |
 | `perch overlay --emoji` | daemon | enter emoji picker — fuzzy-match a curated emoji table by name; `1-9` types the glyph at the caret (Unicode injection — no pasteboard write) |
 | `perch overlay --grid` | daemon | enter coordinate grid — divide the screen into labeled cells, type a label to warp the cursor + left-click via synthetic `CGEvent` (AX-bypass fallback for Figma canvas / Photoshop / custom-drawn UI) |
-| `perch overlay --rgrid` | daemon | enter recursive grid — each label drills into the chosen cell up to `[grid].max-depth` levels (default 3, ≈ pixel precision on 4K). `Enter` clicks at the current cell center; `Backspace` pops one level |
+| `perch overlay --rgrid` | daemon | enter recursive grid — each label drills into the chosen cell up to `[grid].max-depth` levels (default 3). `Enter` clicks at the current cell center; `Backspace` pops one level |
 | `perch overlay --nudge` | daemon | enter arrow-nudge cursor mode — arrows move cursor 1/10/100/edge px (modifier-stepped), `space` clicks + exits. The last-mile precision after `overlay --grid` or `overlay --rgrid` |
 | `perch overlay --drag` | daemon | enter keyboard drag — nudge to A, press `d` to grab (mouseDown), nudge to B, press `d` again to release (mouseUp). For drag-and-drop, splitter resize, reorder, etc. |
 | `perch overlay --vision` | daemon | enter Vision-OCR hint mode — Apple Vision text recognition on the main display, every visible word becomes a hint. Requires the Screen Recording grant. Use when AX is blind AND grid is too coarse (Figma layer panel labels, web canvas text). |
@@ -380,13 +380,15 @@ for `overlay --grid` only when hint mode can't help.
 
 For pixel-precise targeting, **recursive grid** (`perch overlay --rgrid`)
 drills into the picked cell instead of clicking immediately, up
-to `[grid].max-depth` levels (default 3). On a 4K display three
-drills lands the cursor inside a ~5px region.
+to `[grid].max-depth` levels (default 3). Each level is 3×3 cells
+by default, so on a 4K display the third one has cells of about
+142×80 px. Raise `max-depth` for finer ones.
 
 | Key | Effect (in `overlay --rgrid`) |
 |---|---|
 | `<label>` | drill into the chosen cell (until depth budget runs out, then click) |
-| `space` / `Enter` | "good enough, click here" — terminal click at the current cell center |
+| `Enter` | "good enough, click here" — terminal click at the current cell center |
+| `space` (hold) | hide the grid to see what is under it (`[overlay].peek-key`) |
 | `Backspace` | pop one level (return to parent grid) |
 | `Shift` / `Cmd` / `Cmd+Shift` modifiers | same action mapping as `overlay --grid` — applied at click time |
 | `esc` | exit silently |
@@ -453,8 +455,8 @@ Use when:
 
 Requires the **Screen Recording grant**: System Settings →
 Privacy & Security → Screen Recording → enable perch. Without
-it `CGDisplayCreateImage` returns nil and the overlay dismisses
-silently. First invocation prompts.
+it the screen capture (ScreenCaptureKit) fails and the overlay
+dismisses silently. First invocation prompts.
 
 **Latency**: 100-400ms per invocation on Apple Silicon (one
 screen capture + one Vision request, no per-keystroke
@@ -510,7 +512,8 @@ Default is **off** — set `[chord].leader = ","` in
 
 - Plain `<label>` still fires `.press` after `timeout-ms`
   (default 600ms) — no behaviour change beyond the slight wait.
-- `<label>,c|o|u|s` fires the chord action.
+- `<label>`, the leader, then a letter of the table fires the
+  chord action.
 - `Esc` during the chord wait aborts the press entirely.
 - `Cmd+<label>` / `Shift+<label>` / `Alt+<label>` /
   `Cmd+Shift+<label>` still work as today — chord is a
@@ -559,7 +562,7 @@ just with bigger pills on bigger targets:
   (the headline use case)
 - `Shift+a` — open its context menu
 - `Alt+a` — focus it without firing
-- `Cmd+Shift+a` — copy + re-enter regional mode (chain copies)
+- `Cmd+Shift+a` — press the container + re-enter regional mode
 
 Element selection: `AXGroup` / `AXArticle` / `AXSection` /
 `AXSplitGroup` / `AXScrollArea` / `AXOutline` / `AXImage`,
