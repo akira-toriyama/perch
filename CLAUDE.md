@@ -239,7 +239,7 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
     `.fireworks` / `.confetti` は、ここでは黙って `.fade` に格下げする（密な集合で pill ごとに particle を散らすと、
     数百個が同時に出る）。
   - `intensity`（subtle/normal/bold/wild）は振幅を、`duration-scale`（0.1..5.0）はテンポを拡大・縮小する。「150ms」/
-    「200ms」という時間は基準値で、どちらの倍率も掛かる。
+    「200ms」という時間は基準値で、掛かるのは `duration-scale` だけ。
   - particle の driver は
     [`Sources/PerchAdapterMacOS/ParticleDriver.swift`](Sources/PerchAdapterMacOS/ParticleDriver.swift) と
     [`Sources/PerchAdapterMacOS/GhostDriver.swift`](Sources/PerchAdapterMacOS/GhostDriver.swift) にある。PR #90 で
@@ -496,7 +496,7 @@ dispatch: AXPress ok → id=<pid>:<seq>
 欠けている行が、失敗を 1 つの段に絞り込む（hotkey → filter / AX の列挙 → ラベル付け → dispatch）。
 
 **build し直した後の AX の許可**: `swift build` は binary に ad-hoc で署名し直すので、Accessibility の許可が落ちることが
-ある。症状は、`perch config --doctor` の `AXIsProcessTrusted() = false` か、ユーザーが「hint が出なくなった」と報告して
+ある。症状は、`perch config --doctor` の `✗  Accessibility  not granted` か、ユーザーが「hint が出なくなった」と報告して
 いる間に `/tmp/perch.log` のすべての AX の呼び出しに出る `kAXErrorAPIDisabled`（-25211）。恒久的な直し方:
 `./setup-signing-cert.sh` を 1 回実行する。`./package.sh`（`./run.sh` が呼ぶ）は、その identity で
 Perch.app / Perch-dev.app に署名するので、TCC は許可を変わらない証明書に結び付け、許可はその後の build をまたいで残る。
