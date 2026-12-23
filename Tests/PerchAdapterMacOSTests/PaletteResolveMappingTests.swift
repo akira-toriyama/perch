@@ -75,6 +75,8 @@ final class PaletteResolveMappingTests: XCTestCase {
             let palette = ResolvedPalette.overlay(
                 decoded("[overlay]\ntheme = \"\(name)\"").overlay)
             XCTAssertNotNil(palette.background, name)
+            // `random` is another theme at each call.
+            guard name != "random" else { continue }
             XCTAssertEqual(
                 Double(palette.backgroundAlpha ?? 0), perchThemeSpec(name).backgroundAlpha ?? 0.30,
                 accuracy: 0.001, name)
