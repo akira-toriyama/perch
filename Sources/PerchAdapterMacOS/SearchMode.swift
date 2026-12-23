@@ -126,7 +126,8 @@ public final class SearchMode: ModeSession {
             refresh()
         case .pick(let element, let action):
             sound?.playMatch()
-            end()
+            // Cmd+Shift enters the mode again.
+            if action == .pressContinuous { makeWay() } else { end() }
             onResolve(element, action)
         }
     }
@@ -179,19 +180,16 @@ private final class SearchCanvas: NSView {
         // Share the hint-mode palette + font + pill-shape resolution
         // so a user's `[overlay].theme = "dracula"` paints search /
         // menu / windows / emoji pills with the same identity.
-        // Accent override (`[overlay].accent = "#XXXXXX"`) wins via
-        // `HintPainter.resolvePalette`.
-        let palette = HintPainter.resolvePalette(cfg: config)
-        let accent = palette.accentColor
-        let font = HintPainter.labelFont(
-            palette.font, size: config.overlay.fontSize)
-        let small = HintPainter.labelFont(
-            palette.font, size: config.overlay.fontSize - 1)
+        // `[overlay].accent = "#XXXXXX"` is the palette's primary.
+        let palette = ResolvedPalette.overlay(config.overlay)
+        let accent = palette.primary
+        let font = palette.labelFont(size: config.overlay.fontSize)
+        let small = palette.labelFont(size: config.overlay.fontSize - 1)
 
         // 1) Query strip at top centre.
         let label = "🔍  " + (query.isEmpty ? "search…" : query)
         let attr = NSAttributedString(string: label, attributes: [
-            .font: font, .foregroundColor: palette.textColor])
+            .font: font, .foregroundColor: palette.foreground])
         let textSize = attr.size()
         let stripW = ceil(textSize.width) + 28
         let stripH = ceil(font.boundingRectForFont.height) + 18
@@ -203,8 +201,8 @@ private final class SearchCanvas: NSView {
             roundedRect: stripRect, xRadius: 12, yRadius: 12)
         // Strip body uses the theme's pill bg (less opaque so the
         // user can still see what's behind), border in accent.
-        NSColor(hex: palette.pillBgHex,
-                min(palette.pillBgAlpha + 0.4, 1))
+        palette.background?
+            .withAlphaComponent(min((palette.backgroundAlpha ?? 1) + 0.4, 1))
             .setFill()
         stripPath.fill()
         accent.withAlphaComponent(0.9).setStroke()
@@ -219,11 +217,11 @@ private final class SearchCanvas: NSView {
         case .pillsOverElements:
             drawMatchPillsOverFrames(
                 font: font, small: small,
-                accent: accent, textColor: palette.textColor)
+                accent: accent, textColor: palette.foreground)
         case .verticalList:
             drawMatchListBelowStrip(
                 font: font, small: small,
-                accent: accent, textColor: palette.textColor,
+                accent: accent, textColor: palette.foreground,
                 listOriginY: stripY + stripH + 10)
         }
     }

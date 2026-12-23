@@ -1,167 +1,196 @@
-// The hint overlay: a translucent panel with one pill per hint. It draws
-// what `HintMode` tells it to and knows no key. Lives in the adapter layer
-// rather than a separate View module — perch has a single on-screen
-// surface and Core stays UI-free (same reasoning stroke uses for
-// `GestureOverlay`).
+// The overlay of the modes that put a pill on each target: hint mode and the
+// grid. It draws what the mode tells it to and knows no key. In the adapter
+// and not in a module of its own: perch has a single surface on the screen
+// besides the search mode's (the same reasoning as stroke's `GestureOverlay`).
 //
 // One instance serves every activation. It never activates perch and never
 // takes key focus: the app under it stays frontmost, so the AXPress on
 // resolve lands without any focus dance.
-//
-// Visual design ported from stroke's `GestureOverlay.swift`:
-//   - NSVisualEffectView (.hudWindow, .behindWindow), masked to the
-//     union of pill rounded rects so only the pills are frosted,
-//     not the whole screen
-//   - 10pt corner radius, 1pt hair border at white α=0.18, accent
-//     2pt border for matched pills
-//   - Monospaced 14pt semibold labels, 12 × 9pt padding
-//   - 150ms 0.85→1.0 ease-out cubic scale-in on appear
-//   - NSShadow glow (blur 7pt, accent α=0.5) on matched pills
-//   - 200ms accent-red flash on a missed keypress before dismiss
-//   - All effects opt-out via `[overlay].anim-enabled = false`
 
 import AppKit
 import CoreGraphics
 import Foundation
 import PerchCore
+import ThemeKitUI
 
+/// One panel per display, because macOS draws a panel on one display only.
 @MainActor
 public final class OverlayWindow {
 
-    private let panel: NSPanel
-    private let canvas: OverlayCanvas
     private var config: PerchConfig
-    /// Counts the calls of `show`. An effect that ends after the overlay was
-    /// shown again must not hide it.
-    private var showing = 0
+    /// What is up, nil when nothing is.
+    private(set) var scene: OverlayScene?
+    /// Counts the activations, so that a mode can tell its own from the next.
+    private(set) var activation = 0
+    private var bundleID: String?
+    private var panels: [(display: OverlayArea, shell: OverlayShell<OverlayView>)] = []
+    /// Waits for the last effect. The end of one activation's effect must not
+    /// take down the next, so whatever comes up cancels it.
+    private var ending: Task<Void, Never>?
+    private var isPeeking = false
+    private var modifiers: CGEventFlags = []
+    private var badgeVerb: (CGEventFlags) -> String = { _ in "" }
+    private var displayChanges: (any NSObjectProtocol)?
 
     public init(config: PerchConfig) {
         self.config = config
-
-        // NSPanel rather than NSWindow because non-activating
-        // panels do not steal focus from the frontmost app — perch
-        // needs that frontmost app to remain key so AXPress works
-        // immediately on dismissal.
-        //
-        // Panel covers the UNION of every screen frame, not just
-        // NSScreen.main. AX element positions arrive in CG global
-        // coords (anchored to the primary display's top-left), so
-        // a pill for a Chrome window living on a secondary screen
-        // has a canvas-local X past the main screen's width — if
-        // the canvas only covered main, that pill would fall off
-        // the right edge. The union panel is the only honest fit.
-        let area = OverlayCoords.area()
-        let p = NSPanel(
-            contentRect: area.appKitFrame,
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false)
-        p.isFloatingPanel = true
-        p.level = .statusBar
-        p.isOpaque = false
-        p.backgroundColor = .clear
-        p.hasShadow = false
-        p.ignoresMouseEvents = true
-        p.collectionBehavior = [
-            .canJoinAllSpaces, .stationary, .ignoresCycle,
-            .fullScreenAuxiliary,
-        ]
-
-        let cv = OverlayCanvas(
-            frame: NSRect(origin: .zero, size: area.appKitFrame.size),
-            config: config)
-        cv.area = area
-        p.contentView = cv
-        self.panel = p
-        self.canvas = cv
-    }
-
-    public func updateConfig(_ cfg: PerchConfig) {
-        self.config = cfg
-        canvas.updateConfig(cfg)
-    }
-
-    /// Show every hint. `bundleID` is the app that they were read from, for
-    /// its effect overrides.
-    func show(hints: [Hint], bundleID: String?) {
-        showing += 1
-        canvas.beginActivation(bundleID: bundleID)
-
-        // Re-evaluate the screen union every show() so a display
-        // disconnect / reconnect between shows is reflected.
-        let area = OverlayCoords.area()
-        panel.setFrame(area.appKitFrame, display: false)
-        canvas.frame = NSRect(origin: .zero, size: area.appKitFrame.size)
-        canvas.area = area
-        log.line("overlay: union=\(OverlayCoords.rectString(area.appKitFrame)) "
-                 + "primaryH=\(Int(OverlayCoords.primaryHeight())) "
-                 + "screens=\(NSScreen.screens.count)")
-
-        canvas.present(hints: hints, typed: "")
-        canvas.startBorderCycle()
-        // .orderFrontRegardless paints the panel without activating
-        // perch — the underlying app stays key, its caret keeps
-        // blinking, and we avoid the "focus jumped out from under
-        // me" experience after AXPress.
-        panel.orderFrontRegardless()
-    }
-
-    /// Draw the hints that are left after `typed`.
-    func present(hints: [Hint], typed: String) {
-        canvas.present(hints: hints, typed: typed)
-    }
-
-    /// Hide the panel while the user looks at what is under it.
-    func peek(_ hidden: Bool) {
-        if hidden {
-            panel.orderOut(nil)
-        } else {
-            panel.orderFrontRegardless()
+        displayChanges = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.displaysChanged() }
         }
     }
 
+    isolated deinit {
+        displayChanges.map(NotificationCenter.default.removeObserver)
+        ending?.cancel()
+        for panel in panels { panel.shell.hide() }
+    }
+
+    /// Draws what is up with the new config, too.
+    public func updateConfig(_ config: PerchConfig) {
+        self.config = config
+        let rolled = config.rolledForActivation()
+        scene?.restyle(OverlayLook(rolled), OverlayEffects(rolled, bundleID: bundleID), now: now)
+        updateBadge()
+        draw()
+    }
+
+    /// Start an activation. `bundleID` is the app whose overrides apply, nil
+    /// for none. `badgeVerb` says what the held modifiers do in this mode.
+    func show(
+        _ hints: [Hint], placement: PillPlacement, bundleID: String?,
+        badgeVerb: @escaping (CGEventFlags) -> String
+    ) {
+        ending?.cancel()
+        activation += 1
+        isPeeking = false
+        self.bundleID = bundleID
+        self.badgeVerb = badgeVerb
+        // One that was released with no mode up is not held any more.
+        modifiers.formIntersection(CGEventSource.flagsState(.combinedSessionState))
+        // Rolled once, so that no frame of the activation shows another kind.
+        let rolled = config.rolledForActivation()
+        scene = OverlayScene(
+            hints, look: OverlayLook(rolled),
+            effects: OverlayEffects(rolled, bundleID: bundleID),
+            placement: placement, now: now)
+        updateBadge()
+        arrange()
+        draw()
+        raise()
+        log.line("overlay: \(hints.count) pill(s), " + panels.map {
+            "\(scene?.part(on: $0.display.cgFrame).count ?? 0) on "
+                + OverlayCoords.rectString($0.display.cgFrame)
+        }.joined(separator: ", "))
+    }
+
+    /// Other hints in the same activation, which come up as the first did.
+    func replace(_ hints: [Hint]) {
+        scene?.appear(hints, now: now)
+        draw()
+    }
+
+    /// The hints that are left once `typed` is typed.
+    func present(_ hints: [Hint], typed: String) {
+        scene?.narrow(to: hints, typed: typed, now: now)
+        draw()
+    }
+
+    /// While `hidden`, the user sees what is under the overlay.
+    func peek(_ hidden: Bool) {
+        guard scene != nil else { return }
+        isPeeking = hidden
+        raise()
+    }
+
+    /// The modifiers that are held now, for the badge.
     func setModifierFlags(_ flags: CGEventFlags) {
-        canvas.setModifierFlags(flags)
+        modifiers = flags
+        updateBadge()
+        draw()
     }
 
     func hide() {
-        canvas.stopBorderCycle()
-        panel.orderOut(nil)
-        canvas.clear()
+        ending?.cancel()
+        scene = nil
+        draw()
+        for panel in panels { panel.shell.hide() }
     }
 
-    /// Flash the pills red for 200 ms, with the `unmatch` effect on top, then
-    /// hide. `typed` holds the key that missed. With animations off it hides
-    /// at once.
-    func playMiss(typed: String, completion: @escaping () -> Void) {
-        guard config.overlay.animEnabled else { return completion() }
-        canvas.flashMiss(typed: typed)
-        canvas.animateUnmatch(
-            kind: canvas.effectiveUnmatch(),
-            intensity: config.effect.intensity,
-            completion: hiding(completion))
+    /// Flash red and move as `unmatch` says, then hide and call `completion`.
+    func playMiss(completion: @escaping () -> Void) {
+        scene?.miss(now: now)
+        end(completion)
     }
 
-    /// Whether a resolved hint gets a `match` effect.
-    var playsMatch: Bool {
-        config.overlay.animEnabled && canvas.effectiveMatch() != .off
+    /// Whether a match has an effect to wait for.
+    var playsMatch: Bool { scene.map { $0.effects.match != .off } ?? false }
+
+    /// Play the effect of the picked pill, then hide.
+    func playMatch(_ hint: Hint) {
+        scene?.match(hint, now: now)
+        end {}
     }
 
-    /// Play the `match` effect on the winning pill, then hide.
-    func playMatch(winning hint: Hint, completion: @escaping () -> Void) {
-        canvas.animateMatch(
-            winning: hint,
-            kind: canvas.effectiveMatch(),
-            intensity: config.effect.intensity,
-            completion: hiding(completion))
-    }
-
-    /// The end of an effect: hide, unless the overlay was shown again.
-    private func hiding(_ completion: @escaping () -> Void) -> () -> Void {
-        { [weak self, showing] in
-            guard let self, self.showing == showing else { return }
+    private func end(_ completion: @escaping () -> Void) {
+        draw()
+        let wait = (scene?.endsAt ?? now) - now
+        guard wait > 0 else {
+            hide()
+            return completion()
+        }
+        ending = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled, let self else { return }
             self.hide()
             completion()
         }
+    }
+
+    // MARK: - Panels
+
+    /// The clock of `OverlayView`.
+    private var now: Double { Date.timeIntervalSinceReferenceDate }
+
+    private func updateBadge() {
+        scene?.badge = config.overlay.modifierBadge.text(for: modifiers, verb: badgeVerb)
+    }
+
+    /// Have one panel for each display, at its place.
+    private func arrange() {
+        let displays = OverlayCoords.displays()
+        for panel in panels.dropFirst(displays.count) { panel.shell.hide() }
+        panels = displays.enumerated().map { i, display in
+            (display, i < panels.count ? panels[i].shell : OverlayShell(rootView: OverlayView(scene: nil)))
+        }
+    }
+
+    private func draw() {
+        for panel in panels {
+            panel.shell.rootView = OverlayView(scene: scene?.part(on: panel.display.cgFrame))
+        }
+    }
+
+    private func raise() {
+        for panel in panels {
+            if isPeeking {
+                panel.shell.hide()
+            } else {
+                panel.shell.show(at: panel.display.appKitFrame)
+            }
+        }
+    }
+
+    /// A display came, went or moved.
+    private func displaysChanged() {
+        guard scene != nil else { return }
+        arrange()
+        draw()
+        raise()
+        log.line("overlay: displays changed → " + panels.map {
+            OverlayCoords.rectString($0.display.cgFrame)
+        }.joined(separator: ", "))
     }
 }

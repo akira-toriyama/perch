@@ -54,8 +54,7 @@ public final class GridMode: ModeSession {
     /// Enter the grid again after a Cmd+Shift click.
     private let onReenter: () -> Void
 
-    private let panel: NSPanel
-    private let canvas: OverlayCanvas
+    private let overlay: OverlayWindow
     private let sound: SoundPlayer?
 
     /// `maxDepth` 1 clicks the picked cell (`overlay --grid`); more divides it
@@ -67,80 +66,44 @@ public final class GridMode: ModeSession {
         config: PerchConfig,
         maxDepth: Int,
         initialFrame: CGRect? = nil,
+        overlay: OverlayWindow,
         sound: SoundPlayer?,
         onReenter: @escaping () -> Void,
         onEnd: @escaping (any ModeSession) -> Void
     ) {
+        self.overlay = overlay
         self.sound = sound
         self.onReenter = onReenter
         self.onEnd = onEnd
 
-        let area = OverlayCoords.area()
         let grid = config.grid
         let (cols, rows) = maxDepth > 1
             ? (grid.recursiveCols, grid.recursiveRows)
             : (grid.cols, grid.rows)
-        let p = NSPanel(
-            contentRect: area.appKitFrame,
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false)
-        p.isFloatingPanel = true
-        p.level = .statusBar
-        p.isOpaque = false
-        p.backgroundColor = .clear
-        p.hasShadow = false
-        p.ignoresMouseEvents = true
-        p.collectionBehavior = [
-            .canJoinAllSpaces, .stationary, .ignoresCycle,
-            .fullScreenAuxiliary,
-        ]
-        // Use the shared OverlayCanvas — grid pills sit at cell
-        // centers (`.elementCenter`) and pick up every visual
-        // effect (theme / appear / match / unmatch / narrow /
-        // border / pill-shape / modifier-badge) that hint mode
-        // uses. The only behaviour split is the dispatch path
-        // (synthetic CGEvent click vs AXPress) which lives in
-        // GridMode, not the canvas.
-        let cv = OverlayCanvas(
-            frame: NSRect(origin: .zero, size: area.appKitFrame.size),
-            config: config,
-            placement: .elementCenter)
-        cv.area = area
-        p.contentView = cv
-        self.panel = p
-        self.canvas = cv
         self.tap = ModeKeyTap(
             GridKeys(
-                frame: initialFrame ?? area.cgFrame, maxDepth: maxDepth,
+                frame: initialFrame ?? OverlayCoords.area().cgFrame, maxDepth: maxDepth,
                 cols: cols, rows: rows, labels: config.labels),
             cancelKey: config.hotkey.cancel,
             peekKey: config.overlay.peekKey,
-            onModifiers: { cv.setModifierFlags($0) })
+            onModifiers: { overlay.setModifierFlags($0) })
         log.line("grid: \(cols)×\(rows) cells, maxDepth=\(maxDepth)")
     }
 
     public func open() {
         // The per-app effects do not apply: the grid belongs to no app.
-        canvas.beginActivation(bundleID: nil)
-        present()
-        canvas.startBorderCycle()
-        panel.orderFrontRegardless()
+        overlay.show(
+            tap.vocabulary.hints, placement: .elementCenter, bundleID: nil,
+            badgeVerb: { GridClick(flags: $0).badgeVerb })
         sound?.playActivate()
     }
 
     public func close() {
-        canvas.stopBorderCycle()
-        canvas.clear()
-        panel.orderOut(nil)
+        overlay.hide()
     }
 
     public func peek(_ hidden: Bool) {
-        if hidden {
-            panel.orderOut(nil)
-        } else {
-            panel.orderFrontRegardless()
-        }
+        overlay.peek(hidden)
     }
 
     public func perform(_ action: GridKeys.Action) {
@@ -148,9 +111,7 @@ public final class GridMode: ModeSession {
         case .narrow:
             present()
         case .drill:
-            // An empty canvas plays the `appear` effect for the new cells.
-            canvas.clear()
-            present()
+            overlay.replace(tap.vocabulary.hints)
             log.line("grid: drill to depth=\(tap.vocabulary.depth) "
                      + "frame=\(OverlayCoords.rectString(tap.vocabulary.frame))")
         case .pop:
@@ -159,16 +120,15 @@ public final class GridMode: ModeSession {
         case .click(let click, let frame, let label):
             sound?.playMatch()
             dispatch(click, at: CGPoint(x: frame.midX, y: frame.midY), label: label)
-            end()
-            if click == .leftClickContinuous {
-                // On the next turn of the run loop, after the posted click.
-                DispatchQueue.main.async { [onReenter] in onReenter() }
-            }
+            guard click == .leftClickContinuous else { return end() }
+            makeWay()
+            // On the next turn of the run loop, after the posted click.
+            DispatchQueue.main.async { [onReenter] in onReenter() }
         }
     }
 
     private func present() {
-        canvas.present(hints: tap.vocabulary.surviving, typed: tap.vocabulary.typed)
+        overlay.present(tap.vocabulary.surviving, typed: tap.vocabulary.typed)
     }
 
     /// Synthesise the mouse events. `warpOnly` skips the click —

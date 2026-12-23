@@ -34,8 +34,9 @@ public struct HintKeys: KeyVocabulary {
         case typing
         case leader(Hint)
         case chord(Hint)
-        /// Resolved or missed. The mode holds the keys until its last effect
-        /// ends, so that none of them reaches the app.
+        /// Resolved, or missed. After a miss the mode keeps the keyboard while
+        /// the pills are red, so that the rest of a wrong label does not reach
+        /// the app.
         case over
     }
 
