@@ -61,6 +61,31 @@ struct OverlaySceneTests {
         #expect(!isAtRest(scene.pills(at: 0.41)[2]))
     }
 
+    /// The pills that leave count, too: they are drawn as well.
+    @Test func moreThan100PillsMoveAtHalfTheRate() {
+        let many = (0..<101).map { hint("a\($0)") }
+        let narrow = "[overlay.effect]\nnarrow = \"fade\""
+        #expect(scene("", Array(many.dropLast())).frameInterval == 1.0 / 60)
+        var scene = scene(narrow, many)
+        #expect(scene.frameInterval == 1.0 / 30)
+        scene.narrow(to: [many[0]], typed: "a0", now: 1)
+        #expect(scene.frameInterval == 1.0 / 30)
+        scene.narrow(to: [many[0]], typed: "a0", now: 2)
+        #expect(scene.frameInterval == 1.0 / 60)
+    }
+
+    /// The first key ruled most pills out, and they are gone when the second one
+    /// plays the match or the miss.
+    @Test func thePillsThatAreGoneDoNotSlowTheEnding() {
+        let many = (0..<101).map { hint("a\($0)") }
+        var narrowed = scene("[overlay.effect]\nnarrow = \"fade\"", many)
+        narrowed.narrow(to: [many[0]], typed: "a0", now: 1)
+        var matched = narrowed, missed = narrowed
+        matched.match(many[0], now: 2)
+        missed.miss(now: 2)
+        #expect(matched.frameInterval == 1.0 / 60 && missed.frameInterval == 1.0 / 60)
+    }
+
     @Test func theIntensityScalesTheDistanceAndNotTheTime() {
         let scene = scene("[overlay.effect]\nappear = \"drop-in\"\nintensity = \"wild\"")
         #expect(close(scene.pills(at: 0)[0].transform.ty, -100))
@@ -249,6 +274,14 @@ struct OverlaySceneTests {
         #expect(onPrimary.map(\.label) == ["S", "D"])
         #expect(onPrimary.map(\.position) == [CGPoint(x: -10, y: 50), CGPoint(x: 900, y: 100)])
         #expect(scene.part(on: far).count == 0)
+    }
+
+    /// One main thread draws all displays.
+    @Test func thePillsOfAllDisplaysSetTheRate() {
+        let left = CGRect(x: -1000, y: 0, width: 1000, height: 768)
+        let hints = (0..<101).map { hint("a\($0)", x: $0 < 50 ? -900 : 100) }
+        #expect(scene("", hints).part(on: left).frameInterval == 1.0 / 30)
+        #expect(scene("", Array(hints.dropLast())).part(on: left).frameInterval == 1.0 / 60)
     }
 
     @Test func theEffectsOfOneDisplayStayOnIt() {

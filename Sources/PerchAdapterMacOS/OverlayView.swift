@@ -17,7 +17,7 @@ struct OverlayView: View {
 
     var body: some View {
         if let scene {
-            TimelineView(EffectClock(end: scene.restsAt)) { timeline in
+            TimelineView(EffectClock(end: scene.restsAt, interval: scene.frameInterval)) { timeline in
                 picture(of: scene, at: timeline.date.timeIntervalSinceReferenceDate)
             }
         }
@@ -78,15 +78,15 @@ struct OverlayView: View {
 
 /// One date per frame until `end`, then none: an overlay at rest has no clock.
 struct EffectClock: TimelineSchedule, Equatable {
-    static let interval = 1.0 / 60
     /// Seconds since the reference date.
     let end: Double
+    let interval: Double
 
     func entries(from start: Date, mode: TimelineScheduleMode) -> some Sequence<Date> {
         let end = Date(timeIntervalSinceReferenceDate: end)
         // The last entry is `end` itself, where everything is in place.
         return sequence(first: start) { date in
-            date < end ? min(date + Self.interval, end) : nil
+            date < end ? min(date + interval, end) : nil
         }
     }
 }
@@ -103,12 +103,16 @@ private struct Frost: View {
     }
 
     var body: some View {
-        // Only the material: the canvas draws the fill of each pill.
+        // Only the material: the canvas draws the fill of each pill. The pills are
+        // cut out by a clip and not by the backdrop's own shape. sill draws that
+        // shape into an image as large as the panel each time it changes, which
+        // took a third of the time of a key press with 200 pills.
         ThemedBackdropView(
             palette: look.palette.with(
                 background: .some(nil), backgroundAlpha: .some(nil),
                 vibrancyMaterial: .some(.hudWindow)),
-            in: Outline(path: look.outline(of: pills)))
+            in: Rectangle())
+            .clipShape(Outline(path: look.outline(of: pills)))
     }
 }
 

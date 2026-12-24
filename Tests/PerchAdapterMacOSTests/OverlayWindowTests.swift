@@ -104,9 +104,9 @@ struct OverlayWindowTests {
     /// The clock stops on the frame where everything is in place.
     @Test func theClockEndsWithTheEffect() {
         let start = Date(timeIntervalSinceReferenceDate: 100)
-        let frames = Array(EffectClock(end: 100.04).entries(from: start, mode: .normal))
+        let frames = Array(EffectClock(end: 100.04, interval: 1.0 / 60).entries(from: start, mode: .normal))
         #expect(frames.map(\.timeIntervalSinceReferenceDate).map { ($0 * 1000).rounded() / 1000 }
             == [100, 100.017, 100.033, 100.04])
-        #expect(Array(EffectClock(end: 99).entries(from: start, mode: .normal)) == [start])
+        #expect(Array(EffectClock(end: 99, interval: 1.0 / 60).entries(from: start, mode: .normal)) == [start])
     }
 }
