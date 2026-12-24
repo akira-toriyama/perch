@@ -67,7 +67,11 @@ a panel is shown, and `OverlayWindow` also follows them while it is up.
 
 ## 3. The pill
 
-Every mode of §1's first two rows draws the same pill.
+Every mode of §1's first two rows draws the same pill. Checked on 2026-12-24 in a
+macOS 26.5 VM: the pictures of `fc06c5e` and of the sill pills side by side, for
+the five shapes, `font-size` 8 and 32, the themes `system`, `rainbow` and
+`dracula`, an `accent`, four neon borders, the blur off, and the right edge of
+the screen.
 
 | Part | Look |
 |---|---|
@@ -75,12 +79,22 @@ Every mode of §1's first two rows draws the same pill.
 | Place | hint: the pill's top-left on the element's; grid: centred on the cell |
 | Shapes | `pill` and `tag` 10 pt corners (`tag` adds a triangle pointing left), `square` 1 pt corners, `circle` for a one-letter label (else `pill`), `underline`: no body, a 2 pt accent bar |
 | Fill | the theme's pill background at its opacity; `blur-enabled = false` raises the opacity by 0.45, up to 1. Miss: the miss colour at 55%, or 85% with the blur off |
-| Frost | one behind-window `.hudWindow` blur under all pills, masked to their rectangles with 10 pt corners; it follows the appear effect and no other |
+| Frost | one behind-window `.hudWindow` blur under all pills, cut to their shapes (`underline`: to that of a `pill`); it follows every effect of the pills that can still be typed, at full strength until a pill is gone. The pills that `narrow` removes have none |
 | Border | idle 1 pt accent at 55%; matched 2 pt accent at 95% with a 7 pt glow; miss 2 pt miss colour at 95% |
 | Shadow | none is visible. The code sets one (black 35%, 8 pt blur, 2 pt down) on a stroke of 0.1% opacity, and an offscreen render of that stroke left every pixel transparent (2026-12-22) |
 | Badge | 10 pt, accent, in the top-right corner |
 | Neon border | `[overlay.border]`: replaces the idle border, cycles its colours in `color-cycle-seconds`, optional glow, 0.5–30 pt wide |
 | Theme | the sill catalog, perch's own dark `system`, or `[overlay.themes.<name>]`; `accent` overrides any of them |
+
+sill 13 draws these parts otherwise, and `PillStyle` has no setting for them:
+
+| Part | sill 13 |
+|---|---|
+| Glow of a matched pill | twice as wide and fainter. It has the 7 pt of the baseline as SwiftUI's radius, and with 3.5 pt the two look the same |
+| Matched and miss border, badge | the full colour, where the baseline has 95% |
+| `underline` | the bar of an idle pill is in the full accent, where the baseline has 55% |
+| Badge | 11 pt in the font of the theme, where the baseline has 10 pt in the system font |
+| Neon border | the stroke is centred up to 0.75 pt inside the outline, where the baseline centres it on the outline; the glow is wider |
 
 ## 4. Effects
 
@@ -108,7 +122,8 @@ overrides each channel for one app.
 | `fireworks`, `confetti` | match, unmatch | 14 / 18 particles per pill, at most 30 at a higher intensity, that fall and fade; `narrow` plays `fade` instead | 0.22 / 0.2 s |
 | `random` | all | one of the kinds above, never `off`; `appear` picks once per activation, the others each time they play | |
 
-Moving kinds use an ease-out cubic curve. A ghost keeps its place and its label
+Moving kinds use an ease-out cubic curve. They are drawn 60 times a second, or 30
+times when more than 100 pills move at once. A ghost keeps its place and its label
 while it leaves, and is drawn above the pills; particles are above the ghosts.
 
 ## 5. Search, menu, windows, emoji

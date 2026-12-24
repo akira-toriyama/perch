@@ -61,6 +61,19 @@ struct OverlaySceneTests {
         #expect(!isAtRest(scene.pills(at: 0.41)[2]))
     }
 
+    /// The pills that leave count, too: they are drawn as well.
+    @Test func moreThan100PillsMoveAtHalfTheRate() {
+        let many = (0..<101).map { hint("a\($0)") }
+        let narrow = "[overlay.effect]\nnarrow = \"fade\""
+        #expect(scene("", Array(many.dropLast())).frameInterval == 1.0 / 60)
+        var scene = scene(narrow, many)
+        #expect(scene.frameInterval == 1.0 / 30)
+        scene.narrow(to: [many[0]], typed: "a0", now: 1)
+        #expect(scene.frameInterval == 1.0 / 30)
+        scene.narrow(to: [many[0]], typed: "a0", now: 2)
+        #expect(scene.frameInterval == 1.0 / 60)
+    }
+
     @Test func theIntensityScalesTheDistanceAndNotTheTime() {
         let scene = scene("[overlay.effect]\nappear = \"drop-in\"\nintensity = \"wild\"")
         #expect(close(scene.pills(at: 0)[0].transform.ty, -100))

@@ -190,6 +190,14 @@ struct OverlayScene {
         return max(end, endsAt ?? 0)
     }
 
+    /// Seconds from one frame of an effect to the next. With hundreds of pills a
+    /// frame takes longer than 1/60 s to draw. The main thread would draw one after
+    /// the other until the effect is over, and a key would wait for all of them.
+    var frameInterval: Double {
+        let moving = pills.count + leaving.reduce(0) { $0 + $1.pills.count }
+        return moving > 100 ? 1.0 / 30 : 1.0 / 60
+    }
+
     /// The pills that can be typed.
     func pills(at now: Double) -> [Pill] {
         pills.map { placed in
