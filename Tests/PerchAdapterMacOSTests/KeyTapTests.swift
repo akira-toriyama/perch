@@ -215,7 +215,10 @@ struct KeyTapTests {
     func aSentKeyKeepsTheMarkOfTheAppThatPostedIt(_ mark: Int64) async throws {
         let tap = make()
         let typed = try [key(7), key(7, up: true)]
-        for event in typed { event.setIntegerValueField(.eventSourceUserData, value: mark) }
+        // To write 0 would use up the one time that the field takes a value.
+        for event in typed where mark != 0 {
+            event.setIntegerValueField(.eventSourceUserData, value: mark)
+        }
         #expect(try type(typed, into: tap) == [false, false])
         await answers()
         #expect(sent.events.map { $0.getIntegerValueField(.eventSourceUserData) } == [mark, mark])
