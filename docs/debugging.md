@@ -142,7 +142,7 @@ it is written. Useful in `pre-commit` hooks if you edit the config in
 version control.
 
 ```
-perch: overlay.font-size (config.toml:12:13): must be ≤ 32 (got 99)
+perch: overlay.font-size (config.toml:12:13): must be ≤ 32 (got 99), so 32 is used
 perch: overlya (config.toml:40:1): unknown table 'overlya'
 ```
 
