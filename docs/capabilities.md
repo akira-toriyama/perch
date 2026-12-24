@@ -68,10 +68,10 @@ a panel is shown, and `OverlayWindow` also follows them while it is up.
 ## 3. The pill
 
 Every mode of §1's first two rows draws the same pill. Checked on 2026-12-24 in a
-macOS 26.5 VM: the pictures of `fc06c5e` and of the sill pills side by side, for
-the five shapes, `font-size` 8 and 32, the themes `system`, `rainbow` and
-`dracula`, an `accent`, four neon borders, the blur off, and the right edge of
-the screen.
+macOS 26.5 VM with a 2x display: the pictures of `fc06c5e` and of the sill pills
+side by side, for the five shapes, `font-size` 8 and 32, the themes `system`,
+`rainbow` and `dracula`, an `accent`, four neon borders, the blur off, and the
+right edge of the screen.
 
 | Part | Look |
 |---|---|
@@ -88,7 +88,10 @@ the screen.
 
 sill draws the parts with the values that `OverlayLook` gives it, because its
 own defaults have another look. `OverlayLookTests` reads them back from the
-pixels. Two differences from `fc06c5e` are left:
+pixels. Two differences from `fc06c5e` are left. Everywhere else in those
+pictures, no pixel was more than 21 of 255 levels off, apart from the defects of
+the baseline in §9 (the frost of three shapes, and the pills that did not turn
+red on a miss):
 
 | Part | Now |
 |---|---|
