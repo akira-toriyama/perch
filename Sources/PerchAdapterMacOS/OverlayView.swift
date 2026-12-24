@@ -10,8 +10,7 @@ import ThemeKitUI
 struct OverlayView: View {
     /// Nil shows nothing and runs no clock.
     let scene: OverlayScene?
-    /// Another number for each scene that the window hands over.
-    var drawing = 0
+    var activation = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -20,6 +19,11 @@ struct OverlayView: View {
             TimelineView(EffectClock(end: scene.restsAt, interval: scene.frameInterval)) { timeline in
                 picture(of: scene, at: timeline.date.timeIntervalSinceReferenceDate)
             }
+            // Views of its own for each activation. When one mode makes way for the
+            // next, the overlay hides and shows in one turn of the run loop, and
+            // SwiftUI would keep the views. The main thread then waited 0.2 s for
+            // each display, inside the drawing of the pills (macOS 26.5).
+            .id(activation)
         }
     }
 
@@ -36,21 +40,11 @@ struct OverlayView: View {
                 canvas(pills, look, phase: turnsBorder(look)
                     ? borderPhase(timeline.date.timeIntervalSinceReferenceDate, look) : 0)
             }
-            // A view of its own for each picture that stays. In a VM whose window
-            // server was at 100% CPU, the layer of a `Canvas` kept the old pills
-            // when they changed, and drawing into it again did not help. A new
-            // layer had the right ones.
-            .id(Picture(drawing: drawing, isAtRest: now >= scene.restsAt))
             let leaving = scene.leavingPills(at: now)
             if !leaving.isEmpty { canvas(leaving, look, phase: 0) }
             let particles = scene.particles(at: now)
             if !particles.isEmpty { Particles(particles: particles) }
         }
-    }
-
-    private struct Picture: Hashable {
-        let drawing: Int
-        let isAtRest: Bool
     }
 
     private func canvas(

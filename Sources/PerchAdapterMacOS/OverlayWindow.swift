@@ -20,10 +20,8 @@ public final class OverlayWindow {
     private var config: PerchConfig
     /// What is up, nil when nothing is.
     private(set) var scene: OverlayScene?
-    /// Counts the activations, so that a mode can tell its own from the next.
+    /// Counts the activations, so that a mode and `OverlayView` can tell one from the next.
     private(set) var activation = 0
-    /// Counts the pictures, for `OverlayView`.
-    private var drawing = 0
     private var bundleID: String?
     private var panels: [(display: OverlayArea, shell: OverlayShell<OverlayView>)] = []
     /// Waits for the last effect. The end of one activation's effect must not
@@ -170,10 +168,9 @@ public final class OverlayWindow {
     }
 
     private func draw() {
-        drawing += 1
         for panel in panels {
             panel.shell.rootView = OverlayView(
-                scene: scene?.part(on: panel.display.cgFrame), drawing: drawing)
+                scene: scene?.part(on: panel.display.cgFrame), activation: activation)
         }
     }
 
