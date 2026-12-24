@@ -146,7 +146,7 @@ let package = Package(
         // Tests of the pure-mapping bits of the macOS adapter
         // (e.g. `HotkeyMonitor.keyCode(for:)`) and of `ModeSession`
         // over a fake `KeyEventSource`. The system-bound
-        // parts (AXSource walks, the event tap, overlay rendering)
+        // parts (AXSource walks, the event tap, the overlay's panels)
         // can't be unit-tested without a live display + AX grant —
         // those stay verified manually via `./run.sh` + the
         // diagnostic log lines. Keep this target around as the
@@ -164,6 +164,8 @@ let package = Package(
                 // PaletteResolveMappingTests: `ResolvedPalette.overlay` takes
                 // sill's colours and puts perch's `accent` over them.
                 .product(name: "PaletteKit", package: "sill"),
+                // OverlayLookTests reads the pixels of a drawn pill.
+                .product(name: "TestSupport", package: "sill"),
             ]),
     ]
 )

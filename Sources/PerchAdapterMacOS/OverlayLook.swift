@@ -39,7 +39,14 @@ struct OverlayLook {
         style.fitsFontBox = true
         style.cornerRadius = 10
         style.missAlpha = isFrosted ? 0.55 : 0.85
+        style.signalAlpha = 0.95
+        style.matchedGlow.radius = 3.5
+        style.idleBarAlpha = 0.55
         style.badgeOffset = .zero
+        style.badgeFont = .system(size: 10, weight: .semibold)
+        // On the outline, as the other borders.
+        style.rimInset = 0
+        style.rimGlow = .init(radius: 3, alpha: 0.7)
         self.style = style
 
         border = shape == .underline ? nil : borderEffectFor(config.border.effect.rawValue)
