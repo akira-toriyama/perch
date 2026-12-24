@@ -88,7 +88,7 @@ right edge of the screen.
 
 sill draws the parts with the values that `OverlayLook` gives it, because its
 own defaults have another look. `OverlayLookTests` reads them back from the
-pixels. Two differences from `fc06c5e` are left. Everywhere else in those
+pixels. Three differences from `fc06c5e` are left. Everywhere else in those
 pictures, no pixel was more than 21 of 255 levels off, apart from the defects of
 the baseline in §9 (the frost of three shapes, and the pills that did not turn
 red on a miss):
@@ -97,6 +97,7 @@ red on a miss):
 |---|---|
 | Label | up to one pixel further left. sill starts the label at its margin, where the baseline centred it in the width, which is rounded up to the whole point |
 | Corners of a `tag` | sill rounds them with another curve, which shows in single pixels at the corners |
+| Right and bottom borders at 1x | in some pills the idle border fills one row of pixels, where the baseline spread it over two. At 2x they are the same |
 
 ## 4. Effects
 
