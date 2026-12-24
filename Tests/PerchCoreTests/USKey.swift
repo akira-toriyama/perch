@@ -24,6 +24,11 @@ extension KeyPress {
         KeyPress(code: code, flags: flags, typed: "\u{F700}", bare: "\u{F700}")
     }
 
+    /// What it posts again while it is held down.
+    var again: KeyPress {
+        KeyPress(code: code, flags: flags, typed: typed, bare: bare, time: time, isRepeat: true)
+    }
+
     private static let option: [Character: String] = [
         "a": "å", "s": "ß", "d": "∂", "j": "∆", "c": "ç", "1": "¡", "5": "∞", "9": "ª",
         // Option+e waits for the letter to put an accent on.

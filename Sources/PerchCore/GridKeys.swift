@@ -60,6 +60,8 @@ public struct GridKeys: KeyVocabulary {
     public var surviving: [Hint] { Labeler.filter(hints: hints, prefix: typed) }
 
     public mutating func press(_ key: KeyPress) -> KeyReply<Action> {
+        // A held letter does not pick a cell at every level.
+        guard !key.isRepeat else { return .swallow }
         if KeyCode.isReturn(key.code) {
             return .perform(.click(
                 GridClick(flags: key.flags), frame: frame, label: "center@depth=\(depth)"))
