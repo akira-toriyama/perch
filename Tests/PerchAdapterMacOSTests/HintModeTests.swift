@@ -55,6 +55,17 @@ struct HintModeTests {
         overlay.hide()
     }
 
+    /// `--activate` while the pills are red starts anew.
+    @Test func aMissIsOverBeforeItsFlashIs() {
+        let overlay = OverlayWindow(config: .default)
+        let mode = mode(.default, overlay)
+        mode.open()
+        #expect(!mode.isOver)
+        mode.perform(.miss)
+        #expect(mode.isOver && overlay.scene != nil)
+        overlay.hide()
+    }
+
     @Test func aMatchEffectDoesNotHideTheNextActivation() async throws {
         let config = decoded("""
             [overlay.effect]

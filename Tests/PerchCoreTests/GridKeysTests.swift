@@ -45,6 +45,18 @@ struct GridKeysTests {
         }
     }
 
+    /// Otherwise a held letter picks one cell after the other down to the last
+    /// level, and a held Backspace leaves all the levels.
+    @Test func aHeldKeyIsPressedOnce() {
+        var keys = keys(maxDepth: 3)
+        #expect(keys.press(.us("a")) == .perform(.drill))
+        #expect(keys.press(.us("a").again) == .swallow)
+        #expect(keys.press(.us("s")) == .perform(.drill))
+        #expect(keys.press(.code(KeyCode.backspace)) == .perform(.pop))
+        #expect(keys.press(.code(KeyCode.backspace).again) == .swallow)
+        #expect(keys.depth == 2)
+    }
+
     @Test func aLongLabelNarrowsUntilOneCellIsLeft() {
         // 4 letters for 9 cells: a, s, then d- and f- prefixes.
         var keys = keys(cols: 3, rows: 3)

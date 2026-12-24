@@ -51,6 +51,13 @@ struct KeyTapTests {
         try #require(CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: !up))
     }
 
+    /// What a key posts while it is held down.
+    private func again(_ code: CGKeyCode) throws -> CGEvent {
+        let event = try key(code)
+        event.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
+        return event
+    }
+
     /// Whether each event reaches the app. The main thread is blocked until
     /// the tap has said so for all of them.
     private func type(_ events: CGEvent..., into tap: KeyTap) throws -> [Bool] {
@@ -139,7 +146,56 @@ struct KeyTapTests {
         #expect(journal.lines == ["answer 2", "send 2 up", "answer 3", "answer 4"])
         // The app never had the press of 3, and gets its release at once.
         #expect(try type(key(3, up: true), into: next) == [true])
+        #expect(try type(key(3, up: true), into: last) == [true])
         #expect(last.isDone)
+    }
+
+    /// Cmd+Shift with a label, held for long enough to repeat: before the last
+    /// mode has answered it, between the modes, and when the next one is up.
+    @Test func theNextModeDoesNotTakeAHeldKeyForNewOnes() async throws {
+        let last = make(), next = make()
+        KeyTap.current = next
+        defer { KeyTap.current = nil }
+        last.handlers?.keyDown = { [journal, weak last] key in
+            journal.lines.append("label \(key.code)")
+            return (false, { last?.hold() })
+        }
+        #expect(try type(key(2), again(2), into: last) == [false, false])
+        await answers()
+        #expect(try type(again(2), key(3), again(3), into: last) == [false, false, false])
+        last.uninstall()
+        #expect(try type(again(2), again(3), into: next) == [false, false])
+        await answers()
+        await answers()
+        #expect(journal.lines == ["label 2", "answer 3", "answer 3", "answer 3"])
+    }
+
+    /// The key that ended the mode is still down. The app never had its press.
+    @Test func theAppDoesNotGetTheRepeatsOfAKeyThatEndedTheMode() async throws {
+        let tap = make()
+        tap.handlers?.keyDown = { [weak tap] _ in (false, { tap?.uninstall() }) }
+        #expect(try type(key(2), again(2), into: tap) == [false, false])
+        await answers()
+        #expect(try type(again(2), into: tap) == [false])
+        #expect(!tap.isDone)
+        #expect(try type(key(2, up: true), into: tap) == [true])
+        #expect(tap.isDone)
+        #expect(journal.lines.isEmpty)
+        // macOS keeps the release from a tap while a password is typed.
+        tap.handlers = make().handlers
+        #expect(try type(key(2), into: tap) == [false])
+        await answers()
+        tap.handlers = nil
+        #expect(try type(key(2), again(2), into: tap) == [true, true])
+    }
+
+    @Test func theAppGetsTheRepeatsOfAKeyThatItGot() async throws {
+        let tap = make()
+        #expect(try type(key(7), again(7), into: tap) == [false, false])
+        await answers()
+        #expect(journal.lines == ["answer 7", "send 7", "send 7"])
+        #expect(try type(sent.events, into: tap) == [true, true])
+        #expect(try type(again(7), into: tap) == [true])
     }
 
     /// The tap is still there when the app gets a key from it.
@@ -151,6 +207,22 @@ struct KeyTapTests {
         let back = try #require(sent.events.first)
         #expect(try type(back, into: tap) == [true])
         #expect(try type(back, into: make()) == [false])
+    }
+
+    /// chord knows the keys that it has posted by their `eventSourceUserData`,
+    /// and would answer one without it as a key that the user typed.
+    @Test(arguments: [0, 0x43_48_4F_52_44_00] as [Int64])
+    func aSentKeyKeepsTheMarkOfTheAppThatPostedIt(_ mark: Int64) async throws {
+        let tap = make()
+        let typed = try [key(7), key(7, up: true)]
+        // To write 0 would use up the one time that the field takes a value.
+        for event in typed where mark != 0 {
+            event.setIntegerValueField(.eventSourceUserData, value: mark)
+        }
+        #expect(try type(typed, into: tap) == [false, false])
+        await answers()
+        #expect(sent.events.map { $0.getIntegerValueField(.eventSourceUserData) } == [mark, mark])
+        #expect(try type(sent.events, into: tap) == [true, true])
     }
 
     @Test func aReleaseIsHeldOnlyBehindItsPress() async throws {
@@ -216,24 +288,20 @@ struct KeyTapTests {
         await answers()
         #expect(tap.isDone)
         #expect(journal.lines == ["answer 7", "send 7", "send 7 up"])
-        #expect(try type(key(7), key(7, up: true), into: tap) == [true, true])
+        #expect(try type([sent.events[1], key(7), key(7, up: true)], into: tap) == [true, true, true])
     }
 
     /// The hotkey that entered the mode can have the peek key in it, and it
-    /// can be held for long enough to repeat. Its release is not the mode's.
-    @Test(arguments: [false, true])
-    func theHotkeyGetsItsOwnRelease(_ repeats: Bool) async throws {
+    /// can be held for long enough to repeat. Nothing of it is the mode's.
+    @Test func theModeHearsNothingOfTheHotkeyThatEnteredIt() async throws {
         let tap = make()
         tap.handlers?.release = (49, { [journal] in
             journal.lines.append("release")
             return false
         })
-        let again = try key(49)
-        again.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
-        let typed = try (repeats ? [again] : []) + [key(49, up: true)]
-        #expect(try type(typed, into: tap).last == true)
+        #expect(try type(again(49), key(49, up: true), into: tap) == [false, true])
         await answers()
-        #expect(journal.lines == (repeats ? ["answer 49"] : []) + ["release"])
+        #expect(journal.lines.isEmpty)
     }
 
     @Test func modifiersReachTheAppAtOnce() async throws {

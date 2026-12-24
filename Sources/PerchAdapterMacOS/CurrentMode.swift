@@ -19,8 +19,7 @@ public final class CurrentMode<Verb: Equatable> {
         _ verb: Verb,
         _ make: (_ onEnd: @escaping (any ModeSession) -> Void) -> (any ModeSession)?
     ) -> Bool {
-        // A mode that has made way is over, and only waits for this call.
-        let isUp = current.map { $0.verb == verb && !$0.session.hasMadeWay } ?? false
+        let isUp = current.map { $0.verb == verb && !$0.session.isOver } ?? false
         let last = current?.session
         current = nil
         defer { last?.stop() }

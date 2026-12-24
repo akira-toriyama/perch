@@ -13,6 +13,9 @@ public protocol ModeSession: AnyObject {
     /// last effect, or because the tap could not be installed. `stop()` does
     /// not call it.
     var onEnd: (any ModeSession) -> Void { get }
+    /// Whether the mode is still there only for its last effect, or for the
+    /// next mode to come. Its own verb then starts it anew.
+    var isOver: Bool { get }
     /// Show what the mode shows. Runs before the tap is installed.
     func open()
     /// Do what a key asked for. A mode whose work is done calls `end()`.
@@ -66,6 +69,7 @@ extension ModeSession {
     }
 
     var hasMadeWay: Bool { tap.isHolding }
+    public var isOver: Bool { hasMadeWay }
 
     func end() {
         guard tap.isInstalled else { return }

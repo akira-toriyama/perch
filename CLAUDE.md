@@ -357,9 +357,11 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
 - **`KeyTap` の callback は専用の thread で動き、key を飲み込んですぐ返す。mode が答えるのは、callback が返った後の main
   thread。** callback の中で main を待たない: 約 1 秒答えないと macOS が tap を無効にし、待っていた key をアプリに渡す。
   callback が返る前に mouse の event を post しない: click の down がアプリに届かず、修飾キーを押したまま放した button は、
-  combined session の状態が down のまま残る。別の thread から post しても同じ。アプリに渡す key は、答えの後に目印を付けて
-  post し直す。down を post し直した key は、up も post し直す。tap が down を受けていない key（mode に入った hotkey）の
-  up は、止めずに通す。片方だけを post し直すと、次に押した hotkey が効かない。
+  combined session の状態が down のまま残る。別の thread から post しても同じ。アプリに渡す key は、答えの後に
+  post し直す。目印は書き込まない: `eventSourceUserData` は 1 度しか書けず、chord の目印が付いた key を自分のものと
+  見分けられない。down を post し直した key は、up も post し直す。tap が down を受けていない key（mode に入った hotkey）の
+  up は、止めずに通す。片方だけを post し直すと、次に押した hotkey が効かない。押したままの key の repeat は、
+  down と同じ行き先に送る。
 - **`ScrollMode` と `SearchMode` は `HintMode` と並列の mode**。この 2 つがあるのは、hint mode の
   「ラベルを打ってクリックする」UX に越えられない限界があるため: scroll はラベルを選ぶ形では表せず、クリックできるものが
   数百あるアプリ（Xcode、Logic）ではアルファベットが足りない。

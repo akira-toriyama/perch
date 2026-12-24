@@ -61,6 +61,8 @@ public struct HintKeys: KeyVocabulary {
     }
 
     public mutating func press(_ key: KeyPress) -> KeyReply<Action> {
+        // A held letter is not two letters of a label.
+        guard !key.isRepeat else { return .swallow }
         switch phase {
         case .typing:
             return type(key)

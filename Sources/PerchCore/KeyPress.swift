@@ -16,16 +16,19 @@ public struct KeyPress: Sendable, Equatable {
     public let bare: String
     /// Seconds on a monotonic clock.
     public let time: TimeInterval
+    /// Posted because the key is still down, and not pressed again.
+    public let isRepeat: Bool
 
     public init(
         code: CGKeyCode, flags: CGEventFlags = [],
-        typed: String, bare: String, time: TimeInterval = 0
+        typed: String, bare: String, time: TimeInterval = 0, isRepeat: Bool = false
     ) {
         self.code = code
         self.flags = flags
         self.typed = typed
         self.bare = bare
         self.time = time
+        self.isRepeat = isRepeat
     }
 
     func holds(_ modifiers: CGEventFlags) -> Bool {

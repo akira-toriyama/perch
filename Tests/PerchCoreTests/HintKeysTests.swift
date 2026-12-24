@@ -59,6 +59,19 @@ struct HintKeysTests {
         #expect(keys.press(.us("a")) == .perform(.resolve(a, .press)))
     }
 
+    /// A letter that is held down is one letter, and not the label `jj`.
+    @Test func aHeldKeyIsPressedOnce() {
+        var keys = HintKeys(
+            hints: [a, ja, Self.hint("jj")], resolvesUnique: false, chordLeader: ",")
+        #expect(keys.press(.us("j")) == .perform(.narrow))
+        #expect(keys.press(.us("j").again) == .swallow)
+        #expect(keys.press(.us("a")) == .perform(.awaitLeader(ja)))
+        #expect(keys.press(.us("a").again) == .swallow)
+        #expect(keys.press(.us(",")) == .perform(.awaitChord))
+        #expect(keys.press(.us(",").again) == .swallow)
+        #expect(keys.press(.us("c")) == .perform(.resolve(ja, .copyTitle)))
+    }
+
     @Test func aLetterOfNoLabelMissesAndStaysInTyped() {
         var keys = keys()
         keys.type("j")
