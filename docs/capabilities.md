@@ -183,8 +183,11 @@ A row above states what perch is meant to do. In these cases the baseline does
 something else, and the replacement follows the row. Seen on 2026-12-22 in a
 macOS 26.5 VM: one display, US keyboard layout, Calculator in front, the release
 build from `./package.sh`. What follows a † was read from the source and not
-run. The rows about two displays were run with a second, virtual display of
-1280 × 1024 pt above, below and to the left of the VM's 1024 × 768 pt one.
+run. The rows about a held key, a miss and a modal alert with a `match` effect
+were run on 2026-12-24 with the build of `fc06c5e`, which reads repeats as the
+baseline does. The rows about two displays were run with a second, virtual
+display of 1280 × 1024 pt above, below and to the left of the VM's 1024 × 768 pt
+one.
 
 | Where | What happens |
 |---|---|
@@ -194,13 +197,18 @@ run. The rows about two displays were run with a second, virtual display of
 | hint, Cmd+Shift with a `match` effect | The effect's end hides the overlay that was just entered again. perch still counts the mode as up, so the next `--activate` only cancels. `OverlayWindow` fixes it: an effect hides only the activation it belongs to. |
 | hint, a key that matches no label | The pills do not turn red: none did in the 3 pictures taken during a miss that was stretched to a second (2026-12-24). `OverlayScene.miss` fixes it. |
 | hint, Cmd+Shift, then a key while the elements are read again | The app gets the key: 3 of 3 reached Calculator (2026-12-23, with a stall of 1.2 s built in). `KeyTap.hold` fixes it: the mode that ends keeps the keys for the one that follows. |
+| hint, Cmd+Shift + the label, held down | The repeats are typed into the mode that is entered again and press more elements: 4 and 7 presses in 2 s. `KeyTap` fixes it: a repeat goes where the press of its key went. |
+| any mode, the key that ends it held down | The app gets the repeats: 6 and 9 of a label, 8 and 13 of Esc, each held for 1.5 s. `KeyTap` fixes it. |
+| hint, a letter held down | It is typed again and again, so `g` held for 1 s presses the element `gg`. `HintKeys` and `GridKeys` fix it: a held key is one press. |
+| the hotkey held down | The first repeat ends the mode, so no overlay stays up (2 of 2 tries). `KeyTap` fixes it: the mode gets no repeat of a key whose press it did not get. |
+| hint, `overlay --activate` while the pills are red after a miss | It only cancels. `HintMode.isOver` fixes it: the mode is over at the miss, so the verb enters it again. |
 | chord wait, then `overlay --cancel` | The wait survives the cancel. The first key of the next activation presses the element of the cancelled one. † The wait ends when `timeout-ms` runs out; in an activation that is up then, the timeout presses that element too. `HintMode` fixes it: the wait ends with its activation. |
 | `--theme NAME`, then a grid or search verb | The overlay keeps the theme of the config file, with all six verbs. `LiveConfig` fixes it: every mode is given the config with the override. |
 | `--theme NAME` and a verb in one command | The theme arrives, and the verb often does not, so no mode opens (2 of 2 tries). The CLI posts two notifications and exits at once. Two commands work. `ControlRequest` fixes it: one notification carries both. |
 | drag, released with Alt, Shift or Cmd held | The app sees the release, but `CGEventSource.buttonState` of the combined session says that the button is down, until the next click. `KeyTap` fixes it: the mode answers a key after the callback of the tap has returned. |
 | any mode, keys typed while perch's main thread is busy for more than about a second | The app gets them: Backspace and Esc cleared Calculator's display in 9 of 9 tries, three each in hint, grid and search mode (2026-12-23, with a stall of 3 s built in). `KeyTap` fixes it: its callback runs on a thread of its own. |
 | hint, a label whose press opens a modal alert | The press blocks perch for 1.5 s, and the first key typed into the alert is lost (3 of 3 tries, 2026-12-23). `KeyTap` fixes it: once the mode has ended, a key waits only behind one that the app has not got yet. |
-| † hint, a label whose press opens a modal alert, with a `match` effect | perch keeps the keyboard until the press returns and the effect ends, so what the user types into the alert is lost. `HintMode` fixes it: it ends before the action. |
+| hint, a label whose press opens a modal alert, with a `match` effect | perch keeps the keyboard until the press returns and the effect ends, so what the user types into the alert is lost: all three letters in 3 of 3 tries. `HintMode` fixes it: it ends before the action. |
 | the click of `--grid` and `--nudge` | The app gets no click: 0 of 10 and 0 of 3 reached Calculator (2026-12-23). `KeyTap` fixes it, as it does for drag. |
 | `[exclude].apps` with `*` | The pattern excludes nothing, although `config.toml` documents `*` and `?`. An exact bundle id works. `BehaviorConfig.excludes` fixes it: it matches with the glob of sill. |
 | `--menu`, a shortcut with Shift or Control | The two are swapped: Log Out shows `⌃⌘Q`, and Lock Screen `⇧⌘Q`. `MenuItemText.Modifiers` fixes it: it has the bits of `AXMenuItemModifiers`. |

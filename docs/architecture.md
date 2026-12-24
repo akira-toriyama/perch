@@ -325,15 +325,26 @@ them to the next tap when that one is up.
 2. After the callback has returned, the mode answers the keys in the order they
    were typed. The comment of `KeyTap` says what goes wrong with a mouse event
    that is posted earlier.
-3. When the app is to get the key, the tap posts it again with a mark in
-   `eventSourceUserData`, and lets the marked key pass.
+3. When the app is to get the key, the tap posts it again, and lets it pass
+   when it comes back. The tap keeps a list of what it has posted. It writes no
+   mark into the key: `eventSourceUserData` takes a value only once, so a key
+   that chord has posted keeps chord's mark (macOS 26.5, measured on
+   2026-12-24).
 
 A modifier reaches the app at once, and so does the release of a key, with two
 exceptions: the release of a key that the app gets is posted again behind its
 press, and the mode answers the release of the peek key. Both hold only when the
 tap has taken the press. The release of the hotkey that entered the mode passes:
 a hotkey does nothing the next time when only one of its press and its release
-is posted again. When the oldest key has waited for its answer for
+is posted again.
+
+The repeats of a key that is held down go where its press went. The app gets
+them when it got the press, and a mode when it answered the press. A label held
+with Cmd and Shift types nothing into the mode that is entered again, and a held
+hotkey nothing into the mode that it entered. Hint and grid mode take a held key
+as one press; search, scroll, nudge and drag mode act on each repeat.
+
+When the oldest key has waited for its answer for
 5 seconds, the tap drops the keys that it holds and leaves the keyboard to the
 app, and the mode ends when the main thread is back.
 
