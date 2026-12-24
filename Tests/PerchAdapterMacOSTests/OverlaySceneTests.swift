@@ -82,10 +82,10 @@ struct OverlaySceneTests {
     // MARK: - narrow
 
     @Test func aTypedLetterLightsThePillsThatAreLeft() {
-        var scene = scene("[overlay.effect]\nnarrow = \"drop\"", now: 0)
+        var scene = scene("[overlay.effect]\nnarrow = \"drop\"\n[overlay.border]\neffect = \"neon\"")
         scene.narrow(to: Array(hints.prefix(2)), typed: "a", now: 1)
         let left = scene.pills(at: 1)
-        #expect(left.map(\.label) == ["AA", "AB"])
+        #expect(left.map(\.label) == ["AA", "AB"] && left.allSatisfy { $0.borderEffect == nil })
         #expect(left.allSatisfy { $0.state == .matched && $0.typedCount == 1 && isAtRest($0) })
 
         // The other one falls 120 pt and fades, in 0.18 s, as it looked at rest.

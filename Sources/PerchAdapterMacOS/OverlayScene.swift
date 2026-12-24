@@ -146,7 +146,8 @@ struct OverlayScene {
                 pill.typedCount = typed.count
                 pill.state = .matched
             }
-            pill.borderEffect = look.border
+            // sill would draw it in place of the border and the glow of a match.
+            if pill.state != .matched { pill.borderEffect = look.border }
             return Placed(
                 keys: hint.keys, pill: pill, frame: look.frame(of: pill),
                 index: index[hint.keys] ?? i)

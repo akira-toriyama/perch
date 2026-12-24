@@ -42,7 +42,7 @@ struct OverlayLook {
         style.badgeOffset = .zero
         self.style = style
 
-        border = borderEffectFor(config.border.effect.rawValue)
+        border = shape == .underline ? nil : borderEffectFor(config.border.effect.rawValue)
         borderGlow = config.border.glow ? .bloom : .none
         borderCycle = config.border.cycleSeconds
     }
