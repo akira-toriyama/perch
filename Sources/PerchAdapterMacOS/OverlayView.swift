@@ -10,6 +10,7 @@ import ThemeKitUI
 struct OverlayView: View {
     /// Nil shows nothing and runs no clock.
     let scene: OverlayScene?
+    var activation = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -18,6 +19,11 @@ struct OverlayView: View {
             TimelineView(EffectClock(end: scene.restsAt, interval: scene.frameInterval)) { timeline in
                 picture(of: scene, at: timeline.date.timeIntervalSinceReferenceDate)
             }
+            // Views of its own for each activation. When one mode makes way for the
+            // next, the overlay hides and shows in one turn of the run loop, and
+            // SwiftUI would keep the views. The main thread then waited 0.2 s for
+            // each display, inside the drawing of the pills (macOS 26.5).
+            .id(activation)
         }
     }
 
