@@ -51,6 +51,14 @@ struct CurrentModeTests {
         #expect(journal.lines == ["read", "open", "install", "uninstall"])
     }
 
+    /// The pills of hint mode are red for a moment after a miss.
+    @Test func theVerbOfAModeThatPlaysItsEndEntersItAgain() throws {
+        let (mode, _) = try #require(use("activate"))
+        mode.playsItsEnd = true
+        #expect(use("activate") != nil)
+        #expect(journal.lines == ["close", "hold", "read", "open", "install", "uninstall"])
+    }
+
     @Test func aModeThatEndedByItselfIsNoLongerUp() throws {
         let (_, tap) = try #require(use("grid"))
         let leave = KeyPress(code: 0xff, typed: "x", bare: "x")

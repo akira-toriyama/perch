@@ -21,6 +21,8 @@ public final class HintMode: ModeSession {
     private var chordWait: Task<Void, Never>?
     /// The match effect comes last, and the overlay hides itself after it.
     private var isFading = false
+    private var hasMissed = false
+    public var isOver: Bool { hasMissed || hasMadeWay }
 
     /// `bundleID` is the app that the hints were read from, for its overrides.
     public init(
@@ -71,6 +73,7 @@ public final class HintMode: ModeSession {
         case .narrow:
             overlay.present(keys.surviving, typed: keys.typed)
         case .miss:
+            hasMissed = true
             sound?.playUnmatch()
             overlay.playMiss { [weak self] in self?.end() }
         case .awaitLeader(let hint):

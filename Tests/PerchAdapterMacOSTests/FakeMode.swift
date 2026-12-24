@@ -50,6 +50,8 @@ final class FakeMode: ModeSession {
     let tap: ModeKeyTap<Letters>
     let onEnd: (any ModeSession) -> Void
     let journal: Journal
+    var playsItsEnd = false
+    var isOver: Bool { playsItsEnd || hasMadeWay }
     init(
         _ journal: Journal, _ source: FakeTap,
         cancelKey: String = "esc", peekKey: String = "", badge: Bool = false,
