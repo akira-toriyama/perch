@@ -57,8 +57,9 @@ or by a fixture (`SyntheticUIElementSource` in
 │   HintMode            │         │                      │
 │     (labels → action) │         │                      │
 │   OverlayWindow       │         │                      │
-│     (NSPanel, hint    │         │                      │
-│      pills + frost)   │         │                      │
+│     (a panel for each │         │                      │
+│      display: pills   │         │                      │
+│      + frost)         │         │                      │
 │   ScrollMode          │         │                      │
 │     (vim-style scroll │         │                      │
 │      via wheel evts)  │         │                      │
@@ -98,7 +99,7 @@ Labeler.assign(elements, alphabet,
   ▼
 CurrentMode.enter → HintMode.start()  ← installs the tap
   │                                     (CGEventTap), orders
-  │                                     the panel front,
+  │                                     the panels front,
   │                                     returns immediately
   │
   ▼  user types "as"  (KeyTap swallows the keys; perch is
@@ -312,6 +313,11 @@ stop that every mode shares. Its stop calls the mode's `close()` before it
 removes the tap, so drag mode releases the mouse button while no key can reach
 the app.
 
+When one mode follows another, `CurrentMode.enter` first has the last one leave
+the screen (`makeWay()`) and only then reads the targets of the next, which can
+take a second. The last tap keeps the keys that are typed meanwhile, and hands
+them to the next tap when that one is up.
+
 `KeyTap` runs on a thread of its own, and the mode answers on the main thread:
 
 1. The callback swallows the key and returns at once. So a key that is typed
@@ -333,21 +339,21 @@ app, and the mode ends when the main thread is back.
 
 ## Multi-screen + display-coord conversion
 
-The overlay panel covers the **union of every connected
-NSScreen** — not just `NSScreen.main` — so a hint over a window
-on a secondary display still lands on a canvas pixel. macOS draws
-the panel on one display only, so the user does not see the pills
-on the other ones ([capabilities.md](capabilities.md) §9). The
-union is recomputed on every `show()` so a display
-disconnect / reconnect between activations is reflected.
+`OverlayWindow` has a panel for **each connected display**, because
+macOS draws a panel on one display only. It reads the displays each time
+it is shown, and again when one comes, goes or moves while it is up.
+`OverlayScene.part(on:)` gives each panel the pills that reach into its
+display, so a pill across the edge of two displays is on both. The
+panel of `SearchMode` covers the union of the displays, so the user sees
+it on one of them ([capabilities.md](capabilities.md) §9).
 
-`OverlayArea` (PerchCore) holds the union in two coordinate systems:
+`OverlayArea` (PerchCore) holds a display, or the union that `--grid`
+divides, in two coordinate systems:
 
 - `appKitFrame`, with y up from the bottom of the *primary* display:
   the frame of the panel.
 - `cgFrame`, with y down from the top of the *primary* display: AX
-  positions, mouse events and grid cells. `local(_:)` subtracts its
-  origin, which gives the position in the canvas.
+  positions, mouse events, grid cells and the pills of `OverlayScene`.
 
 On one display the two frames are equal, so code that uses the wrong
 one looks right there. `OverlayAreaTests` holds the arrangements of
@@ -357,20 +363,6 @@ two displays in which they differ.
 from `NSScreen`. The conversion is sill's `ScreenCoords`, which needs
 the height of the primary display. `NSScreen.main` is the display with
 the focused window, so its height is the wrong one to pass.
-
-### Y-axis gotcha (lesson learned)
-
-`OverlayCanvas` sets `isFlipped = true` so AX top-left frames
-map straight to canvas-local coords. The `NSVisualEffectView`
-that sits underneath the painter (for the frosted-glass
-background) is NOT flipped — its `CALayer` mask uses Y-up from
-bottom-left. **When handing pill rects into the mask path,
-flip Y explicitly** (`mask_y = canvasHeight − pill.rect.maxY`).
-Skipping this conversion is silent: the painter still draws
-labels in the correct place, but the frost shows up mirrored
-to the bottom of the canvas. PR #16 was the fix; CLAUDE.md
-flags the constraint so future contributors don't reintroduce
-it.
 
 ## Roadmap
 

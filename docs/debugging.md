@@ -183,7 +183,7 @@ important one to know how to read:
 ```
 2026-05-25T00:46:41.328Z ax: bounds cg=(3080,275 1708×1511) ax=(3080,275 1708×1511) → filter=(3080,275 1708×1511)
 2026-05-25T00:46:41.476Z ax: enumerated 83 hint(s) in com.google.Chrome
-2026-05-25T00:46:41.476Z overlay: union=(0,0 5120×2160) primaryH=2160 screens=1
+2026-05-25T00:46:41.476Z overlay: 83 pill(s), 83 on (0,0 5120×2160)
 ```
 
 - `cg=…` — what `CGWindowListCopyWindowInfo` reported for the
@@ -197,11 +197,11 @@ important one to know how to read:
   else ax) intersected with `NSScreen.main.visibleFrame` so
   menu bar and Dock are clipped out.
 - `enumerated N hint(s)` — count after every filter has run.
-- `overlay: union=… primaryH=… screens=N` — overlay panel's
-  union frame (covers every connected display), the primary
-  display's height (used for CG ↔ canvas conversion), and the
-  total screen count. Useful for "pills are nowhere visible"
-  reports — confirms perch sees the same screen topology you do.
+- `overlay: N pill(s), M on (…), …` — how many pills are up, and
+  for each connected display its CG frame and how many of the pills
+  reach into it. Useful for "pills are nowhere visible" reports:
+  it names the display that has them. A display that comes, goes or
+  moves while the overlay is up logs `overlay: displays changed → …`.
 
 ### Reading a failing trace
 

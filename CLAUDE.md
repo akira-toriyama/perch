@@ -62,20 +62,22 @@ top-level code では **ない**）。`PerchAppTests` の `@testable import Perc
   持たない。`PerchCore` は、sill の純粋で AppKit を使わない `Palette` module（`ThemeSpec` / `paletteFor` /
   `FontKind` / `canonicalThemeNames`）に依存する — perch は family の「純粋な双子」であり、その module が facet の
   View の外でも再利用できることを証明している。`PerchAdapterMacOS` は、sill の AppKit 側の `PaletteKit` を link
-  する: `HintPainter.resolvePalette` が選ばれた spec を `PaletteKit.resolve` に渡し、役割ごとの色が `NSColor` で
-  返る。perch が足すのは sill がモデル化しないものだけ: `[overlay].accent` による上書きと、pill の塗り。adapter は
-  pill の塗りを、`PaletteKit` からではなく、spec の背景色と pill の半透明度から取る。サードパーティの SwiftPM 依存は
-  ゼロのまま保つ。`Package.swift` に書く依存は sill だけで、url で pin する（`.upToNextMinor`。lockfile は
-  コミット済み）。sill と perch を不可分に編集するときは、`Package.swift` の url の依存を `.package(path: "../sill")` に差し替える。
+  する: `ResolvedPalette.overlay`
+  （[OverlayPalette.swift](Sources/PerchAdapterMacOS/OverlayPalette.swift)）が選ばれた spec を `PaletteKit.resolve` に渡し、
+  役割ごとの色が `NSColor` で返る。どのオーバーレイも、色と font をここから取る。perch が足すのは sill がモデル化しない
+  ものだけ: `[overlay].accent` による上書きと、pill の半透明度（`perchThemeSpec` が spec の `backgroundAlpha` に入れる）。
+  `Package.swift` に書く依存は sill だけにし、サードパーティの package を足さない。link されるサードパーティのものは、sill の
+  `ThemeKit` を通して入る SwiftDraw だけ。sill は url で pin する（`.upToNextMinor`。lockfile はコミット済み）。sill と
+  perch を不可分に編集するときは、`Package.swift` の url の依存を `.package(path: "../sill")` に差し替える。
 - **`UIElementSource` が継ぎ目**:
   [Sources/PerchCore/UIElementSource.swift](Sources/PerchCore/UIElementSource.swift) が protocol を宣言する。
   `Controller` は本物の `AXUIElementSource` を直接持ち、合成の `SyntheticUIElementSource` を使うのは test だけ。
   新しい列挙の戦略（Electron の AX adapter、CGWindowList の fallback、…）を足すことは、Adapter の module に
   `UIElementSource` の新しい準拠型を足すことを意味する — Core に `#if` を入れることは決してない。
 - **hint のオーバーレイは `PerchAdapterMacOS` に置く**。別の View module にはしない
-  （[Sources/PerchAdapterMacOS/OverlayWindow.swift](Sources/PerchAdapterMacOS/OverlayWindow.swift)）。これは
-  プロジェクトで唯一の画面上の UI で、Core の `Hint` の値で動く純粋な AppKit/CG の描画。2 つ目の UI の面が現れない
-  限り、**独立した module に昇格させない**。理由は stroke の `GestureOverlay` と同じ。
+  （[Sources/PerchAdapterMacOS/OverlayWindow.swift](Sources/PerchAdapterMacOS/OverlayWindow.swift)）。Core の `Hint` の値を
+  sill の部品で描く。画面上の UI はこれと search mode の面だけなので、**独立した module に昇格させない**。理由は stroke の
+  `GestureOverlay` と同じ。
 
 ### AX を軸とする背骨 — これを退行させない
 
@@ -194,31 +196,38 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
 
 ### オーバーレイ
 
-- **`[.borderless, .nonactivatingPanel]` の `NSPanel`** を使い、`NSWindow` は使わない。non-activating な panel は
+- **窓は non-activating な `NSPanel`**（sill の `OverlayShell`）で、`NSWindow` は使わない。non-activating な panel は
   focus を奪わないので、最前面のアプリは key のままで、ユーザーが hint を解決したときに `AXUIElementPerformAction` が
   正しいウィンドウに届く。「キーの扱いをきちんとするため」に `NSWindow` へ変えない — press の dispatch が壊れる。
-- **2 層の canvas**: [`OverlayCanvas`](Sources/PerchAdapterMacOS/OverlayCanvas.swift) は、一番下に
-  `NSVisualEffectView`（`.hudWindow`、`.behindWindow`）を、その上に `HintPainter` を持つ。blur の層の `CAShapeLayer`
-  の mask は、layout のたびに、今の pill の矩形だけを覆う path に作り直す — だから、すりガラスは画面全体ではなく pill に
-  限られる。stroke の `GestureOverlay` の 2 層のパターンを丸ごと移植したもの。
-- **`OverlayCanvas` は、hint mode と grid mode の両方が共有する見た目の面**（PR #87）。振る舞いの分岐は
-  `PillPlacement`（`.elementTopLeft` か `.elementCenter`）だけ — hint の pill は要素の左上に、grid の pill はセルの
-  中央に固定する。同じ theme / pill-shape / appear / match / unmatch / narrow / border / sound の面が要る新しい mode
-  は、自前の NSView を作らずに `OverlayCanvas(placement:)` を生成する。`SearchMode` は意図して残した例外 — 検索語の帯と
-  数字を前置したラベルという配置が、要素ごとの pill のモデルに合わないので、自前の `SearchCanvas` を保ち、共有の層からは
-  theme の palette / font / sound だけを借りる。
-- **effect の driver**（`ParticleDriver`、`GhostDriver`）は PR #90 から独立したファイルにあり、出力先の `HintPainter`
-  を init で受け取る。OverlayCanvas は委譲するだけで、シミュレーションの状態と tick のループは driver が持つ。particle
-  系の新しい effect は、OverlayCanvas を大きくするのではなく、`ParticleDriver` を拡張するか、兄弟を作って足す。
-- **pill のスタイルの基準**: 角の半径は 10pt で、`NSBezierPath(roundedRect:xRadius:yRadius:)` を使う（層の
-  `cornerRadius` は、HiDPI の拡大の下で切り抜きが汚いので使わない）。待機中は accent 色の 1pt のヘアライン枠
-  （α=0.55）。一致した pill は 2pt の accent の枠と `NSShadow` の光彩（blur 7pt、accent α=0.5）。
-  **font / padding / shape は、今は可変**。PR #86-93 で足した見た目の面に従う:
+- **panel は画面ごとに 1 枚**。macOS は 1 枚の panel を 1 つの画面にしか描かないので、全画面の和集合を覆う 1 枚では、残りの
+  画面の pill が見えない。`OverlayWindow` は、出すたびと、画面が増減・移動したときに panel を並べ直し、
+  `OverlayScene.part(on:)` が画面ごとの pill を切り出す。2 つの画面の境をまたぐ pill は両方に描く。`SearchMode` の panel は
+  和集合に 1 枚なので、1 つの画面にしか見えない（[docs/capabilities.md](docs/capabilities.md) の 9 節）。
+- **描くものは値で、時計を持たない。** `OverlayScene`
+  （[Sources/PerchAdapterMacOS/OverlayScene.swift](Sources/PerchAdapterMacOS/OverlayScene.swift)）は、時刻から pill・去る
+  pill・粒子を返す純関数で、窓を知らない。座標は hint と同じ CG のまま持つ。`OverlayView`（SwiftUI）がその時刻の絵を描き、
+  `OverlayWindow` は mode の指示を scene に伝える。test は scene の値を読む。pill の状態を view や timer に
+  持たせない: 前の activation の残りが次に届く。
+- **時計は、動くものがあるときだけ動く。** `EffectClock` は、最後の動きが止まる時刻（`restsAt`）で終わる。枠の色だけは別の
+  30Hz の時計で回す。
+- **`OverlayWindow` は、hint mode と grid mode が同じ instance を使う見た目の面。** 違いは `PillPlacement`
+  （`.elementTopLeft` か `.elementCenter`）と、badge の動詞だけ — hint の pill は要素の左上に、grid の pill はセルの
+  中央に固定する。同じ theme / pill-shape / effect / border の面が要る新しい mode は、自前の窓を作らずに
+  `OverlayWindow.show` を呼ぶ。`SearchMode` は例外 — 検索語の帯と数字を前置したラベルという配置が、要素ごとの pill の
+  モデルに合わないので、自前の `SearchCanvas` を持ち、共有の層からは theme の palette / font / sound だけを借りる。
+- **動きの式は sill の `Effects` が持ち、perch は数だけを持つ。** 時間・距離・曲線・粒子の数は
+  [`OverlayEffects.swift`](Sources/PerchAdapterMacOS/OverlayEffects.swift) にある。新しい種類の effect は、perch に式を
+  書かずに sill に足す。
+- **blur は、pill の外形で切り抜いた 1 枚**（sill の `ThemedBackdropView`、`.hudWindow`）。外形の座標は pill と同じで、Y の
+  反転は要らない。`.underline` の下では `pill` の形に切る: 塗りの無いラベルが、アプリの上に裸で載ると読めない。
+- **pill のスタイルの基準**: 描くのは sill の `ThemedPillCanvasView`（数百の pill を 1 枚の `Canvas` に描く）。perch の値は
+  [`OverlayLook`](Sources/PerchAdapterMacOS/OverlayLook.swift) が渡す `PillStyle` にあり、角の半径は 10pt。待機中の枠
+  （1pt、accent α=0.55）と、一致した pill の枠と光彩（2pt、blur 7pt）は sill の `PillLook` が持つ。設定で変わるもの:
   - **font**: `[overlay].font-size`（8..32 に丸める、既定 15）を、解決された spec が選ぶ family（mono / rounded /
-    system。sill の `.menu` は、pill の上では system で描く）で使う。`HintPainter.resolvePalette` で 1 度だけ解決し、
-    painter と `OverlayCanvas.pillRect` の幅の計算の両方がそれを読むので、custom palette の font は大きさにも効く。
-  - **shape**: `[overlay].pill-shape`（`pill` / `square` / `circle` / `underline` / `tag`） — 本体の path は
-    `HintPainter.shapeFor(cfg:hint:rect:)` で解決する。`.underline` は本体をまったく描かない。
+    system。sill の `.menu` は、pill の上では system で描く）で使う。sill の pill は、描く font で幅も測るので、custom palette
+    の font は大きさにも効く。
+  - **shape**: `[overlay].pill-shape`（`pill` / `square` / `circle` / `underline` / `tag`）。`.underline` は本体をまったく
+    描かない。
   - **palette**: `[overlay].theme` が、共有の sill のカタログ（`canonicalThemeNames` — terminal / dracula / … と、
     アプリをまたぐ `chomp` / `rainbow`）か、`[overlay.themes.<name>]` の custom palette から選ぶ。既定の `"system"` は、
     `NSColor.controlAccentColor` と暗い pill の色合いを保つ（従来の見た目）。`[overlay].accent` は palette の accent
@@ -228,30 +237,25 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   explode / drop / rise / slide-* / vibrate / fireworks / confetti / random）。`unmatch` は、その `explode` を `shake` に
   替えたもの。`appear` は別の語彙を持つ（off / pop / cascade / fade-in / drop-in / bloom / random）:
   - `[overlay.effect].appear` — 登場（既定の `pop` は、従来の 150ms の `0.85 → 1.0` の拡大）。
-  - `[overlay.effect].match` — 解決したときに選ばれた pill。AXPress は並行して発火するので、クリックの遅延は
-    変わらない。
+  - `[overlay.effect].match` — 解決したときに選ばれた pill。action の後に始まるので、クリックは遅れない。mode は action の
+    前に終わり、キーボードを手放す: alert を開く press は 1 秒ほど戻らず、その間に打ったキーは alert のもの。
   - `[overlay.effect].unmatch` — 200ms の赤い点滅の上に重ねる。
   - `[overlay.effect].narrow` — 打った prefix で pill が絞り落とされたときの、pill ごとの退場（PR #93）。
-    `.fireworks` / `.confetti` は、ここでは黙って `.fade` に格下げする（密な集合で pill ごとに particle を散らすと、
-    数百個が同時に出る）。
+    `.fireworks` / `.confetti` は、ここでは `.fade` に格下げし、`PerchConfig.notes` がユーザーに伝える（密な集合で pill
+    ごとに particle を散らすと、数百個が同時に出る）。
   - `intensity`（subtle/normal/bold/wild）は振幅を、`duration-scale`（0.1..5.0）はテンポを拡大・縮小する。「150ms」/
     「200ms」という時間は基準値で、掛かるのは `duration-scale` だけ。
-  - particle の driver は
-    [`Sources/PerchAdapterMacOS/ParticleDriver.swift`](Sources/PerchAdapterMacOS/ParticleDriver.swift) と
-    [`Sources/PerchAdapterMacOS/GhostDriver.swift`](Sources/PerchAdapterMacOS/GhostDriver.swift) にある。PR #90 で
-    OverlayCanvas から切り出した。
 - **アプリごとの effect の上書き**（PR #92）: `[behavior."<bundle>"]` は、AX の walk の設定項目に加えて
   `appear-effect` / `match-effect` / `unmatch-effect` / `narrow-effect` を受け付ける。
   `BehaviorConfig.effective*(for: fallback:)` の resolver は、まずアプリごとの値を見て、無ければグローバルの
-  `[overlay.effect]` に落ちる。OverlayCanvas は、`activeBundleID` を key として、`effectiveAppear()` /
-  `effectiveMatch()` / `effectiveUnmatch()` / `effectiveNarrow()` で読む。
+  `[overlay.effect]` に落ちる。読むのは `OverlayEffects.init(_:bundleID:)` で、grid は `bundleID` に nil を渡す。
 - **修飾キーの badge**（PR #92）: `[overlay].show-modifier-badge` は文字列 enum（`"off"` / `"glyph"` /
   `"action"`）で、bool ではない。引用符つきの bool の綴り（`"true"` / `"on"` / `"false"` など）は、decode も schema も
-  受け付け、`"glyph"` か `"off"` に読む。`"action"` は
-  `⌘ Copy` / `⇧ Right` / `⌥ Focus` / `⌘⇧ Chain` を描き、解決すると何が起きるかをユーザーが読めるようにする。`"glyph"` は
-  `⌃⌥⇧⌘` だけ。
-- **枠の neon**（PR #91）: `[overlay.border]`（`effect` / `glow` / `width` / `color-cycle-seconds`）。オーバーレイが出ている
-  間、`OverlayCanvas.startBorderCycle` が 30Hz の色相の tick を動かす。
+  受け付け、`"glyph"` か `"off"` に読む。`"action"` は、解決すると何が起きるかをユーザーが読めるように動詞を付ける: hint mode
+  では `⌘ Copy` / `⇧ Right` / `⌥ Focus` / `⇧⌘ Chain`、grid では `⌘ Move` / `⇧ Right` / `⇧⌘ Chain`。`"glyph"` は `⌃⌥⇧⌘`
+  だけ。同じ修飾キーが mode ごとに違うことをするので、動詞は mode が渡す（`HintAction.badgeVerb`、`GridClick.badgeVerb`）。
+- **枠の neon**（PR #91）: `[overlay.border]`（`effect` / `glow` / `width` / `color-cycle-seconds`）。`color-cycle-seconds`
+  が 0 のときと、macOS の「視差効果を減らす」が on のときは、色が回らない。
 - **sound**（PR #91）:
   [`Sources/PerchAdapterMacOS/SoundPlayer.swift`](Sources/PerchAdapterMacOS/SoundPlayer.swift) が
   `[overlay.sound].match / unmatch / activate` を鳴らす。macOS のシステムサウンドの名前か、`~/foo.mp3` の形の path を
@@ -305,23 +309,11 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   `.copyURL` は `kAXURLAttribute` を読む（NSURL か NSString — 両方を扱う）。`.revealInFinder` も同じものを読み、file-URL を `NSWorkspace.activateFileViewerSelecting` に通す。
   `.speakTitle` は、instance が長く持つ `speechSynth` に `AVSpeechUtterance` を積む。
   **`speechSynth` をローカル変数にしない** — synth が解放されると、発話が止まる。
-- **panel は、接続されているすべての NSScreen の和集合を覆う**。`NSScreen.main.frame` ではない。AX の位置は、主
-  ディスプレイの左上を原点とする CG のグローバル座標で届くので、副ディスプレイにあるウィンドウの pill は、canvas の中での
-  X が主画面の幅を超える — canvas が主画面だけを覆っていたら、その pill は右端の外に落ちる。ただし、macOS は 1 枚の
-  panel を 1 つの画面にしか描かないので、残りの画面の pill は見えない（[docs/capabilities.md](docs/capabilities.md) の
-  9 節）。
 - **AppKit の座標と CG の座標は、1 画面では同じ値になるので、取り違えても手元では気付かない。** 画面の範囲は
   `OverlayArea`（[Sources/PerchCore/OverlayArea.swift](Sources/PerchCore/OverlayArea.swift)）で渡す: panel には
   `appKitFrame`、AX の要素・grid のセル・クリックには `cgFrame` を使う。`NSScreen` から読むのは `OverlayCoords` だけで、
   変換には主画面の高さを渡す。`NSScreen.main` は focus のあるウィンドウの画面なので、その高さを渡さない。Y の反転を手で
   書かない（sill の `ScreenCoords` を使う）。
-- **blur の mask の座標系は、canvas の座標系では *ない* — そこへ渡すときは Y を明示的に反転する。** `OverlayCanvas` は
-  `isFlipped = true`（原点は左上）。下にある `NSVisualEffectView` は反転して **いない** ので、その `CALayer` の mask は
-  左下を原点とする上向きの Y を使う。canvas の反転した pill の矩形をそのまま mask の path に渡すと、すりガラスが黙って
-  canvas の下側に鏡写しになる — 上に描いたラベルのそれぞれについて、見えているウィンドウの下に、空の pill の形の矩形が
-  現れる。`layoutPills()` は、mask の path に足す前に `mask_y = canvasHeight − pill.rect.maxY` を計算する。
-  `NSVisualEffectView.isFlipped` を override できるようにならない限り（今はできない）、**この変換を落とさない**。mask の層に
-  今後入れるほかのもの（scroll 領域の枠、検索の見出しの帯、…）にも、同じ制約が当てはまる。
 - **Chromium / Electron の renderer の AX は、アプリが active になった時点で先に温める**
   （`AXUIElementSource.prewarm`）。Chrome の renderer は、AX の client が最初に問い合わせたときに、AX tree を非同期で
   作る — prewarm が無いと、Chrome に切り替えた後の *最初の* hotkey は、ブラウザの外枠だけを列挙する（ページのリンクや
@@ -358,7 +350,9 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   （[Sources/PerchAdapterMacOS/CurrentMode.swift](Sources/PerchAdapterMacOS/CurrentMode.swift)）で、1 つしか持たないので、mode は
   **互いに排他的** になる。hotkey、CLI の verb、chord `g`、Cmd+Shift の入り直しは、どれも `CurrentMode.enter` を通る: 出ている
   mode と同じ verb はそれを終わらせ、違う verb は切り替える。見分けるのは verb で、mode の class ではない（`--menu` と
-  `--windows` はどちらも `SearchMode`）。排他や切り替えの分岐を `Controller` に書かない。共有の `stop()` は、`close()` の **後に** tap を外す。この順を変えない: `DragMode` の
+  `--windows` はどちらも `SearchMode`）。排他や切り替えの分岐を `Controller` に書かない。mode から mode に
+  移るときは、前の mode が `makeWay()` で画面から下り、キーボードは次の mode の tap が付くまで持つ: 次の mode が対象を読むのに 1 秒かかることがあり、その間のキーは次の mode の
+  もの（`KeyTap.hold` / `take`）。共有の `stop()` は、`close()` の **後に** tap を外す。この順を変えない: `DragMode` の
   `close()` は mouse のボタンを放し、ボタンが押されている間はキーをアプリに届かせない。
 - **`KeyTap` の callback は専用の thread で動き、key を飲み込んですぐ返す。mode が答えるのは、callback が返った後の main
   thread。** callback の中で main を待たない: 約 1 秒答えないと macOS が tap を無効にし、待っていた key をアプリに渡す。
@@ -410,8 +404,8 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   **vision の結果を hint の walker に統合しようとしない** — 遅延の性質も dispatch の経路も違い、混ぜると pipeline が
   混乱する。
 - **grid mode（issue #66 / M4-α）** は、hint mode に見えない UI（Figma の canvas、Photoshop、web の `<canvas>`、独自描画の
-  view）のための、**AX を明示的に迂回する fallback**。自前の NSPanel を持ち（`SearchMode` と同じ
-  形）、画面の和集合をセルに分け、合成した `UIElement`（id は `"grid:<r>:<c>"`、役割は `"GridCell"`）を既存の
+  view）のための、**AX を明示的に迂回する fallback**。画面の和集合をセルに分け、合成した `UIElement`（id は
+  `"grid:<r>:<c>"`、役割は `"GridCell"`）を既存の
   `Labeler.assign(...)` に流すので、アルファベットは hint mode と一致する。**dispatch は `CGEvent` のマウスイベント** で、
   `AXUIElementSource.act(...)` では **ない** — セルには AX の対象が無い。カーソルは目に見えて **飛ぶ**。これは受け入れた
   トレードオフ（上の「Mouse synthesis carve-out」を見る）。action の対応: 裸 → 左クリック、Shift → 右クリック、Cmd → 移動
@@ -422,8 +416,8 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   `[grid].cols × [grid].rows`（既定 12×8）を使う。`overlay --rgrid`（再帰的）は、**掘り下げるどの段でも**
   `[grid].recursive-cols × .recursive-rows`（既定 **3×3**）を使う。1 段の密度が小さいので、毎回の選択が 1 文字のラベルで
   済む。`[grid].max-depth` は **1..10** に丸める（3×3 がピクセル単位の精度まで届く余地を持つように、PR #88 で 5 から上げた
-  — 4K で 3⁷≈2pt のセル、軸ごとに 3¹⁰≈59k のセル）。grid mode は `PillPlacement.elementCenter` で `OverlayCanvas` を共有する
-  （PR #87）ので、theme / shape / font / border / modifier-badge と `appear` / `narrow` の effect を受け継ぐ。`match` と
+  — 4K で 3⁷≈2pt のセル、軸ごとに 3¹⁰≈59k のセル）。grid mode は hint mode の `OverlayWindow` を使うので、
+  theme / shape / font / border / modifier-badge と `appear` / `narrow` の effect を受け継ぐ。`match` と
   `unmatch` の effect、`unmatch` の音、アプリごとの effect の上書きは、grid では働かない。
 - **grid での hold-to-peek**（PR #87）: `[overlay].peek-key`（既定 `"space"`）は、`overlay --grid` / `overlay --rgrid` でも
   働く。Space が以前持っていた「今の深さの中央をクリックする」役割は、`Return` / `KeypadEnter` だけに移したので、peek が
@@ -686,7 +680,9 @@ perch の API とアーキテクチャの決定に影響した外部の資料。
 
 - **[sill](https://github.com/akira-toriyama/sill)** — 共有の theming / CLI の土台。設計 →
   [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)。perch が使うもの: `Palette`（theme の
-  カタログ） / `PaletteKit`（spec → `NSColor` の resolver） / `Effects`（枠の cycle） / `CLIKit`（コマンドラインの文法） /
+  カタログ） / `PaletteKit`（spec → `NSColor` の resolver） / `ThemeKitUI`
+  （オーバーレイの窓 `OverlayShell`、pill の `ThemedPillCanvasView`、blur の `ThemedBackdropView`） / `Effects`（pill の動きと
+  粒子の式、枠の cycle） / `Motion`（動きの曲線） / `CLIKit`（コマンドラインの文法） /
   `ConfigSchema`（config.toml の読み込み・decode・検証・schema） / `LogKit`（logger の `log`） / `FileWatch`（設定の hot reload） / `DaemonKit`（daemon と
   その CLI をつなぐ link: lock、DNC の post、status ファイル） / `ScreenCoords`（CG の座標 ⇔ AppKit の座標） /
   `Glob`（`[exclude].apps` の照合）。

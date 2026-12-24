@@ -10,9 +10,14 @@ import ScreenCoords
 
 public enum OverlayCoords {
 
-    /// The union of all displays, for a panel. `NSScreen.main` alone would leave
-    /// no pixels for the pill of a window on another display. Read it each time
-    /// a panel is shown, because displays come and go.
+    /// Each display, for a panel of its own. Read it each time a panel is
+    /// shown, because displays come and go.
+    static func displays() -> [OverlayArea] {
+        NSScreen.screens.map { OverlayArea(appKitFrame: $0.frame, primaryHeight: primaryHeight()) }
+    }
+
+    /// The union of all displays: what `--grid` divides, and the panel of the
+    /// search mode.
     static func area() -> OverlayArea {
         OverlayArea(appKitFrame: unionFrame(), primaryHeight: primaryHeight())
     }

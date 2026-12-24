@@ -21,6 +21,9 @@ final class FakeTap: KeyEventSource {
         self.handlers = handlers
         return works
     }
+    func hold() {
+        journal.lines.append("hold")
+    }
     func uninstall() {
         journal.lines.append("uninstall")
     }
@@ -47,7 +50,6 @@ final class FakeMode: ModeSession {
     let tap: ModeKeyTap<Letters>
     let onEnd: (any ModeSession) -> Void
     let journal: Journal
-    var isResolved = false
     init(
         _ journal: Journal, _ source: FakeTap,
         cancelKey: String = "esc", peekKey: String = "", badge: Bool = false,

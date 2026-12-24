@@ -13,10 +13,6 @@ public protocol ModeSession: AnyObject {
     /// last effect, or because the tap could not be installed. `stop()` does
     /// not call it.
     var onEnd: (any ModeSession) -> Void { get }
-    /// The mode has done its work and only plays its last effect. Its verb
-    /// enters it again then, instead of ending it.
-    var isResolved: Bool { get }
-
     /// Show what the mode shows. Runs before the tap is installed.
     func open()
     /// Do what a key asked for. A mode whose work is done calls `end()`.
@@ -30,7 +26,6 @@ public protocol ModeSession: AnyObject {
 }
 
 extension ModeSession {
-    public var isResolved: Bool { false }
     public func open() {}
     public func peek(_ hidden: Bool) {}
     public func close() {}
@@ -52,10 +47,25 @@ extension ModeSession {
     /// End the mode from outside. Does nothing when it has already ended.
     public func stop() {
         guard tap.isInstalled else { return }
-        close()
+        if !hasMadeWay { leave() }
         tap.uninstall()
+    }
+
+    /// End the mode, but keep the keyboard until `stop()`, because another mode
+    /// comes next. To read its targets can take a second, and what the user
+    /// types meanwhile is for that mode.
+    func makeWay() {
+        guard tap.isInstalled, !hasMadeWay else { return }
+        leave()
+        tap.hold()
+    }
+
+    private func leave() {
+        close()
         log.line("\(name): mode exited")
     }
+
+    var hasMadeWay: Bool { tap.isHolding }
 
     func end() {
         guard tap.isInstalled else { return }

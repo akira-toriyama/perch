@@ -485,7 +485,7 @@ public struct PerchConfig: Sendable, Equatable {
     /// What the user should know about a config that is valid: a setting that
     /// does something other than what it says.
     public var notes: [String] {
-        // `GhostDriver.spawn` draws the particle kinds as a fade.
+        // `OverlayScene.narrow` draws the particle kinds as a fade.
         guard effect.narrow == .fireworks || effect.narrow == .confetti else { return [] }
         return ["overlay.effect.narrow: \"\(effect.narrow.rawValue)\" is drawn as "
                 + "\"fade\", because a burst for each pill that leaves would put "

@@ -12,6 +12,8 @@ public final class ModeKeyTap<Vocabulary: KeyVocabulary> {
     private let onModifiers: ((CGEventFlags) -> Void)?
     private let source: any KeyEventSource
     private(set) var isInstalled = false
+    /// The mode is over and keeps the keyboard for the next one.
+    private(set) var isHolding = false
 
     /// `cancelKey` and `peekKey` are key names from the config. `onModifiers`
     /// follows the held modifiers.
@@ -63,9 +65,15 @@ public final class ModeKeyTap<Vocabulary: KeyVocabulary> {
         return isInstalled
     }
 
+    func hold() {
+        source.hold()
+        isHolding = true
+    }
+
     func uninstall() {
         source.uninstall()
         isInstalled = false
+        isHolding = false
     }
 
     /// An unknown name falls back to Esc: a typo in the config must not leave

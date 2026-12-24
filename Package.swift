@@ -41,8 +41,8 @@ let package = Package(
         // sill, the family's shared library. PerchCore takes only its modules
         // without AppKit: `Palette` (themes), `ConfigSchema` (config.toml: one
         // `Spec` decodes it, checks it and emits its JSON Schema), `LogKit`,
-        // `Glob`, `ScreenCoords`. The adapter adds `PaletteKit` and `Effects`,
-        // the executable `CLIKit`, `FileWatch` and `DaemonKit`.
+        // `Glob`, `ScreenCoords`. The adapter adds `PaletteKit`, `ThemeKitUI`,
+        // `Effects` and `Motion`, the executable `CLIKit`, `FileWatch` and `DaemonKit`.
         // `.upToNextMinor` because a sill minor can still break, so no jump
         // happens by itself. sill also decides the version of swift-toml-edit,
         // whose types reach perch only through `ConfigSchema`.
@@ -76,27 +76,17 @@ let package = Package(
             dependencies: [
                 "PerchCore",
                 .product(name: "Palette", package: "sill"),
-                // Effects: sill's shared dynamic-theming atom. The overlay's
-                // animated neon border resolves through Effects' `EffectSpec`
-                // catalog + the pure `resolveBorder` (perch stays the
-                // redraw-clock owner + NSColor materializer + glow compositor
-                // — sill's app-side border contract), replacing perch's own
-                // hand-rolled hue-rotation table. The pure half is
-                // Sendable/no-AppKit; the @MainActor drawing half is consumed
-                // ONLY here in the AppKit adapter, so PerchCore stays
-                // AppKit-free.
+                // ThemeKitUI: the overlay's panel (`OverlayShell`), its pills
+                // (`ThemedPillCanvasView`) and the blur behind them
+                // (`ThemedBackdropView`).
+                .product(name: "ThemeKitUI", package: "sill"),
+                // Effects: where a pill or a particle is at a point in time,
+                // and the catalog of animated borders.
                 .product(name: "Effects", package: "sill"),
-                // PaletteKit: sill's @MainActor theme RESOLVER (ROADMAP #5).
-                // `HintPainter.resolvePalette` now hands the chosen `ThemeSpec`
-                // to `PaletteKit.resolve`, which materialises every role
-                // (foreground / error / the system-primary sentinel →
-                // controlAccentColor) as an `NSColor`, replacing perch's
-                // hand-rolled `color(hex:)` math. perch keeps ONLY the two
-                // overlays sill doesn't model — the translucent pill surface
-                // and the per-app accent override. Also supplies the shared
-                // sRGB `NSColor(hex:)` used by the particle/search canvases.
-                // AppKit-side, so consumed ONLY here in the adapter; PerchCore
-                // stays pure (depends on `Palette` alone).
+                // Motion: the easing curves that `Effects` is given.
+                .product(name: "Motion", package: "sill"),
+                // PaletteKit: a `ThemeSpec` as `NSColor`s and fonts. AppKit,
+                // so only the adapter has it; PerchCore stays on `Palette`.
                 .product(name: "PaletteKit", package: "sill"),
                 // ScreenCoords: the frames that `OverlayCoords` reads from
                 // `NSScreen`, in the CG coordinates of the AX elements.
@@ -171,9 +161,8 @@ let package = Package(
                 // catalog (`borderEffectFor`) after the 1.10 convergence.
                 "PerchCore",
                 .product(name: "Effects", package: "sill"),
-                // PaletteResolveMappingTests pins the sill-PaletteKit colour
-                // convergence (ROADMAP #5): `resolvePalette` reads sill's
-                // resolved roles + sentinel and layers perch's accent override.
+                // PaletteResolveMappingTests: `ResolvedPalette.overlay` takes
+                // sill's colours and puts perch's `accent` over them.
                 .product(name: "PaletteKit", package: "sill"),
             ]),
     ]

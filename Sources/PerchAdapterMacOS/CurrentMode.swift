@@ -9,17 +9,24 @@ public final class CurrentMode<Verb: Equatable> {
 
     public init() {}
 
-    /// `make` runs after the last mode has ended, so it reads a screen without
-    /// that mode's overlay. It gives the mode the `onEnd` it receives, and
-    /// returns nil when there is nothing to enter. True when a mode started.
+    /// `make` runs after the last mode has left the screen, so it reads one
+    /// without that mode's overlay. The last mode lets go of the keyboard only
+    /// when the next one has it: a key typed in between would reach the app.
+    /// `make` gives the mode the `onEnd` it receives, and returns nil when
+    /// there is nothing to enter. True when a mode started.
     @discardableResult
     public func enter(
         _ verb: Verb,
         _ make: (_ onEnd: @escaping (any ModeSession) -> Void) -> (any ModeSession)?
     ) -> Bool {
-        let isUp = current.map { $0.verb == verb && !$0.session.isResolved } ?? false
-        end()
-        guard !isUp, let session = make({ [weak self] in self?.ended($0) })
+        // A mode that has made way is over, and only waits for this call.
+        let isUp = current.map { $0.verb == verb && !$0.session.hasMadeWay } ?? false
+        let last = current?.session
+        current = nil
+        defer { last?.stop() }
+        guard !isUp else { return false }
+        last?.makeWay()
+        guard let session = make({ [weak self] in self?.ended($0) })
         else { return false }
         current = (verb, session)
         return session.start()

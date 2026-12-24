@@ -151,6 +151,7 @@ final class Controller {
                 config: config,
                 maxDepth: maxDepth,
                 initialFrame: frame,
+                overlay: overlay,
                 sound: sound,
                 onReenter: { [weak self] in self?.run(command) },
                 onEnd: onEnd)

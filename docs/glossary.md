@@ -45,7 +45,7 @@ flowchart TB
     HOTKEY["HotkeyMonitor (Carbon RegisterEventHotKey)"]
     KEYTAP["ModeKeyTap / KeyTap (CGEventTap)"]
     SESSION["ModeSession (HintMode)"]
-    OVERLAY["OverlayWindow / OverlayCanvas / HintPainter"]
+    OVERLAY["OverlayWindow / OverlayScene / OverlayView"]
     PRESS["AXUIElementPerformAction (kAXPressAction)"]
   end
   subgraph TEST["PerchAdapterTest — synthetic"]
@@ -213,30 +213,43 @@ performs what `HintKeys` decides and draws through `OverlayWindow`.
 - Code: [`Sources/PerchAdapterMacOS/HintMode.swift`](../Sources/PerchAdapterMacOS/HintMode.swift)
 - **Don't call it:** overlay session, label mode
 
-### OverlayWindow / OverlayCanvas / HintPainter
-The **only UI surface** that draws hints. A two-layer canvas: an `NSPanel`
-(`[.borderless, .nonactivatingPanel]`) with an `NSVisualEffectView`
-(`.hudWindow`, `.behindWindow`) below and `HintPainter` on top.
+### OverlayWindow
+The surface that shows the pills of hint mode and the grid: one click-through
+panel (sill's `OverlayShell`) for each display. A mode tells it what to show; it
+knows no key.
 - Location: [`Sources/PerchAdapterMacOS/OverlayWindow.swift`](../Sources/PerchAdapterMacOS/OverlayWindow.swift)
 - **Don't call it:** hint hud, overlay panel
 
+### OverlayScene
+What the overlay shows, as a function of the time: the pills, the pills that
+leave, and the particles. It has no clock and knows no window.
+- Location: [`Sources/PerchAdapterMacOS/OverlayScene.swift`](../Sources/PerchAdapterMacOS/OverlayScene.swift)
+- Numbers of the motion: [`Sources/PerchAdapterMacOS/OverlayEffects.swift`](../Sources/PerchAdapterMacOS/OverlayEffects.swift)
+- **Don't call it:** overlay state, overlay model
+
+### OverlayView
+The SwiftUI view that draws one display's part of an [[OverlayScene]]: the blur,
+the pills, the pills that leave, the particles. Its clock (`EffectClock`) stops
+when the last effect ends.
+- Location: [`Sources/PerchAdapterMacOS/OverlayView.swift`](../Sources/PerchAdapterMacOS/OverlayView.swift)
+- **Don't call it:** canvas, painter
+
 ### OverlayArea
-The rectangle that an overlay covers, which is the union of every display. It
+The rectangle that a panel covers: one display, or the union of all of them. It
 holds the rectangle in AppKit coordinates (`appKitFrame`, for the panel) and in
 CG coordinates (`cgFrame`, for AX elements, grid cells and clicks).
 - Location: [`Sources/PerchCore/OverlayArea.swift`](../Sources/PerchCore/OverlayArea.swift)
 - **Don't call it:** screen rect, union frame (that is `appKitFrame` alone)
 
 ### pill
-The **small rounded card** representing one [[label]]. The 10pt corner radius
-is drawn with `NSBezierPath(roundedRect:xRadius:yRadius:)` (layer-level
-`cornerRadius` breaks on HiDPI). Border / glow differ between idle and matched.
+The **small rounded card** representing one [[label]]. sill's
+`ThemedPillCanvasView` draws all of them in one `Canvas`, with the sizes that
+`OverlayLook` gives it. Border / glow differ between idle and matched.
 - **Don't call it:** chip, badge, hint card
 
 ### scale-in animation
 The 150ms `0.85 → 1.0` ease-out-cubic scale-up animation when hint mode
-starts. The blur mask is re-laid-out at 1/60s to stay in lockstep with the
-painter.
+starts. The blur grows with the pills.
 - Config: `[overlay].anim-enabled`
 - **Don't call it:** zoom-in, intro animation
 
@@ -266,7 +279,7 @@ font all match).
 The [[pill]]'s body-geometry preset — pill / square / circle / underline /
 tag. A knob orthogonal to the theme palette (colour).
 - Config: `[overlay].pill-shape`
-- Resolution: `HintPainter.shapeFor(cfg:hint:rect:)`
+- Resolution: `OverlayLook` ([`Sources/PerchAdapterMacOS/OverlayLook.swift`](../Sources/PerchAdapterMacOS/OverlayLook.swift))
 - **Don't call it:** pill geometry, hint shape
 
 ### appear effect
@@ -274,16 +287,15 @@ The animation when the overlay appears (off / pop / cascade / fade-in /
 drop-in / bloom / random). `pop` is the 150ms scale-in (the old
 [[scale-in animation]]). cascade adds a per-pill time offset for a wave feel.
 - Config: `[overlay.effect].appear`
-- Driven by: `OverlayCanvas.currentAppearState`
+- Driven by: `OverlayScene.pills(at:)`
 - **Don't call it:** intro animation, entry animation
 
 ### match effect
 The animation played on the winning pill when a hint resolves. off / fade /
 explode / drop / rise / slide-left / slide-right / vibrate / fireworks /
-confetti / random. Fires in parallel with AXPress, so the click is never
-delayed.
+confetti / random. It starts after the action, so the click is never delayed.
 - Config: `[overlay.effect].match`
-- Driven by: `OverlayCanvas.animateMatch`
+- Driven by: `OverlayWindow.playMatch`
 - **Don't call it:** resolve animation, click effect
 
 ### unmatch effect
@@ -291,14 +303,14 @@ The animation layered on top of [[miss flash]] (shake / vibrate / fade / drop /
 …). Shares the red-flash window while the motion amplifies the "wrong!"
 feedback.
 - Config: `[overlay.effect].unmatch`
-- Driven by: `OverlayCanvas.animateUnmatch`
+- Driven by: `OverlayWindow.playMiss`
 - **Don't call it:** miss animation, error effect
 
 ### narrow effect
-The "ghost" animation run for each pill that disappears as the typed prefix
+The animation of each pill that leaves as the typed prefix
 narrows the set. fireworks / confetti auto-degrade to fade for load reasons.
 - Config: `[overlay.effect].narrow`
-- Driven by: `GhostDriver` ([`Sources/PerchAdapterMacOS/GhostDriver.swift`](../Sources/PerchAdapterMacOS/GhostDriver.swift))
+- Driven by: `OverlayScene.leavingPills(at:)`
 - **Don't call it:** filter animation, exit effect
 
 ### effect intensity
@@ -317,32 +329,19 @@ The effect that cycles the neon border colour around each [[pill]] over time.
 Since sill 1.10 it shares the **same** `Effects` as facet (`borderEffectFor` →
 `resolveBorder`; the home-grown hue-rotation table is gone).
 neon/cyber/vapor/kawaii blend each preset's palette; rainbow rotates the full
-hue circle. The 30Hz tick only drives redraw (phase math lives in sill = pure).
+hue circle. perch gives the phase at 30 Hz; the colour at a phase is sill's.
 - Config: `[overlay.border]` (effect / glow / width / color-cycle-seconds)
-- Driven by: `OverlayCanvas.startBorderCycle` (perch owns the redraw clock)
+- Driven by: `OverlayView`
 - **Don't call it:** rainbow border, hue rotation
 
 ### modifier badge
-The auxiliary UI that draws a ⌃⌥⇧⌘ glyph (+ optionally the action verb "Copy" /
-"Right" / "Focus" / "Chain") in each pill's top-right corner while a modifier
-is held during hint mode.
+The ⌃⌥⇧⌘ glyphs, with or without a verb, in each pill's top-right corner while a
+modifier is held. The verb is what the mode does then: "Copy" / "Right" /
+"Focus" / "Chain" in hint mode, "Move" / "Right" / "Chain" in the grid.
 - Config: `[overlay].show-modifier-badge` (off / glyph / action)
-- Driven by: `HintPainter.drawModifierBadge` + `ModeKeyTap`'s `onModifiers`
+- Text: [`Sources/PerchCore/ModifierBadge.swift`](../Sources/PerchCore/ModifierBadge.swift)
+- Driven by: `ModeKeyTap`'s `onModifiers` → `OverlayWindow.setModifierFlags`
 - **Don't call it:** modifier glyph, action label
-
-### ParticleDriver
-The standalone `@MainActor` class in charge of the fireworks / confetti
-effects. Takes a list of emitter points and advances each particle's
-(x, y, vx, vy, alpha) at 60Hz.
-- Location: [`Sources/PerchAdapterMacOS/ParticleDriver.swift`](../Sources/PerchAdapterMacOS/ParticleDriver.swift)
-- **Don't call it:** particle system, fireworks renderer
-
-### GhostDriver
-The standalone class in charge of the narrow effect's ghost pills. Manages
-multiple spawns concurrently; each ghost drops off the list when its duration
-elapses.
-- Location: [`Sources/PerchAdapterMacOS/GhostDriver.swift`](../Sources/PerchAdapterMacOS/GhostDriver.swift)
-- **Don't call it:** ghost manager, exit driver
 
 ### SoundPlayer
 In charge of the match / unmatch / activate audio feedback. Accepts both macOS
@@ -362,10 +361,9 @@ directory. Its transitions log as `config-watch: …`.
 - **Don't call it:** ConfigWatcher, auto-reloader, file monitor
 
 ### PillPlacement
-The enum switching `OverlayCanvas`'s pill anchor position —
-`.elementTopLeft` (hint-mode default) / `.elementCenter` (grid mode). The seam
-that lets different modes reuse the same canvas.
-- Location: [`Sources/PerchAdapterMacOS/OverlayCanvas.swift`](../Sources/PerchAdapterMacOS/OverlayCanvas.swift)
+Where a pill goes on its element: `.elementTopLeft` (hint mode) or
+`.elementCenter` (the grid).
+- Location: [`Sources/PerchAdapterMacOS/OverlayLook.swift`](../Sources/PerchAdapterMacOS/OverlayLook.swift)
 - **Don't call it:** pill anchor, label placement
 
 ### custom palette
@@ -650,7 +648,7 @@ A `[behavior."<bundle-id>"]` section **overrides, per bundle id, `[behavior]`'s
 `[overlay.effect]`** (`match-effect`, …). Unset keys fall back to
 the global values, so adding a section never erases the other keys (an
 extension of the typo-tolerance policy). `AXUIElementSource.enumerate`,
-`HintMode` and `OverlayCanvas` resolve against the frontmost bundle via
+`HintMode` and `OverlayEffects` resolve against the frontmost bundle via
 `BehaviorConfig.effectiveX(for:)`.
 - **Don't call it:** per-bundle config, app-specific settings
 
@@ -695,7 +693,7 @@ screens / frontmost / log file** in one go, as sill's `CLIKit.DoctorReport`
 - One canonical name per concept. If several names are in circulation, pick
   the winner in this file and list the losers on the `Don't call it:` line.
 - Canonical names are written **in English**, keeping the exact spelling of
-  code identifiers (`UIElementSource`, `HotkeyMonitor`, `OverlayCanvas`).
+  code identifiers (`UIElementSource`, `HotkeyMonitor`, `OverlayWindow`).
 - Keep a definition to **1–2 sentences**. Link behaviour details to the config
   section or the source file instead of re-explaining them here.
 - A term overlapping an existing word (`hint` vs `label` vs `UIElement`, …)

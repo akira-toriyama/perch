@@ -8,6 +8,7 @@ import PerchCore
 /// What the tap does with the keys, on the thread that it runs on. No tap is
 /// installed here, and no event is posted.
 @MainActor
+@Suite(.serialized)
 struct KeyTapTests {
 
     /// The time that the tap reads.
@@ -107,6 +108,38 @@ struct KeyTapTests {
         }
         await answers()
         #expect(journal.lines == ["in callback: false"])
+    }
+
+    /// Cmd+Shift: from the label on, the keys are for the mode that comes next.
+    @Test func whatIsTypedBetweenTwoModesReachesNeitherTheAppNorTheLastMode() async throws {
+        let tap = make()
+        tap.hold()
+        #expect(try type(key(2), key(2, up: true), key(3), into: tap) == [false, false, false])
+        await answers()
+        #expect(journal.lines.isEmpty)
+
+        // No mode came, so the app gets them after all.
+        tap.uninstall()
+        await answers()
+        await answers()
+        #expect(journal.lines == ["send 2", "send 2 up", "send 3"])
+    }
+
+    /// The next mode answers them before what was typed since it came up.
+    @Test func theNextModeAnswersWhatWasTypedBeforeIt() async throws {
+        let last = make(), next = make()
+        KeyTap.current = next
+        defer { KeyTap.current = nil }
+        last.hold()
+        #expect(try type(key(2), key(2, up: true), key(3), into: last) == [false, false, false])
+        #expect(try type(key(4), into: next) == [false])
+        last.uninstall()
+        await answers()
+        await answers()
+        #expect(journal.lines == ["answer 2", "send 2 up", "answer 3", "answer 4"])
+        // The app never had the press of 3, and gets its release at once.
+        #expect(try type(key(3, up: true), into: next) == [true])
+        #expect(last.isDone)
     }
 
     /// The tap is still there when the app gets a key from it.

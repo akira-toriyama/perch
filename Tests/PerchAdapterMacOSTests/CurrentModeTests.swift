@@ -26,12 +26,13 @@ struct CurrentModeTests {
         return made
     }
 
-    /// The last mode is gone before the screen is read for the next one.
+    /// The last mode is off the screen before it is read for the next one, and
+    /// keeps the keyboard until the next one has it.
     @Test func anotherVerbTakesThePlaceOfTheModeThatIsUp() {
         use("menu")
         #expect(journal.lines == ["read", "open", "install"])
         use("windows")
-        #expect(journal.lines == ["close", "uninstall", "read", "open", "install"])
+        #expect(journal.lines == ["close", "hold", "read", "open", "install", "uninstall"])
     }
 
     @Test func theVerbOfTheModeThatIsUpEndsIt() {
@@ -41,15 +42,15 @@ struct CurrentModeTests {
         #expect(use("vision") != nil)
     }
 
-    /// Cmd+Shift enters the mode again while its match effect still plays.
-    @Test func theVerbOfAResolvedModeEntersItAgain() throws {
+    /// After a label with Cmd+Shift, the mode waits for its own verb.
+    @Test func theVerbOfAModeThatHasMadeWayEntersItAgain() throws {
         let (mode, _) = try #require(use("activate"))
-        mode.isResolved = true
+        mode.makeWay()
+        #expect(journal.lines.suffix(2) == ["close", "hold"])
         #expect(use("activate") != nil)
-        #expect(journal.lines == ["close", "uninstall", "read", "open", "install"])
+        #expect(journal.lines == ["read", "open", "install", "uninstall"])
     }
 
-    /// A Cmd+Shift click in the grid ends the grid first, then enters it.
     @Test func aModeThatEndedByItselfIsNoLongerUp() throws {
         let (_, tap) = try #require(use("grid"))
         let leave = KeyPress(code: 0xff, typed: "x", bare: "x")
@@ -65,8 +66,8 @@ struct CurrentModeTests {
         use("grid")
         journal.lines = []
         #expect(!current.enter("regional") { _ in nil })
-        #expect(journal.lines == ["close", "uninstall"])
+        #expect(journal.lines == ["close", "hold", "uninstall"])
         current.end()
-        #expect(journal.lines == ["close", "uninstall"])
+        #expect(journal.lines == ["close", "hold", "uninstall"])
     }
 }

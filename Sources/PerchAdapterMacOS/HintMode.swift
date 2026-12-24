@@ -12,10 +12,6 @@ public final class HintMode: ModeSession {
     public let onEnd: (any ModeSession) -> Void
     public let tap: ModeKeyTap<HintKeys>
 
-    /// The action was handed over. The mode holds the keys until the match
-    /// effect ends.
-    public private(set) var isResolved = false
-
     private let hints: [Hint]
     private let bundleID: String?
     private let chordTimeout: Duration
@@ -23,7 +19,7 @@ public final class HintMode: ModeSession {
     private let sound: SoundPlayer?
     private let onResolve: (Hint, HintAction) -> Void
     private var chordWait: Task<Void, Never>?
-    /// The match effect plays, and the overlay hides itself after it.
+    /// The match effect comes last, and the overlay hides itself after it.
     private var isFading = false
 
     /// `bundleID` is the app that the hints were read from, for its overrides.
@@ -54,7 +50,9 @@ public final class HintMode: ModeSession {
     }
 
     public func open() {
-        overlay.show(hints: hints, bundleID: bundleID)
+        overlay.show(
+            hints, placement: .elementTopLeft, bundleID: bundleID,
+            badgeVerb: { HintAction(flags: $0).badgeVerb })
     }
 
     public func close() {
@@ -71,13 +69,13 @@ public final class HintMode: ModeSession {
         let keys = tap.vocabulary
         switch action {
         case .narrow:
-            overlay.present(hints: keys.surviving, typed: keys.typed)
+            overlay.present(keys.surviving, typed: keys.typed)
         case .miss:
             sound?.playUnmatch()
-            overlay.playMiss(typed: keys.typed) { [weak self] in self?.end() }
+            overlay.playMiss { [weak self] in self?.end() }
         case .awaitLeader(let hint):
             // Only the picked pill stays, with its whole label lit.
-            overlay.present(hints: [hint], typed: hint.keys)
+            overlay.present([hint], typed: hint.keys)
             log.line("overlay: chord wait → \(hint.keys)")
             startChordWait()
         case .awaitChord:
@@ -87,20 +85,19 @@ public final class HintMode: ModeSession {
         }
     }
 
-    /// The action runs before the match effect, so the effect never delays
-    /// the click.
+    /// The mode is over before the action runs: a press that opens an alert can
+    /// take a second, and what the user types meanwhile is for the alert. The
+    /// match effect comes after the action, so it never delays the click.
     private func resolve(_ hint: Hint, _ action: HintAction) {
         log.line("overlay: \(hint.keys) → \(action.rawValue)")
         sound?.playMatch()
-        isResolved = true
-        guard overlay.playsMatch else {
-            end()
-            onResolve(hint, action)
-            return
-        }
-        isFading = true
+        isFading = overlay.playsMatch
+        let shown = overlay.activation
+        // Cmd+Shift enters the mode again.
+        if action == .pressContinuous { makeWay() } else { end() }
         onResolve(hint, action)
-        overlay.playMatch(winning: hint) { [weak self] in self?.end() }
+        // The chord `g` has put the grid on the overlay by now.
+        if isFading, overlay.activation == shown { overlay.playMatch(hint) }
     }
 
     private func startChordWait() {

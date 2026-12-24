@@ -14,6 +14,9 @@ of the maintainer, recorded on the row itself (what was decided, when, and why).
   surface into its acceptance list. It ports the behavior into tests before it
   deletes the old implementation, and checks the rows again on the VM gate.
 
+§1 names the code that draws each surface on `main`. The rows from §2 on describe
+the baseline.
+
 Terms follow [glossary.md](glossary.md). Two lists stay where they are
 generated or enforced, and this page does not copy them: the verbs are in
 `perch --help`, and every config key with its default and range is in
@@ -21,24 +24,25 @@ generated or enforced, and this page does not copy them: the verbs are in
 
 ## 1. Surfaces and what renders them
 
-The "Rendered by" column is the migration's work list. sill allows AppKit in
-three places only: the IME edit core, the non-activating window shell and
-selectable rich text.
+The "Target" column is the migration's work list; a row with "done" is on sill.
+sill allows AppKit in three places only: the IME edit core, the non-activating
+window shell and selectable rich text.
 
 | Surface | Verbs | Rendered by | Target |
 |---|---|---|---|
-| hint pills | `--activate`, `--regional`, `--vision` | `OverlayWindow`: an `NSPanel` over the union of all screens → `OverlayCanvas` (`NSView`) → `NSVisualEffectView` masked to the pills + `HintPainter` (`NSView`, `draw(_:)`) | sill `OverlayShell` + SwiftUI |
-| grid cells | `--grid`, `--rgrid`, chord `g` | `GridMode`: its own `NSPanel` → the same `OverlayCanvas`, placement `.elementCenter` | the same view as the hint pills |
+| hint pills | `--activate`, `--regional`, `--vision` | `OverlayWindow`: a sill `OverlayShell` for each display → `OverlayView` (SwiftUI): sill's `ThemedPillCanvasView` over one `ThemedBackdropView` cut to the pills | done |
+| grid cells | `--grid`, `--rgrid`, chord `g` | the same `OverlayWindow`, placement `.elementCenter` | done |
 | query strip and matches | `--search`, `--menu`, `--windows`, `--emoji` | `SearchMode`: its own `NSPanel` → `SearchCanvas` (`NSView`, `draw(_:)`) | sill `OverlayShell` + SwiftUI |
-| particles | effect kinds `fireworks`, `confetti` | `ParticleDriver` → drawn by `HintPainter` | sill `ParticleBurstView` / `resolveParticles` |
-| ghosts | `[overlay.effect].narrow` | `GhostDriver` → drawn by `HintPainter` | SwiftUI, from sill's effect functions |
+| particles | effect kinds `fireworks`, `confetti` | `OverlayScene.particles`, by sill's `resolveParticles` → a `Canvas` in `OverlayView` | done |
+| ghosts | `[overlay.effect].narrow` | `OverlayScene.leavingPills`, by sill's `resolveExit` → a second `ThemedPillCanvasView` | done |
 | none (keys only) | `--nudge`, `--drag`, `--scroll` | — | stays |
 
-The three panels are configured alike: `.borderless` + `.nonactivatingPanel`,
+The panels of `OverlayWindow` and `SearchMode` are configured alike:
+`.borderless` + `.nonactivatingPanel`,
 level `.statusBar`, clear, no shadow, click-through, on every Space, beside
 full-screen apps, out of the window cycle. perch never activates and never takes
-key, so the focused app keeps its caret. The union of the screens is measured
-again each time a panel is shown.
+key, so the focused app keeps its caret. The displays are read again each time
+a panel is shown, and `OverlayWindow` also follows them while it is up.
 
 ## 2. Hint mode, and the modes that share its overlay
 
@@ -51,7 +55,7 @@ again each time a panel is shown.
 | `auto-click-on-unique` resolves when one candidate is left | global and per app |
 | A resolved pill acts while its match effect plays, so the effect never delays the click | |
 | Bare = press, Shift = right-click menu, Cmd = copy the title, Alt = focus only, Cmd+Shift = press and enter the same mode again | the modifier counts on the resolving key; Alt failed in the baseline, §9 |
-| A held modifier shows a badge on every pill: glyphs, or glyphs and a verb (`⌘ Copy`, `⇧ Right`, `⌥ Focus`, `⌘⇧ Chain`) | `show-modifier-badge` |
+| A held modifier shows a badge on every pill: glyphs, or glyphs and a verb (`⌘ Copy`, `⇧ Right`, `⌥ Focus`, `⇧⌘ Chain`) | `show-modifier-badge` |
 | Holding `peek-key` (`space`) hides the panel until the key is released; the keys stay captured | not with Cmd, Alt or Shift held |
 | A letter that matches no label, or a key that is not a letter, flashes the pills red for 200 ms and cancels | the key is swallowed |
 | `[hotkey].cancel` (`esc`) cancels with any modifier held | |
@@ -59,11 +63,11 @@ again each time a panel is shown.
 | Chord: with `[chord].leader` set, a bare resolve waits with only the winning pill shown. Leader, then `c` copy title · `o` reveal in Finder · `u` copy URL · `s` speak · `m` Cmd-click · `h` Shift-click · `d` double-click · `t` triple-click · `g` grid inside the element | the timeout, or any other key, presses; that key reaches the app; `esc` drops the press |
 | `--regional` labels large containers at least `[regional].min-width` × `min-height`, pressable or not | same pills, keys and effects |
 | `--vision` labels every text region that Apple Vision reads on the primary display and clicks its centre | needs Screen Recording; without it, no pill. Shift right-clicks, Alt moves the pointer only, Cmd copies nothing |
-| Hints work on a secondary display | the panel covers the union of all screens |
+| Hints work on a secondary display | §9 has what failed there in the baseline |
 
 ## 3. The pill
 
-`HintPainter` draws one pill in every mode of §1's first two rows.
+Every mode of §1's first two rows draws the same pill.
 
 | Part | Look |
 |---|---|
@@ -188,25 +192,29 @@ run. The rows about two displays were run with a second, virtual display of
 | search modes, Shift or Alt + a digit | The digit arrives as `!` or `¡` and goes into the query. Cmd and Cmd+Shift pick the match. `KeyPress.bare` fixes it. |
 | scroll, Ctrl+`d` / `u` / `f` | The mode ends without scrolling. † Ctrl+`b` too. `KeyPress.bare` and `ScrollKeys` fix it. |
 | hint, Cmd+Shift with a `match` effect | The effect's end hides the overlay that was just entered again. perch still counts the mode as up, so the next `--activate` only cancels. `OverlayWindow` fixes it: an effect hides only the activation it belongs to. |
+| hint, a key that matches no label | The pills do not turn red: none did in the 3 pictures taken during a miss that was stretched to a second (2026-12-24). `OverlayScene.miss` fixes it. |
+| hint, Cmd+Shift, then a key while the elements are read again | The app gets the key: 3 of 3 reached Calculator (2026-12-23, with a stall of 1.2 s built in). `KeyTap.hold` fixes it: the mode that ends keeps the keys for the one that follows. |
 | chord wait, then `overlay --cancel` | The wait survives the cancel. The first key of the next activation presses the element of the cancelled one. † The wait ends when `timeout-ms` runs out; in an activation that is up then, the timeout presses that element too. `HintMode` fixes it: the wait ends with its activation. |
 | `--theme NAME`, then a grid or search verb | The overlay keeps the theme of the config file, with all six verbs. `LiveConfig` fixes it: every mode is given the config with the override. |
 | `--theme NAME` and a verb in one command | The theme arrives, and the verb often does not, so no mode opens (2 of 2 tries). The CLI posts two notifications and exits at once. Two commands work. `ControlRequest` fixes it: one notification carries both. |
 | drag, released with Alt, Shift or Cmd held | The app sees the release, but `CGEventSource.buttonState` of the combined session says that the button is down, until the next click. `KeyTap` fixes it: the mode answers a key after the callback of the tap has returned. |
 | any mode, keys typed while perch's main thread is busy for more than about a second | The app gets them: Backspace and Esc cleared Calculator's display in 9 of 9 tries, three each in hint, grid and search mode (2026-12-23, with a stall of 3 s built in). `KeyTap` fixes it: its callback runs on a thread of its own. |
 | hint, a label whose press opens a modal alert | The press blocks perch for 1.5 s, and the first key typed into the alert is lost (3 of 3 tries, 2026-12-23). `KeyTap` fixes it: once the mode has ended, a key waits only behind one that the app has not got yet. |
+| † hint, a label whose press opens a modal alert, with a `match` effect | perch keeps the keyboard until the press returns and the effect ends, so what the user types into the alert is lost. `HintMode` fixes it: it ends before the action. |
 | the click of `--grid` and `--nudge` | The app gets no click: 0 of 10 and 0 of 3 reached Calculator (2026-12-23). `KeyTap` fixes it, as it does for drag. |
 | `[exclude].apps` with `*` | The pattern excludes nothing, although `config.toml` documents `*` and `?`. An exact bundle id works. `BehaviorConfig.excludes` fixes it: it matches with the glob of sill. |
 | `--menu`, a shortcut with Shift or Control | The two are swapped: Log Out shows `⌃⌘Q`, and Lock Screen `⇧⌘Q`. `MenuItemText.Modifiers` fixes it: it has the bits of `AXMenuItemModifiers`. |
 | `--grid`, then `--regional` | Both are up at once, and only a cancel ends the grid. `--nudge` and `--drag` stay up in the same way. `ModeSession` fixes it: perch holds one mode. |
 | `--vision` twice | The second one reads the screen again and does not cancel. `--vision`, then `--activate`, only cancels. `CurrentMode` fixes it: `--vision` is a mode with its own verb. |
 | `--menu`, then `--windows` | The menu list closes and the window list does not open. The same holds for `--search` with `--emoji`, and for `--grid` with `--rgrid`. † And for any two of the four search verbs. `CurrentMode` fixes it: it compares the verbs, not the class of the mode. |
+| grid, a held modifier with `show-modifier-badge = "action"` | The badge names what hint mode does: `⌘ Copy`, where the grid moves the pointer. `GridClick.badgeVerb` fixes it. |
 | grid, Cmd+Shift + the label | The cell is clicked and the mode ends without entering again. `ModeSession` fixes it: the mode has ended before it is entered again. |
 | `--rgrid`, from the second level on | `a` is on a cell at the edge of the level, not on its middle one. † The grid of chord `g` too. `Labeler.assign` fixes it: it takes the area that is labelled, not its size alone. |
 | two displays, the grid | With the second display above, below, or at the left and taller, a label moves the pointer to a place off its cell, 1024 pt off with the display above. † A second display whose top edge is level with the primary one is not affected if it is no taller. `OverlayArea` fixes it: the cells are cut from the frame in CG coordinates. |
 | two displays, hints with the focused window on the second one | The top of that display gets no hint, in a strip as high as the difference between the two displays' heights: 20 of Calculator's 25 buttons are labelled. `OverlayCoords` fixes it: it converts with the height of the primary display. |
 | two displays, `--vision` with the focused window on the second one | The pills are spread by the ratio of the two displays' widths, because the primary display is captured at the size of the other one. `OverlayCoords.primaryScreen` fixes it, and `VisionCoords` needs no pixel size. |
-| two displays, every overlay | macOS draws the one panel on one display only, the one that holds the larger part of it. The pills of a window on the other display are not seen. With the second display above, macOS also puts the panel 768 pt too high, and with it at the left the panel of the grid 1280 pt too far left, so the pills are off by that. The clicks are not. |
-| `pill-shape = "underline"` with the blur on | The frost still has the shape of a pill. † Under `square` and `circle` too. |
+| two displays, every overlay | macOS draws the one panel on one display only, the one that holds the larger part of it. The pills of a window on the other display are not seen. With the second display above, macOS also puts the panel 768 pt too high, and with it at the left the panel of the grid 1280 pt too far left, so the pills are off by that. The clicks are not. `OverlayWindow` has a panel for each display; `SearchMode` still has one for all of them. |
+| `pill-shape = "underline"` with the blur on | The frost still has the shape of a pill. † Under `square` and `circle` too. `OverlayLook.outline` fixes it for the shapes with a body. An underlined label keeps that frost, because it would lie on the app with nothing behind it. |
 | † `random` for `appear` and for the border | One kind is picked when the config loads and kept until the next load. With `appear-effect = "random"` for one app, every frame picks another kind. `PerchConfig.rolledForActivation` fixes both: it picks once per activation. |
 
 ## 10. Distribution paths
@@ -220,8 +228,8 @@ Both must start and pass the VM gate after the migration.
 | `./package.sh --dev` | `Perch-dev.app` (`com.perch.perch.dev`) | what `./run.sh` builds; its Accessibility grant is separate |
 
 Neither path copies a SwiftPM resource bundle, and perch links no target that
-has one. A sill part that needs one at run time would work in `.build` and fail
-in both.
+has one: sill's `ThemeKit` and the SwiftDraw below it have none. A sill part
+that needs one at run time would work in `.build` and fail in both.
 
 ## 11. How a surface is accepted
 
@@ -237,5 +245,6 @@ in both.
   the VM, CoreGraphics' private `CGVirtualDisplay` class adds the second one, and
   `CGConfigureDisplayOrigin` places it.
 - The VM gate of the surface is added in the same pull request. capsule's `perch`
-  profile covers hint mode's activation, config and hot reload; it types no key
-  and compares no pixel.
+  profile covers hint mode's activation, config and hot reload. Its `perch-keys`
+  profile types the keys of hint mode, the grid and search mode, and checks after
+  each one where the pills are, their colour and what the app did.

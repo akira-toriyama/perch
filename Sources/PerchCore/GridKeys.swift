@@ -9,7 +9,7 @@ public enum GridClick: Sendable, Equatable {
     /// Click, then enter the grid again.
     case leftClickContinuous
 
-    init(flags: CGEventFlags) {
+    public init(flags: CGEventFlags) {
         if flags.isSuperset(of: [.maskCommand, .maskShift]) {
             self = .leftClickContinuous
         } else if flags.contains(.maskCommand) {
