@@ -583,6 +583,9 @@ Perch.app / Perch-dev.app に署名するので、TCC は許可を変わらな�
 - **docs は英語だけで書き、コードを先にする** — fleet の
   [doc-consistency policy](https://github.com/akira-toriyama/.github/blob/main/docs/doc-consistency-policy.md) に従う（翻訳を
   保存しない — 日本語の読み手は、英語の docs を必要なときに訳す。事実はコードと CLI にあり、docs はそれを指す）。
+- **release と formula**: 手順の正本は、hub の
+  [docs/app-release.md](https://github.com/akira-toriyama/.github/blob/main/docs/app-release.md)。perch の formula は
+  [packaging/homebrew/perch.rb](packaging/homebrew/perch.rb) で直す。tap の `Formula/perch.rb` はその写し。
 - ソースを編集した後は、turn を終える前に **`swift build` が通らなければならない**。
 
 ## 参考資料
