@@ -51,6 +51,8 @@ struct OverlayScene {
     private var pills: [Placed] = []
     private var appearedAt = 0.0
     private var leaving: [Leaving] = []
+    /// How many pills the other displays draw, in a `part(on:)`.
+    private var drawnElsewhere = 0
     private var ending: Ending?
     private var burst: ParticleBurst?
     /// The text in the corner of every pill, nil for none.
@@ -83,8 +85,7 @@ struct OverlayScene {
         let gone = pills.filter { !staying.contains($0.keys) }
         place(hints, typed: typed)
 
-        let duration = scaled(Self.narrowDuration)
-        leaving.removeAll { now >= $0.start + duration }
+        dropTheGone(now: now)
         for i in leaving.indices { leaving[i].pills.removeAll { staying.contains($0.keys) } }
         var effect = effects.narrow.rolled()
         // Hundreds of pills leave at once, too many for a burst from each.
@@ -101,9 +102,16 @@ struct OverlayScene {
             effect: effect, start: now))
     }
 
+    /// Nothing draws them any more, and `frameInterval` would still count them.
+    private mutating func dropTheGone(now: Double) {
+        let duration = scaled(Self.narrowDuration)
+        leaving.removeAll { now >= $0.start + duration }
+    }
+
     /// The keys match no label: turn every pill red.
     mutating func miss(now: Double) {
         guard let motion = effects.miss else { return }
+        dropTheGone(now: now)
         ending = .miss(motion, start: now)
         for i in pills.indices {
             pills[i].pill.state = .miss
@@ -118,6 +126,7 @@ struct OverlayScene {
     /// Play the effect of the pill that was picked.
     mutating func match(_ hint: Hint, now: Double) {
         let effect = effects.match.rolled()
+        dropTheGone(now: now)
         ending = .match(keys: hint.keys, effect, start: now)
         throwParticles(
             effect, from: pills.filter { $0.keys == hint.keys },
@@ -193,10 +202,11 @@ struct OverlayScene {
     /// Seconds from one frame of an effect to the next. With hundreds of pills a
     /// frame takes longer than 1/60 s to draw. The main thread would draw one after
     /// the other until the effect is over, and a key would wait for all of them.
-    var frameInterval: Double {
-        let moving = pills.count + leaving.reduce(0) { $0 + $1.pills.count }
-        return moving > 100 ? 1.0 / 30 : 1.0 / 60
-    }
+    /// It draws every display, so the pills of all of them count.
+    var frameInterval: Double { drawn + drawnElsewhere > 100 ? 1.0 / 30 : 1.0 / 60 }
+
+    /// Every pill is drawn in each frame, also one that does not move.
+    private var drawn: Int { pills.count + leaving.reduce(0) { $0 + $1.pills.count } }
 
     /// The pills that can be typed.
     func pills(at now: Double) -> [Pill] {
@@ -266,6 +276,7 @@ struct OverlayScene {
         }
         part.pills = visible(pills)
         for i in part.leaving.indices { part.leaving[i].pills = visible(leaving[i].pills) }
+        part.drawnElsewhere = drawn - part.drawn
         part.burst = burst.map { burst in
             ParticleBurst(
                 particles: burst.particles.compactMap { particle in

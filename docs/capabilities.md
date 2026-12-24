@@ -123,8 +123,9 @@ overrides each channel for one app.
 | `random` | all | one of the kinds above, never `off`; `appear` picks once per activation, the others each time they play | |
 
 Moving kinds use an ease-out cubic curve. They are drawn 60 times a second, or 30
-times when more than 100 pills move at once. A ghost keeps its place and its label
-while it leaves, and is drawn above the pills; particles are above the ghosts.
+times while more than 100 pills are up, on all displays together. A ghost keeps
+its place and its label while it leaves, and is drawn above the pills; particles
+are above the ghosts.
 
 ## 5. Search, menu, windows, emoji
 
