@@ -231,7 +231,7 @@ one.
 | the click of `--grid` and `--nudge` | The app gets no click: 0 of 10 and 0 of 3 reached Calculator (2026-12-23). `KeyTap` fixes it, as it does for drag. |
 | `[exclude].apps` with `*` | The pattern excludes nothing, although `config.toml` documents `*` and `?`. An exact bundle id works. `BehaviorConfig.excludes` fixes it: it matches with the glob of sill. |
 | `--menu`, a shortcut with Shift or Control | The two are swapped: Log Out shows `⌃⌘Q`, and Lock Screen `⇧⌘Q`. `MenuItemText.Modifiers` fixes it: it has the bits of `AXMenuItemModifiers`. |
-| `--menu`, a shortcut with fn | The key is missing: Enter Full Screen shows `F` and Fill `⌃F`, where the menu has `🌐F` and `⌃🌐F`. `MenuItemText.Modifiers.function` fixes it. |
+| `--menu`, a shortcut with the `fn` key | The key is missing: Enter Full Screen shows `F` and Fill `⌃F`, where the menu has `🌐F` and `⌃🌐F`. `MenuItemText.Modifiers.function` fixes it. |
 | search modes, used many times | Some of the closed panels stay in memory: 25 after 640 activations on a calm host, 185 after 400 on a loaded one, with 206 MB in use (2026-12-27). `SearchWindow` fixes it: the daemon keeps two, which take turns. |
 | `--grid`, then `--regional` | Both are up at once, and only a cancel ends the grid. `--nudge` and `--drag` stay up in the same way. `ModeSession` fixes it: perch holds one mode. |
 | `--vision` twice | The second one reads the screen again and does not cancel. `--vision`, then `--activate`, only cancels. `CurrentMode` fixes it: `--vision` is a mode with its own verb. |
