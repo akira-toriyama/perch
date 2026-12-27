@@ -10,7 +10,8 @@ struct OverlayViewTests {
     /// Also when the last one hides in the same turn of the run loop, as one mode
     /// that makes way for the next does.
     @Test func eachActivationHasLayersOfItsOwn() async throws {
-        let config = decoded("[overlay]\nblur-enabled = false")
+        // No effects: sill gives pills that start to move a new layer by itself.
+        let config = decoded("[overlay]\nblur-enabled = false\nanim-enabled = false")
         let onScreen = Hint(keys: "a", element: UIElement(
             id: "1", role: "Button", label: "", frame: CGRect(x: 20, y: 20, width: 10, height: 10)))
         func view(_ activation: Int) -> OverlayView {

@@ -87,6 +87,12 @@ struct OverlayLookTests {
         #expect(picture.alpha(above: 2.5) == 0)
     }
 
+    @Test func theGlowOfTheNeonBorderEndsWithinNinePoints() {
+        let picture = Picture("[overlay.border]\neffect = \"neon\"\nwidth = 1.5")
+        #expect(picture.alpha(above: 3) > 0.05, "\(picture.alpha(above: 3))")
+        #expect(picture.alpha(above: 9) < 0.01, "\(picture.alpha(above: 9))")
+    }
+
     /// In the font of this theme it would start left of the pill.
     @Test func theBadgeStaysInsideThePill() throws {
         let theme = "theme = \"dracula\""
