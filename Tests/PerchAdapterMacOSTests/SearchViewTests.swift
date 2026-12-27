@@ -53,7 +53,8 @@ struct SearchViewTests {
         }
         /// The fill of the query: the background at 0.3 + 0.4.
         var query: CGRect { box(0..<300) { $0.b > 0.9 && abs($0.a - 0.7) < 0.02 } }
-        func text(_ rows: Range<CGFloat>) -> CGRect { box(rows) { $0.g > 0.4 } }
+        /// Without the border of the pills, which is white over the accent.
+        func text(_ rows: Range<CGFloat>) -> CGRect { box(rows) { $0.g > 0.4 && $0.r < 0.7 } }
         /// Without the shortcuts, which are at 65%.
         func fullText(_ rows: Range<CGFloat>) -> CGRect { box(rows) { $0.g > 0.95 && $0.r < 0.5 } }
     }
