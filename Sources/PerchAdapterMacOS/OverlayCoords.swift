@@ -16,16 +16,18 @@ public enum OverlayCoords {
         NSScreen.screens.map { OverlayArea(appKitFrame: $0.frame, primaryHeight: primaryHeight()) }
     }
 
-    /// The union of all displays: what `--grid` divides, and the panel of the
-    /// search mode.
+    /// The union of all displays: what `--grid` divides.
     static func area() -> OverlayArea {
         OverlayArea(appKitFrame: unionFrame(), primaryHeight: primaryHeight())
     }
 
-    /// The CG frame of the display that has the focused window.
-    public static func focusedDisplayFrame() -> CGRect? {
-        NSScreen.main.map { cgRect(fromAppKit: $0.frame, primaryHeight: primaryHeight()) }
+    /// The display that has the focused window.
+    static func focusedDisplay() -> OverlayArea? {
+        NSScreen.main.map { OverlayArea(appKitFrame: $0.frame, primaryHeight: primaryHeight()) }
     }
+
+    /// Its CG frame.
+    public static func focusedDisplayFrame() -> CGRect? { focusedDisplay()?.cgFrame }
 
     /// The same without the menu bar and a Dock that is not hidden.
     static func focusedVisibleFrame() -> CGRect? {
