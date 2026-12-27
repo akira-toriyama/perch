@@ -449,8 +449,10 @@ characters like "v2" / "API 3" survive).
 - **Don't call it:** filter mode, search feature (OK as the generic term)
 
 ### SearchWindow
-The one window of the search modes, on the display with the focused window. It
-shows a `SearchView`: the query strip, and a numbered pill for each match.
+The window of the search modes, on the display with the focused window: two
+panels that take turns, because macOS fades a closed one out before it shows it
+again. It shows a `SearchView`: the query strip, and a numbered pill for each
+match.
 - Location: [`Sources/PerchAdapterMacOS/SearchMode.swift`](../Sources/PerchAdapterMacOS/SearchMode.swift)
 - **Don't call it:** search panel, search canvas
 

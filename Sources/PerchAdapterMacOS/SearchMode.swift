@@ -20,23 +20,25 @@ public enum SearchRenderMode: Sendable {
     case verticalList
 }
 
-/// The window of the search modes. The daemon keeps one, like `OverlayWindow`:
-/// with a new one for each activation, 62 of 400 closed panels stayed in memory,
-/// at half a megabyte each (macOS 26.5).
+/// The window of the search modes: two panels that take turns, kept for the life
+/// of the daemon. macOS fades a closed panel out and shows it again only after
+/// that, so with one panel the screen was empty for 0.3 s from one search mode to
+/// the next. With a new one each time, 62 of 200 stayed in memory (macOS 26.5).
 @MainActor
 public final class SearchWindow {
-    private let shell = OverlayShell<SearchView?>(rootView: nil)
+    private var shells = [OverlayShell<SearchView?>(rootView: nil), OverlayShell(rootView: nil)]
 
     public init() {}
 
     func show(_ view: SearchView) {
-        shell.rootView = view
-        if !shell.isVisible { shell.show(at: view.display.appKitFrame) }
+        shells[0].rootView = view
+        if !shells[0].isVisible { shells[0].show(at: view.display.appKitFrame) }
     }
 
     func hide() {
-        shell.hide()
-        shell.rootView = nil
+        shells[0].hide()
+        shells[0].rootView = nil
+        shells.swapAt(0, 1)
     }
 }
 

@@ -232,7 +232,7 @@ one.
 | `[exclude].apps` with `*` | The pattern excludes nothing, although `config.toml` documents `*` and `?`. An exact bundle id works. `BehaviorConfig.excludes` fixes it: it matches with the glob of sill. |
 | `--menu`, a shortcut with Shift or Control | The two are swapped: Log Out shows `⌃⌘Q`, and Lock Screen `⇧⌘Q`. `MenuItemText.Modifiers` fixes it: it has the bits of `AXMenuItemModifiers`. |
 | `--menu`, a shortcut with fn | The key is missing: Enter Full Screen shows `F` and Fill `⌃F`, where the menu has `🌐F` and `⌃🌐F`. `MenuItemText.Modifiers.function` fixes it. |
-| search modes, used many times | Some of the closed panels stay in memory: 25 after 640 activations on a calm host, 185 after 400 on a loaded one, with 206 MB in use (2026-12-27). `SearchWindow` fixes it: the daemon keeps one. |
+| search modes, used many times | Some of the closed panels stay in memory: 25 after 640 activations on a calm host, 185 after 400 on a loaded one, with 206 MB in use (2026-12-27). `SearchWindow` fixes it: the daemon keeps two, which take turns. |
 | `--grid`, then `--regional` | Both are up at once, and only a cancel ends the grid. `--nudge` and `--drag` stay up in the same way. `ModeSession` fixes it: perch holds one mode. |
 | `--vision` twice | The second one reads the screen again and does not cancel. `--vision`, then `--activate`, only cancels. `CurrentMode` fixes it: `--vision` is a mode with its own verb. |
 | `--menu`, then `--windows` | The menu list closes and the window list does not open. The same holds for `--search` with `--emoji`, and for `--grid` with `--rgrid`. † And for any two of the four search verbs. `CurrentMode` fixes it: it compares the verbs, not the class of the mode. |

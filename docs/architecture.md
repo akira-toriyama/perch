@@ -356,7 +356,7 @@ it is shown, and again when one comes, goes or moves while it is up.
 `OverlayScene.part(on:)` gives each panel the pills that reach into its
 display, so a pill across the edge of two displays is on both.
 
-`SearchWindow` has one panel, on the display with the focused window.
+`SearchWindow` shows one panel, on the display with the focused window.
 Every element that `--search` finds is on that display, and the lists of
 the other search modes belong where the user looks.
 
