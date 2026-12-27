@@ -222,7 +222,9 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   反転は要らない。`.underline` の下では `pill` の形に切る: 塗りの無いラベルが、アプリの上に裸で載ると読めない。
 - **pill のスタイルの基準**: 描くのは sill の `ThemedPillCanvasView`（数百の pill を 1 枚の `Canvas` に描く）。perch の値は
   [`OverlayLook`](Sources/PerchAdapterMacOS/OverlayLook.swift) が渡す `PillStyle` にあり、角の半径は 10pt。待機中の枠
-  （1pt、accent α=0.55）と、一致した pill の枠と光彩（2pt、blur 7pt）は sill の `PillLook` が持つ。設定で変わるもの:
+  （1pt、accent α=0.55）と、一致した pill の枠の太さ（2pt）は sill の `PillLook` が持つ。`PillStyle` の既定値は sill の
+  見た目で、perch の見た目ではない。perch の値は [docs/capabilities.md](docs/capabilities.md) の 3 節の表で、
+  `OverlayLookTests` が画素で確かめる。設定で変わるもの:
   - **font**: `[overlay].font-size`（8..32 に丸める、既定 15）を、解決された spec が選ぶ family（mono / rounded /
     system。sill の `.menu` は、pill の上では system で描く）で使う。sill の pill は、描く font で幅も測るので、custom palette
     の font は大きさにも効く。

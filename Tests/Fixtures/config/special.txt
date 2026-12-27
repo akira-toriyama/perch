@@ -1,5 +1,5 @@
 overlay.themes.dracula (config.toml:4:1): a built-in theme has this name, so no `theme` could select the palette; give it another name
-overlay.theme (config.toml:7:1): expected string
+overlay.theme (config.toml:7:1): expected string, so the default is used
 overlay.border.color-cycle-ms (config.toml:14:1): unknown key 'color-cycle-ms'
 overlay.effect.narrow: "confetti" is drawn as "fade", because a burst for each pill that leaves would put hundreds of particles on the screen at once
 

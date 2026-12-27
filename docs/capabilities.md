@@ -68,10 +68,10 @@ a panel is shown, and `OverlayWindow` also follows them while it is up.
 ## 3. The pill
 
 Every mode of §1's first two rows draws the same pill. Checked on 2026-12-24 in a
-macOS 26.5 VM: the pictures of `fc06c5e` and of the sill pills side by side, for
-the five shapes, `font-size` 8 and 32, the themes `system`, `rainbow` and
-`dracula`, an `accent`, four neon borders, the blur off, and the right edge of
-the screen.
+macOS 26.5 VM with a 2x display: the pictures of `fc06c5e` and of the sill pills
+side by side, for the five shapes, `font-size` 8 and 32, the themes `system`,
+`rainbow` and `dracula`, an `accent`, four neon borders, the blur off, and the
+right edge of the screen.
 
 | Part | Look |
 |---|---|
@@ -86,15 +86,18 @@ the screen.
 | Neon border | `[overlay.border]`: replaces the idle border, cycles its colours in `color-cycle-seconds`, optional glow, 0.5–30 pt wide |
 | Theme | the sill catalog, perch's own dark `system`, or `[overlay.themes.<name>]`; `accent` overrides any of them |
 
-sill 13 draws these parts otherwise, and `PillStyle` has no setting for them:
+sill draws the parts with the values that `OverlayLook` gives it, because its
+own defaults have another look. `OverlayLookTests` reads them back from the
+pixels. Three differences from `fc06c5e` are left. Everywhere else in those
+pictures, no pixel was more than 21 of 255 levels off, apart from the defects of
+the baseline in §9 (the frost of three shapes, and the pills that did not turn
+red on a miss):
 
-| Part | sill 13 |
+| Part | Now |
 |---|---|
-| Glow of a matched pill | twice as wide and fainter. It has the 7 pt of the baseline as SwiftUI's radius, and with 3.5 pt the two look the same |
-| Matched and miss border, badge | the full colour, where the baseline has 95% |
-| `underline` | the bar of an idle pill is in the full accent, where the baseline has 55% |
-| Badge | 11 pt in the font of the theme, where the baseline has 10 pt in the system font |
-| Neon border | the stroke is centred up to 0.75 pt inside the outline, where the baseline centres it on the outline; the glow is wider |
+| Label | up to one pixel further left. sill starts the label at its margin, where the baseline centred it in the width, which is rounded up to the whole point |
+| Corners of a `tag` | sill rounds them with another curve, which shows in single pixels at the corners |
+| Right and bottom borders at 1x | in some pills the idle border fills one row of pixels, where the baseline spread it over two. At 2x they are the same |
 
 ## 4. Effects
 

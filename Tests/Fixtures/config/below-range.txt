@@ -1,20 +1,20 @@
-overlay.font-size (config.toml:3:13): must be ≥ 8 (got 1)
-overlay.themes.mine.pill-bg-alpha (config.toml:6:17): must be ≥ 0 (got -0.5)
-overlay.effect.duration-scale (config.toml:9:18): must be ≥ 0.1 (got 0.01)
-overlay.border.width (config.toml:12:9): must be ≥ 0.5 (got 0)
-overlay.border.color-cycle-seconds (config.toml:13:23): must be ≥ 0 (got -1)
-overlay.sound.volume (config.toml:16:10): must be ≥ 0 (got -1)
-behavior.min-size (config.toml:19:12): must be ≥ 0 (got -4)
-behavior.com.google.Chrome.min-size (config.toml:22:12): must be ≥ 0 (got -50)
-regional.min-width (config.toml:25:13): must be ≥ 0 (got -1)
-regional.min-height (config.toml:26:14): must be ≥ 0 (got -1)
-grid.cols (config.toml:29:8): must be ≥ 2 (got 1)
-grid.rows (config.toml:30:8): must be ≥ 2 (got 0)
-grid.recursive-cols (config.toml:31:18): must be ≥ 2 (got 1)
-grid.recursive-rows (config.toml:32:18): must be ≥ 2 (got -3)
-grid.max-depth (config.toml:33:13): must be ≥ 1 (got 0)
-grid.nest-min-size (config.toml:34:17): must be ≥ 1 (got 0)
-chord.timeout-ms (config.toml:37:14): must be ≥ 0 (got -1)
+overlay.font-size (config.toml:3:13): must be ≥ 8 (got 1), so 8 is used
+overlay.themes.mine.pill-bg-alpha (config.toml:6:17): must be ≥ 0 (got -0.5), so 0 is used
+overlay.effect.duration-scale (config.toml:9:18): must be ≥ 0.1 (got 0.01), so 0.1 is used
+overlay.border.width (config.toml:12:9): must be ≥ 0.5 (got 0), so 0.5 is used
+overlay.border.color-cycle-seconds (config.toml:13:23): must be ≥ 0 (got -1), so 0 is used
+overlay.sound.volume (config.toml:16:10): must be ≥ 0 (got -1), so 0 is used
+behavior.min-size (config.toml:19:12): must be ≥ 0 (got -4), so 0 is used
+behavior.com.google.Chrome.min-size (config.toml:22:12): must be ≥ 0 (got -50), so 0 is used
+regional.min-width (config.toml:25:13): must be ≥ 0 (got -1), so 0 is used
+regional.min-height (config.toml:26:14): must be ≥ 0 (got -1), so 0 is used
+grid.cols (config.toml:29:8): must be ≥ 2 (got 1), so 2 is used
+grid.rows (config.toml:30:8): must be ≥ 2 (got 0), so 2 is used
+grid.recursive-cols (config.toml:31:18): must be ≥ 2 (got 1), so 2 is used
+grid.recursive-rows (config.toml:32:18): must be ≥ 2 (got -3), so 2 is used
+grid.max-depth (config.toml:33:13): must be ≥ 1 (got 0), so 1 is used
+grid.nest-min-size (config.toml:34:17): must be ≥ 1 (got 0), so 1 is used
+chord.timeout-ms (config.toml:37:14): must be ≥ 0 (got -1), so 0 is used
 
 hotkey.active = shift+space
 hotkey.cancel = esc
