@@ -29,17 +29,9 @@ public struct UIElement: Sendable, Hashable {
     /// On-screen frame in screen coordinates (top-left origin).
     public let frame: CGRect
 
-    /// AX-bound keyboard shortcut (issue #58), pre-formatted with
-    /// the macOS modifier glyphs in the canonical order
-    /// (`⌃⌥⇧⌘<key>`). `nil` when the element has no associated
-    /// shortcut OR the adapter didn't populate it.
-    ///
-    /// Today `AXUIElementSource.enumerateMenu()` is the only call
-    /// site that reads `kAXMenuItemCmdChar` / `kAXMenuItemCmdModifiers`
-    /// to fill this in — toolbar / window / emoji / hint walkers
-    /// leave it `nil`. The renderer (SearchCanvas) hides the
-    /// annotation when this is nil, so a `nil` here costs nothing
-    /// at draw time.
+    /// The keyboard shortcut of a menu item, as `MenuItemText.shortcut` writes
+    /// it. nil for an item without one, and for every element that does not come
+    /// from `enumerateMenu()`.
     public let shortcut: String?
 
     public init(

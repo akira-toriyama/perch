@@ -14,6 +14,9 @@ public enum MenuItemText {
         public static let option = Modifiers(rawValue: 1 << 1)
         public static let control = Modifiers(rawValue: 1 << 2)
         public static let noCommand = Modifiers(rawValue: 1 << 3)
+        /// fn (🌐). HIServices has no name for this bit: AX sets it for an item
+        /// with `NSEvent.ModifierFlags.function` (measured on macOS 26.5).
+        public static let function = Modifiers(rawValue: 1 << 4)
     }
 
     /// The path of the node `title` below `parent`: `"File > Save As…"`. A node
@@ -24,7 +27,7 @@ public enum MenuItemText {
         return parent.isEmpty ? title : "\(parent) > \(title)"
     }
 
-    /// The shortcut in the order in which macOS writes it: `⌃⌥⇧⌘`, then the key.
+    /// The shortcut in the order in which a menu writes it: `⌃⌥⇧⌘🌐`, then the key.
     /// `char` is `AXMenuItemCmdChar`.
     public static func shortcut(char: String, modifiers: Modifiers) -> String {
         var glyphs = ""
@@ -32,6 +35,8 @@ public enum MenuItemText {
         if modifiers.contains(.option) { glyphs += "⌥" }
         if modifiers.contains(.shift) { glyphs += "⇧" }
         if !modifiers.contains(.noCommand) { glyphs += "⌘" }
+        // U+FE0E draws the globe in the colour of the text, not as an emoji.
+        if modifiers.contains(.function) { glyphs += "🌐\u{FE0E}" }
         return glyphs + char.uppercased()
     }
 }
