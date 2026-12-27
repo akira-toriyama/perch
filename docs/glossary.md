@@ -448,6 +448,12 @@ on entry** and filters in memory per keystroke (never re-enumerates). Digit
 characters like "v2" / "API 3" survive).
 - **Don't call it:** filter mode, search feature (OK as the generic term)
 
+### SearchWindow
+The one window of the search modes, on the display with the focused window. It
+shows a `SearchView`: the query strip, and a numbered pill for each match.
+- Location: [`Sources/PerchAdapterMacOS/SearchMode.swift`](../Sources/PerchAdapterMacOS/SearchMode.swift)
+- **Don't call it:** search panel, search canvas
+
 ### menu mode
 Issue #52. The [[SearchMode]] variant that **fuzzy-searches the frontmost app's
 whole menu bar**. `AXUIElementSource.enumerateMenu()` walks `kAXMenuBarAttribute`
@@ -481,14 +487,12 @@ genuine multi-click; the cursor does jump).
 
 ### AX shortcut annotation
 Issue #58. Draws each `overlay --menu` pill's **AX-bound keyboard shortcut**
-(`⌘Q` / `⇧⌘N` etc., macOS-standard glyph order `⌃⌥⇧⌘<key>`) in a dimmed
+(`⌘Q` / `⇧⌘N` etc., glyph order of the macOS menus, `⌃⌥⇧⌘🌐<key>`) in a dimmed
 colour at the pill's right edge. `AXUIElementSource` reads `AXMenuItemCmdChar`
 and `AXMenuItemCmdModifiers`, `MenuItemText.shortcut` writes them out (⌘ is
 included unless the `noCommand` bit is set), and `UIElement.shortcut` holds the
-result. `SearchCanvas.pillTextParts(...)` falls back to an empty
-gutter both for opt-out (`[overlay].shortcut-badge = false`) and for
-shortcut-less items (most of them) — row width is unified to the rows that
-have shortcuts, so the Spotlight-style alignment never breaks.
+result. `SearchView` ends the shortcuts of all rows at one edge; with
+`[overlay].shortcut-badge = false` it leaves the column out.
 `AXMenuItemCmdVirtualKey` / `AXMenuItemCmdGlyph` (function keys / Tab /
 arrows) are follow-up work.
 - **Don't call it:** menu hint, shortcut hint (OK as the generic term)
@@ -598,7 +602,7 @@ The enum choosing `SearchMode`'s **match-drawing strategy**.
 `.pillsOverElements` is the classic `overlay --search` behaviour laying
 numbered pills over each match's AX frame; `.verticalList` draws a centred
 vertical list right under the query strip (required for `overlay --menu`,
-whose frames are `.zero`). `SearchCanvas` branches its drawing on this value.
+whose frames are `.zero`). `SearchView` branches on this value.
 - **Don't call it:** result layout, result mode
 
 ### SearchFilter

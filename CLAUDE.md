@@ -201,8 +201,10 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   正しいウィンドウに届く。「キーの扱いをきちんとするため」に `NSWindow` へ変えない — press の dispatch が壊れる。
 - **panel は画面ごとに 1 枚**。macOS は 1 枚の panel を 1 つの画面にしか描かないので、全画面の和集合を覆う 1 枚では、残りの
   画面の pill が見えない。`OverlayWindow` は、出すたびと、画面が増減・移動したときに panel を並べ直し、
-  `OverlayScene.part(on:)` が画面ごとの pill を切り出す。2 つの画面の境をまたぐ pill は両方に描く。`SearchMode` の panel は
-  和集合に 1 枚なので、1 つの画面にしか見えない（[docs/capabilities.md](docs/capabilities.md) の 9 節）。
+  `OverlayScene.part(on:)` が画面ごとの pill を切り出す。2 つの画面の境をまたぐ pill は両方に描く。search mode の
+  `SearchWindow` だけは、focus のあるウィンドウの画面に 1 枚: `--search` の一致は、すべてその画面にある。
+- **窓は daemon に 1 組だけ作り、mode の起動のたびに作らない。** 閉じた panel の一部を AppKit が手放さず、使うほどメモリに
+  残る（[docs/capabilities.md](docs/capabilities.md) の 9 節）。
 - **描くものは値で、時計を持たない。** `OverlayScene`
   （[Sources/PerchAdapterMacOS/OverlayScene.swift](Sources/PerchAdapterMacOS/OverlayScene.swift)）は、時刻から pill・去る
   pill・粒子を返す純関数で、窓を知らない。座標は hint と同じ CG のまま持つ。`OverlayView`（SwiftUI）がその時刻の絵を描き、
@@ -214,7 +216,7 @@ perch の要点は、**hint mode が最前面のアプリの focus のあるウ�
   （`.elementTopLeft` か `.elementCenter`）と、badge の動詞だけ — hint の pill は要素の左上に、grid の pill はセルの
   中央に固定する。同じ theme / pill-shape / effect / border の面が要る新しい mode は、自前の窓を作らずに
   `OverlayWindow.show` を呼ぶ。`SearchMode` は例外 — 検索語の帯と数字を前置したラベルという配置が、要素ごとの pill の
-  モデルに合わないので、自前の `SearchCanvas` を持ち、共有の層からは theme の palette / font / sound だけを借りる。
+  モデルに合わないので、自前の `SearchWindow` と `SearchView` を持ち、共有の層からは theme の palette / font / sound だけを借りる。
 - **動きの式は sill の `Effects` が持ち、perch は数だけを持つ。** 時間・距離・曲線・粒子の数は
   [`OverlayEffects.swift`](Sources/PerchAdapterMacOS/OverlayEffects.swift) にある。新しい種類の effect は、perch に式を
   書かずに sill に足す。

@@ -32,12 +32,12 @@ window shell and selectable rich text.
 |---|---|---|---|
 | hint pills | `--activate`, `--regional`, `--vision` | `OverlayWindow`: a sill `OverlayShell` for each display → `OverlayView` (SwiftUI): sill's `ThemedPillCanvasView` over one `ThemedBackdropView` cut to the pills | done |
 | grid cells | `--grid`, `--rgrid`, chord `g` | the same `OverlayWindow`, placement `.elementCenter` | done |
-| query strip and matches | `--search`, `--menu`, `--windows`, `--emoji` | `SearchMode`: its own `NSPanel` → `SearchCanvas` (`NSView`, `draw(_:)`) | sill `OverlayShell` + SwiftUI |
+| query strip and matches | `--search`, `--menu`, `--windows`, `--emoji` | `SearchWindow`: a sill `OverlayShell` on the display with the focused window → `SearchView` (SwiftUI) | done |
 | particles | effect kinds `fireworks`, `confetti` | `OverlayScene.particles`, by sill's `resolveParticles` → a `Canvas` in `OverlayView` | done |
 | ghosts | `[overlay.effect].narrow` | `OverlayScene.leavingPills`, by sill's `resolveExit` → a second `ThemedPillCanvasView` | done |
 | none (keys only) | `--nudge`, `--drag`, `--scroll` | — | stays |
 
-The panels of `OverlayWindow` and `SearchMode` are configured alike:
+The panels of `OverlayWindow` and `SearchWindow` are configured alike:
 `.borderless` + `.nonactivatingPanel`,
 level `.statusBar`, clear, no shadow, click-through, on every Space, beside
 full-screen apps, out of the window cycle. perch never activates and never takes
@@ -136,10 +136,10 @@ are above the ghosts.
 |---|---|
 | The candidates are read once, on entry; each key filters them in memory | `--search` the elements of hint mode · `--menu` every menu item by its path · `--windows` every window of every regular app · `--emoji` the built-in table |
 | Fuzzy match: each word of the query is a subsequence of the label, in any order; `[search.synonyms]` widens a word | the best 9 are shown |
-| Query strip: 🔍 and the query, centred on the union of the screens, 24 pt from its top | `search…` while the query is empty |
+| Query strip: 🔍 and the query, centred on the display with the focused window, 24 pt from its top | `search…` while the query is empty; the baseline centred it on the union of the screens, §9 |
 | `--search` puts numbered pills on the matched elements; the other three show one centred list under the strip | a label is cut at 64 characters; no label shows the role |
-| The strip has the pill background with its opacity raised by 0.4 (up to 1), 12 pt corners and a 2 pt accent border. A match is filled with the accent at 85%, with 10 pt corners and a 1 pt white border at 40% | no frost, effect or badge, and `pill-shape` does not apply; a numbered pill is moved to stay 6 pt inside the overlay |
-| `--menu` shows each item's keyboard shortcut at the right edge | `shortcut-badge` |
+| The strip has the pill background with its opacity raised by 0.4 (up to 1), 12 pt corners and a 2 pt accent border. A match is filled with the accent at 85%, with 10 pt corners and a 1 pt white border at 40% | no frost, effect or badge, and `pill-shape` does not apply; a numbered pill is moved to stay 6 pt inside the display |
+| `--menu` shows each item's keyboard shortcut at the right edge, with the glyphs of a macOS menu in its order (`⌃⌥⇧⌘🌐`) | `shortcut-badge`; an item whose key is an arrow, Tab or a function key shows none |
 | `1`–`9` picks a match, Return the first one; a digit with no match to pick goes into the query | |
 | Backspace edits; `[hotkey].cancel` leaves; Ctrl with another key leaves and reaches the app | so does a key that types no printable character |
 | The modifiers of §2 apply. A window is raised and its app activated; an emoji is typed at the caret without touching the pasteboard | Cmd copies `App — Title` / the emoji |
@@ -231,6 +231,8 @@ one.
 | the click of `--grid` and `--nudge` | The app gets no click: 0 of 10 and 0 of 3 reached Calculator (2026-12-23). `KeyTap` fixes it, as it does for drag. |
 | `[exclude].apps` with `*` | The pattern excludes nothing, although `config.toml` documents `*` and `?`. An exact bundle id works. `BehaviorConfig.excludes` fixes it: it matches with the glob of sill. |
 | `--menu`, a shortcut with Shift or Control | The two are swapped: Log Out shows `⌃⌘Q`, and Lock Screen `⇧⌘Q`. `MenuItemText.Modifiers` fixes it: it has the bits of `AXMenuItemModifiers`. |
+| `--menu`, a shortcut with fn | The key is missing: Enter Full Screen shows `F` and Fill `⌃F`, where the menu has `🌐F` and `⌃🌐F`. `MenuItemText.Modifiers.function` fixes it. |
+| search modes, used many times | Some of the closed panels stay in memory: 25 after 640 activations on a calm host, 185 after 400 on a loaded one, with 206 MB in use (2026-12-27). `SearchWindow` fixes it: the daemon keeps one. |
 | `--grid`, then `--regional` | Both are up at once, and only a cancel ends the grid. `--nudge` and `--drag` stay up in the same way. `ModeSession` fixes it: perch holds one mode. |
 | `--vision` twice | The second one reads the screen again and does not cancel. `--vision`, then `--activate`, only cancels. `CurrentMode` fixes it: `--vision` is a mode with its own verb. |
 | `--menu`, then `--windows` | The menu list closes and the window list does not open. The same holds for `--search` with `--emoji`, and for `--grid` with `--rgrid`. † And for any two of the four search verbs. `CurrentMode` fixes it: it compares the verbs, not the class of the mode. |
@@ -240,7 +242,7 @@ one.
 | two displays, the grid | With the second display above, below, or at the left and taller, a label moves the pointer to a place off its cell, 1024 pt off with the display above. † A second display whose top edge is level with the primary one is not affected if it is no taller. `OverlayArea` fixes it: the cells are cut from the frame in CG coordinates. |
 | two displays, hints with the focused window on the second one | The top of that display gets no hint, in a strip as high as the difference between the two displays' heights: 20 of Calculator's 25 buttons are labelled. `OverlayCoords` fixes it: it converts with the height of the primary display. |
 | two displays, `--vision` with the focused window on the second one | The pills are spread by the ratio of the two displays' widths, because the primary display is captured at the size of the other one. `OverlayCoords.primaryScreen` fixes it, and `VisionCoords` needs no pixel size. |
-| two displays, every overlay | macOS draws the one panel on one display only, the one that holds the larger part of it. The pills of a window on the other display are not seen. With the second display above, macOS also puts the panel 768 pt too high, and with it at the left the panel of the grid 1280 pt too far left, so the pills are off by that. The clicks are not. `OverlayWindow` has a panel for each display; `SearchMode` still has one for all of them. |
+| two displays, every overlay | macOS draws the one panel on one display only, the one that holds the larger part of it. The pills of a window on the other display are not seen. With the second display above, macOS also puts the panel 768 pt too high, and with it at the left the panel of the grid 1280 pt too far left, so the pills are off by that. The clicks are not. `OverlayWindow` fixes it with a panel for each display, and `SearchWindow` with one on the display with the focused window, where every match of `--search` is. |
 | `pill-shape = "underline"` with the blur on | The frost still has the shape of a pill. † Under `square` and `circle` too. `OverlayLook.outline` fixes it for the shapes with a body. An underlined label keeps that frost, because it would lie on the app with nothing behind it. |
 | † `random` for `appear` and for the border | One kind is picked when the config loads and kept until the next load. With `appear-effect = "random"` for one app, every frame picks another kind. `PerchConfig.rolledForActivation` fixes both: it picks once per activation. |
 
