@@ -31,6 +31,18 @@ struct MenuItemTextTests {
         #expect(MenuItemText.shortcut(char: "N", modifiers: .init(rawValue: raw)) == expected)
     }
 
+    /// Enter Full Screen is 24 and Fill 28; the others are of a menu made for the
+    /// purpose. macOS 26.5 writes them in this order.
+    @Test(arguments: [
+        (24, "🌐\u{FE0E}F"),
+        (28, "⌃🌐\u{FE0E}F"),
+        (16, "⌘🌐\u{FE0E}F"),
+        (23, "⌃⌥⇧⌘🌐\u{FE0E}F"),
+    ])
+    func fnComesLast(_ raw: Int, _ expected: String) {
+        #expect(MenuItemText.shortcut(char: "F", modifiers: .init(rawValue: raw)) == expected)
+    }
+
     @Test func theKeyIsUppercase() {
         #expect(MenuItemText.shortcut(char: "s", modifiers: []) == "⌘S")
         #expect(MenuItemText.shortcut(char: ",", modifiers: []) == "⌘,")

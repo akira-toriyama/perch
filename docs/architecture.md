@@ -354,9 +354,11 @@ app, and the mode ends when the main thread is back.
 macOS draws a panel on one display only. It reads the displays each time
 it is shown, and again when one comes, goes or moves while it is up.
 `OverlayScene.part(on:)` gives each panel the pills that reach into its
-display, so a pill across the edge of two displays is on both. The
-panel of `SearchMode` covers the union of the displays, so the user sees
-it on one of them ([capabilities.md](capabilities.md) §9).
+display, so a pill across the edge of two displays is on both.
+
+`SearchWindow` shows one panel, on the display with the focused window.
+Every element that `--search` finds is on that display, and the lists of
+the other search modes belong where the user looks.
 
 `OverlayArea` (PerchCore) holds a display, or the union that `--grid`
 divides, in two coordinate systems:
