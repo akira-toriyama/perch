@@ -50,7 +50,9 @@ struct HintModeTests {
         let waiting = mode(config, overlay)
         waiting.open()
         press(waiting)
-        try await Task.sleep(for: .milliseconds(200))
+        // Not a sleep of its own: on a loaded host both can end at once.
+        let limit = ContinuousClock.now + .seconds(60)
+        while resolved.actions.isEmpty, .now < limit { try await Task.sleep(for: .milliseconds(5)) }
         #expect(resolved.actions == [.press])
         overlay.hide()
     }
