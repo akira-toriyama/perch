@@ -118,9 +118,9 @@ struct SearchView: View {
             .frame(height: look.fontHeight + 14)
     }
 
-    /// One line at its full length, a point above the middle of its plate.
+    /// At its full length, a point above the middle of its plate.
     private func line(_ text: Text, _ color: Color? = nil) -> some View {
-        text.foregroundStyle(color ?? look.text).lineLimit(1).fixedSize().offset(y: -1)
+        text.foregroundStyle(color ?? look.text).fixedSize().offset(y: -1)
     }
 
     /// Cut, because the path of a menu item can be wider than the display.

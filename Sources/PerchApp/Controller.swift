@@ -30,6 +30,7 @@ final class Controller {
     private var config: PerchConfig { live.config }
     private let source: AXUIElementSource
     private let overlay: OverlayWindow
+    private let searchWindow = SearchWindow()
     private let sound: SoundPlayer
     // Created in `start()` because the callback captures `self` — a
     // self-capturing closure can't be passed during the initializer
@@ -184,6 +185,7 @@ final class Controller {
                 elements: read(source),
                 config: config,
                 renderMode: renderMode,
+                window: searchWindow,
                 sound: sound,
                 onResolve: { [weak self] element, action in
                     Task { @MainActor [weak self] in

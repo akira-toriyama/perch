@@ -20,6 +20,26 @@ public enum SearchRenderMode: Sendable {
     case verticalList
 }
 
+/// The window of the search modes. The daemon keeps one, like `OverlayWindow`:
+/// with a new one for each activation, 62 of 400 closed panels stayed in memory,
+/// at half a megabyte each (macOS 26.5).
+@MainActor
+public final class SearchWindow {
+    private let shell = OverlayShell<SearchView?>(rootView: nil)
+
+    public init() {}
+
+    func show(_ view: SearchView) {
+        shell.rootView = view
+        if !shell.isVisible { shell.show(at: view.display.appKitFrame) }
+    }
+
+    func hide() {
+        shell.hide()
+        shell.rootView = nil
+    }
+}
+
 @MainActor
 public final class SearchMode: ModeSession {
 
@@ -37,7 +57,7 @@ public final class SearchMode: ModeSession {
     /// that `--search` finds is on that display (`AXUIElementSource` leaves out
     /// the rest of the window).
     private let display: OverlayArea
-    private let shell: OverlayShell<SearchView?>
+    private let window: SearchWindow
 
     /// `elements` are the candidates for the whole session: reading them
     /// again on each key would be slow and would change their ids.
@@ -45,6 +65,7 @@ public final class SearchMode: ModeSession {
         elements: [UIElement],
         config: PerchConfig,
         renderMode: SearchRenderMode,
+        window: SearchWindow,
         sound: SoundPlayer?,
         onResolve: @escaping (UIElement, HintAction) -> Void,
         onEnd: @escaping (any ModeSession) -> Void
@@ -58,18 +79,17 @@ public final class SearchMode: ModeSession {
         look = SearchLook(config.overlay)
         self.renderMode = renderMode
         display = OverlayCoords.focusedDisplay() ?? OverlayArea(appKitFrame: .zero, primaryHeight: 0)
-        shell = OverlayShell(rootView: nil)
+        self.window = window
         log.line("search: \(elements.count) elements")
     }
 
     public func open() {
         refresh()
-        shell.show(at: display.appKitFrame)
         sound?.playActivate()
     }
 
     public func close() {
-        shell.hide()
+        window.hide()
     }
 
     public func perform(_ action: SearchKeys.Action) {
@@ -85,8 +105,8 @@ public final class SearchMode: ModeSession {
     }
 
     private func refresh() {
-        shell.rootView = SearchView(
+        window.show(SearchView(
             look: look, query: tap.vocabulary.query, matches: tap.vocabulary.matches,
-            renderMode: renderMode, display: display)
+            renderMode: renderMode, display: display))
     }
 }
