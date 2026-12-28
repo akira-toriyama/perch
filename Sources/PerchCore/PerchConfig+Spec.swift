@@ -172,8 +172,8 @@ extension PerchConfig {
                 doc: "Pill label font size (pt). Clamped 8..32."),
             .bool("blur-enabled", \.overlay.blurEnabled,
                 default: defaults.overlay.blurEnabled,
-                doc: "Frosted-glass NSVisualEffectView under the pills; "
-                   + "false = solid dark fill."),
+                doc: "Frosted-glass blur under the pills; false = a flat, "
+                   + "less transparent fill."),
             .bool("anim-enabled", \.overlay.animEnabled,
                 default: defaults.overlay.animEnabled,
                 doc: "Global motion kill-switch — false collapses every "
@@ -236,14 +236,14 @@ extension PerchConfig {
                    + "rainbow / random."),
             .bool("glow", \.border.glow,
                 default: defaults.border.glow,
-                doc: "NSShadow bloom under the stroke (the neon-tube feel)."),
+                doc: "Soft bloom around the border (the neon-tube feel)."),
             .number("width", \.border.width, min: 0.5, max: 30,
                 default: defaults.border.width,
                 doc: "Border line width (pt). Clamped 0.5..30."),
             .number("color-cycle-seconds", \.border.cycleSeconds, min: 0, max: 120,
                 default: defaults.border.cycleSeconds,
-                doc: "Hue rotation period (seconds). Clamped 0..120 "
-                   + "(0 locks the color)."),
+                doc: "Seconds for one turn of the border's colors, at least 1. "
+                   + "Clamped 0..120 (0 holds one color)."),
         ])
     }
 

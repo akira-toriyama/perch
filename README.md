@@ -107,9 +107,9 @@ duration-scale = 1.0             # 0.1..5.0 — global tempo multiplier
 # Neon border (off by default).
 [overlay.border]
 effect        = "off"            # off / neon / cyber / vapor / kawaii / rainbow / random
-glow          = true             # NSShadow bloom
+glow          = true             # a soft bloom around the border
 width         = 1.5
-color-cycle-seconds = 3.0        # hue rotation period (seconds)
+color-cycle-seconds = 3.0        # one turn of the border's colors; 0 holds them
 
 # Audio feedback. Each value: system-sound name ("Tink" / "Pop" / ...)
 # OR a file path ("~/foo.mp3" / "/path/click.wav"). Empty ("") silences.
