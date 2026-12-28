@@ -317,9 +317,9 @@ extension PerchConfig {
                 .enumeration("match-effect", \.matchEffect,
                     doc: "Winning-pill animation override."),
                 .enumeration("unmatch-effect", \.unmatchEffect,
-                    doc: "Losing-pills animation override."),
+                    doc: "Missed-key animation override."),
                 .enumeration("narrow-effect", \.narrowEffect,
-                    doc: "Narrowing-survivors animation override."),
+                    doc: "Filtered-out-pills animation override."),
             ])
         // No `keyPattern`: not every bundle id is reverse-DNS. A mistyped key of
         // [behavior] itself is therefore read as the name of an app, and reported

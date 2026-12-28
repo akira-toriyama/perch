@@ -47,7 +47,7 @@
             "type" : "number"
           },
           "narrow-effect" : {
-            "description" : "Narrowing-survivors animation override.",
+            "description" : "Filtered-out-pills animation override.",
             "enum" : [
               "off",
               "fade",
@@ -71,7 +71,7 @@
             "type" : "array"
           },
           "unmatch-effect" : {
-            "description" : "Losing-pills animation override.",
+            "description" : "Missed-key animation override.",
             "enum" : [
               "off",
               "shake",

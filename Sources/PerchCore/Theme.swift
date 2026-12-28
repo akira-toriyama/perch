@@ -177,8 +177,7 @@ public enum PillShape: String, CaseIterable, Sendable {
 /// What perch does to the resolving (winning) pill on hint match.
 /// Mirrors wand's `[gesture.effect] match` vocabulary verbatim,
 /// scoped to perch's single-pill resolve target. Only the WINNING
-/// pill animates — the rest dismiss immediately so the existing
-/// snappy UX is preserved.
+/// pill animates — the others stay in place until it ends.
 ///
 /// `intensity` (see `EffectIntensity`) multiplies the effect's
 /// magnitude (scale / shake distance / particle count) but does
@@ -192,9 +191,9 @@ public enum MatchEffect: String, RandomizableEffect {
     case fade
     /// Pill scales 1.0 → ~1.4 and fades simultaneously over 140ms.
     case explode
-    /// Pill translates downward off-screen while fading.
+    /// Pill translates 120pt downward while fading.
     case drop
-    /// Pill translates upward off-screen while fading.
+    /// Pill translates 120pt upward while fading.
     case rise
     /// Pill slides out to the left while fading.
     case slideLeft = "slide-left"
@@ -226,7 +225,7 @@ public enum UnmatchEffect: String, RandomizableEffect {
     case shake
     /// Pills fade out during the 200ms window.
     case fade
-    /// Pills drop downward off-screen while fading.
+    /// Pills drop 120pt while fading.
     case drop
     /// Pills float upward while fading.
     case rise
@@ -252,9 +251,9 @@ public enum UnmatchEffect: String, RandomizableEffect {
 /// can pair them ("rises in on entry, drops out on resolve").
 ///
 /// `intensity` (see `EffectIntensity`) multiplies spatial dimension.
-/// `effectDurationScale` lengthens the entrance window; cascade
-/// uses the duration as the PER-PILL window — total time is
-/// `duration + perPillDelay * pillCount`.
+/// `durationScale` lengthens the entrance window; cascade uses the
+/// duration as the PER-PILL window, and scales the delay between
+/// two pills too.
 public enum AppearEffect: String, RandomizableEffect {
     /// No appear animation — pills paint at full size, no delay.
     case off

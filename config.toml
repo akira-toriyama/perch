@@ -241,16 +241,15 @@ appear = "pop"
 # What happens to the WINNING pill at hint-resolve time. AXPress
 # fires in parallel with the animation so the click isn't delayed
 # — the user sees a visual ack riding on top of an already-firing
-# press. Non-winning pills always dismiss immediately (except for
-# particle effects, which can be `everyPill` on `unmatch`).
+# press. The other pills on screen stay in place until it ends.
 #
 # Vocabulary mirrors wand's `[gesture.effect] match` verbatim:
 #
 #   "off"         — pill vanishes instantly (default — no latency).
 #   "fade"        — fades to transparent over 120ms.
 #   "explode"     — scales 1.0 → ~1.4 and fades over 140ms.
-#   "drop"        — translates downward off-screen while fading.
-#   "rise"        — translates upward off-screen while fading.
+#   "drop"        — translates 120pt downward while fading.
+#   "rise"        — translates 120pt upward while fading.
 #   "slide-left"  — slides out to the left while fading.
 #   "slide-right" — slides out to the right while fading.
 #   "vibrate"     — high-frequency 2-D jitter in place, then fades.
@@ -322,7 +321,7 @@ intensity = "normal"
 # 0.5 = halves (snappy mode).
 #
 # The baseline durations for reference:
-#   appear (all)      150ms  (cascade: per pill, each 30ms after the last)
+#   appear (all)      150ms  (cascade: per pill, each 30ms after the one before)
 #   match.fade        120ms
 #   match.explode     140ms
 #   match.drop/rise/slide-*  180ms
