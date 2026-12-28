@@ -1,7 +1,7 @@
-# perch — capability table (the sill-migration baseline)
+# perch — capability table
 
-What perch does before its overlays move onto sill, so every migration step has
-a fixed thing to be measured against. The rule it serves: **a migration never
+What perch did before its overlays moved onto sill, and so what the overlays that
+sill draws are measured against. The rule it serves: **a migration never
 removes a capability.** A row of this table leaves only by an explicit decision
 of the maintainer, recorded on the row itself (what was decided, when, and why).
 
@@ -10,12 +10,11 @@ of the maintainer, recorded on the row itself (what was decided, when, and why).
 - **How:** read from the source at that commit. §9 lists where the baseline does
   something other than the row. A row that a task proves wrong is corrected in
   that task's pull request.
-- **Who reads it:** each task that replaces a surface copies the rows of that
-  surface into its acceptance list. It ports the behavior into tests before it
-  deletes the old implementation, and checks the rows again on the VM gate.
+- **Who reads it:** a task that changes a surface copies the rows of that surface
+  into its acceptance list, and checks them again on the VM gate (§11).
 
-§1 names the code that draws each surface on `main`. The rows from §2 on describe
-the baseline.
+The move is complete: sill draws every surface. §1 names the code on `main`. The
+rows from §2 on describe the baseline.
 
 Terms follow [glossary.md](glossary.md). Two lists stay where they are
 generated or enforced, and this page does not copy them: the verbs are in
@@ -24,18 +23,18 @@ generated or enforced, and this page does not copy them: the verbs are in
 
 ## 1. Surfaces and what renders them
 
-The "Target" column is the migration's work list; a row with "done" is on sill.
-sill allows AppKit in three places only: the IME edit core, the non-activating
-window shell and selectable rich text.
+perch has no AppKit view or window class of its own. sill allows AppKit in three
+places only: the IME edit core, the non-activating window shell and selectable
+rich text.
 
-| Surface | Verbs | Rendered by | Target |
-|---|---|---|---|
-| hint pills | `--activate`, `--regional`, `--vision` | `OverlayWindow`: a sill `OverlayShell` for each display → `OverlayView` (SwiftUI): sill's `ThemedPillCanvasView` over one `ThemedBackdropView` cut to the pills | done |
-| grid cells | `--grid`, `--rgrid`, chord `g` | the same `OverlayWindow`, placement `.elementCenter` | done |
-| query strip and matches | `--search`, `--menu`, `--windows`, `--emoji` | `SearchWindow`: a sill `OverlayShell` on the display with the focused window → `SearchView` (SwiftUI) | done |
-| particles | effect kinds `fireworks`, `confetti` | `OverlayScene.particles`, by sill's `resolveParticles` → a `Canvas` in `OverlayView` | done |
-| ghosts | `[overlay.effect].narrow` | `OverlayScene.leavingPills`, by sill's `resolveExit` → a second `ThemedPillCanvasView` | done |
-| none (keys only) | `--nudge`, `--drag`, `--scroll` | — | stays |
+| Surface | Verbs | Rendered by |
+|---|---|---|
+| hint pills | `--activate`, `--regional`, `--vision` | `OverlayWindow`: a sill `OverlayShell` for each display → `OverlayView` (SwiftUI): sill's `ThemedPillCanvasView` over one `ThemedBackdropView` cut to the pills |
+| grid cells | `--grid`, `--rgrid`, chord `g` | the same `OverlayWindow`, placement `.elementCenter` |
+| query strip and matches | `--search`, `--menu`, `--windows`, `--emoji` | `SearchWindow`: a sill `OverlayShell` on the display with the focused window → `SearchView` (SwiftUI) |
+| particles | effect kinds `fireworks`, `confetti` | `OverlayScene.particles`, by sill's `resolveParticles` → a `Canvas` in `OverlayView` |
+| ghosts | `[overlay.effect].narrow` | `OverlayScene.leavingPills`, by sill's `resolveExit` → a second `ThemedPillCanvasView` |
+| none (keys only) | `--nudge`, `--drag`, `--scroll` | — |
 
 The panels of `OverlayWindow` and `SearchWindow` are configured alike:
 `.borderless` + `.nonactivatingPanel`,
@@ -83,7 +82,7 @@ right edge of the screen.
 | Border | idle 1 pt accent at 55%; matched 2 pt accent at 95% with a 7 pt glow; miss 2 pt miss colour at 95% |
 | Shadow | none is visible. The code sets one (black 35%, 8 pt blur, 2 pt down) on a stroke of 0.1% opacity, and an offscreen render of that stroke left every pixel transparent (2026-12-22) |
 | Badge | 10 pt, accent, in the top-right corner |
-| Neon border | `[overlay.border]`: replaces the idle border, cycles its colours in `color-cycle-seconds`, optional glow, 0.5–30 pt wide |
+| Neon border | `[overlay.border]`: replaces the idle border (`underline` has none), cycles its colours in `color-cycle-seconds` but in no less than 1 s, optional glow, 0.5–30 pt wide |
 | Theme | the sill catalog, perch's own dark `system`, or `[overlay.themes.<name>]`; `accent` overrides any of them |
 
 sill draws the parts with the values that `OverlayLook` gives it, because its
@@ -248,7 +247,8 @@ one.
 
 ## 10. Distribution paths
 
-Both must start and pass the VM gate after the migration.
+A release is accepted when `Perch.app` from both `brew` and `./package.sh` starts
+and passes the VM gate.
 
 | Path | Builds | Notes |
 |---|---|---|

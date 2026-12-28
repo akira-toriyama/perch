@@ -30,7 +30,7 @@ perch doctor
   ·  macOS          Version 26.1 (Build 25B78)
   ✓  Accessibility  granted
   ✓  Config         /Users/…/.config/perch/config.toml
-  ·  Daemon         running
+  ·  Daemon         running (pid 4954)
   ·  Hotkey         shift+space
   ·  Cancel key     "esc"
   ·  Alphabet       "asdfjklghqweruiopzxcvbnm" (24 chars)
@@ -170,8 +170,8 @@ Both the agent and the standalone diagnostic commands write to
   start.
 - `log.debug` — written **only** when the process (daemon or a
   standalone command) is started with the `PERCH_DEBUG` env var
-  set; the line carries `DEBUG` after the time. Per-walk decisions,
-  scroll events, search-filter steps, etc.
+  set; the line carries `DEBUG` after the time. Per-walk decisions
+  and each step of a drag.
 
 The logger is sill LogKit's (`Sources/PerchCore/Logging.swift`). Each
 line is `<ISO-8601 time> message`; the file is held open in append
@@ -210,10 +210,11 @@ allow-list → `supportsPress` → `insideWindow` → `dedupNearOverlaps`)
 each leaves a trace:
 
 - `ax: de-dup M → N` — dedup dropped `M − N` elements at the same
-  pixel.
-- `ax: front=<bundle>` — frontmost app at enumerate time.
+  pixel (only with `PERCH_DEBUG`).
+- `ax: front=<bundle>` — frontmost app at enumerate time (only with
+  `PERCH_DEBUG`).
 - `ax: no frontmost app` — perch saw nothing; usually loginwindow
-  during a transition.
+  during a transition (only with `PERCH_DEBUG`).
 - `ax: enumerated 0 hint(s)` — every filter rejected. Most often:
   AX returned no window, or every element was outside the
   `filter=` rect, or none supported `kAXPressAction`.

@@ -166,8 +166,8 @@ public enum ModifierBadgeStyle: String, CaseIterable, Sendable {
 /// where a filled pill reads as noise.
 ///
 /// `.circle` is best for single-character labels (the natural
-/// case at the top of perch's alphabet). The painter falls back
-/// to `.pill` for 2+ char labels so geometry never crops the text.
+/// case at the top of perch's alphabet). sill draws a longer label
+/// as `.pill`, so the geometry never crops the text.
 public enum PillShape: String, CaseIterable, Sendable {
     case pill                 // 10pt rounded rect — historical default
     case square               // sharp-corner rect (1pt corner)
@@ -264,8 +264,8 @@ public enum AppearEffect: String, RandomizableEffect {
     /// perch default. Stays as the new default because it's the
     /// subtle option that doesn't shock the user on every activate.
     case pop
-    /// Pills appear one after another with a small stagger,
-    /// painting from top-left to bottom-right.
+    /// Pills appear one after another with a small stagger, in the
+    /// order of the hints.
     case cascade
     /// Alpha 0 → 1 over the duration, no scale.
     case fadeIn = "fade-in"

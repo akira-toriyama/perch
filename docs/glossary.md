@@ -329,7 +329,8 @@ The effect that cycles the neon border colour around each [[pill]] over time.
 Since sill 1.10 it shares the **same** `Effects` as facet (`borderEffectFor` →
 `resolveBorder`; the home-grown hue-rotation table is gone).
 neon/cyber/vapor/kawaii blend each preset's palette; rainbow rotates the full
-hue circle. perch gives the phase at 30 Hz; the colour at a phase is sill's.
+hue circle. One turn takes at least a second. perch gives the phase at 30 Hz;
+the colour at a phase is sill's.
 - Config: `[overlay.border]` (effect / glow / width / color-cycle-seconds)
 - Driven by: `OverlayView`
 - **Don't call it:** rainbow border, hue rotation
@@ -575,8 +576,8 @@ Issue #54. The [[SearchMode]] variant whose enumerator is
 Labels are `"<App> — <Window Title>"` (minimised windows get ` (min)`),
 rendered as `.verticalList` (same reason as `overlay --menu` — a window picker
 is frame-independent). Firing is **AX `kAXRaiseAction` +
-`NSRunningApplication.activate`** (the adapter branches on role == "Window") —
-not `kAXPressAction`. `.copyTitle` puts the whole `"App — Title"` on the
+`NSRunningApplication.activate`** (the adapter branches on the live AX role,
+`AXWindow`) — not `kAXPressAction`. `.copyTitle` puts the whole `"App — Title"` on the
 pasteboard (via the `customLabelById` cache). Entry: `perch overlay --windows`
 (CLI only).
 - **Don't call it:** window picker, window list, cmd-tab, `WindowSwitcher`
