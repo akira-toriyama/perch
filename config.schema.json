@@ -47,7 +47,7 @@
             "type" : "number"
           },
           "narrow-effect" : {
-            "description" : "Narrowing-survivors animation override.",
+            "description" : "Filtered-out-pills animation override.",
             "enum" : [
               "off",
               "fade",
@@ -71,7 +71,7 @@
             "type" : "array"
           },
           "unmatch-effect" : {
-            "description" : "Losing-pills animation override.",
+            "description" : "Missed-key animation override.",
             "enum" : [
               "off",
               "shake",
@@ -275,7 +275,7 @@
         },
         "blur-enabled" : {
           "default" : true,
-          "description" : "Frosted-glass NSVisualEffectView under the pills; false = solid dark fill.",
+          "description" : "Frosted-glass blur under the pills; false = a flat, less transparent fill.",
           "type" : "boolean"
         },
         "border" : {
@@ -284,7 +284,7 @@
           "properties" : {
             "color-cycle-seconds" : {
               "default" : 3,
-              "description" : "Hue rotation period (seconds). Clamped 0..120 (0 locks the color).",
+              "description" : "Seconds for one turn of the border's colors, at least 1. Clamped 0..120 (0 holds one color).",
               "maximum" : 120,
               "minimum" : 0,
               "type" : "number"
@@ -305,7 +305,7 @@
             },
             "glow" : {
               "default" : true,
-              "description" : "NSShadow bloom under the stroke (the neon-tube feel).",
+              "description" : "Soft bloom around the border (the neon-tube feel).",
               "type" : "boolean"
             },
             "width" : {

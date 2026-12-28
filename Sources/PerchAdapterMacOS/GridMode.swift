@@ -5,11 +5,11 @@
 // the cursor to the picked cell's center via synthetic `CGEvent`.
 //
 // `overlay --grid` enters with `maxDepth = 1` — a single grid pass, label
-// pick → click. `overlay --rgrid` (M4-β) enters with `maxDepth = config.
-// gridMaxDepth` (default 3) — each label pick subdivides the
+// pick → click. `overlay --rgrid` (M4-β) enters with `maxDepth =
+// config.grid.maxDepth` (default 3) — each label pick subdivides the
 // chosen cell and re-renders a finer grid until the depth budget
 // runs out. The terminal action (click) happens either at the
-// final depth automatically OR earlier via `space` / `Enter` (the
+// final depth automatically OR earlier via `Enter` (the
 // "good enough, click here" shortcut). `Backspace` pops one level
 // (returns to the parent grid) so a misclick doesn't force a
 // restart.

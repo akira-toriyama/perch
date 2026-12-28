@@ -49,7 +49,7 @@ the diagnostic order:
    the bundle to `[exclude].apps` remains the
    nuclear option (no hints at all in that app).
 
-## "ax: front=com.apple.loginwindow" in the log
+## "ax: front=com.apple.loginwindow" in the log (with `PERCH_DEBUG`)
 
 The OS briefly handed loginwindow the frontmost role — usually
 during a screensaver wake or a fast user switch. perch's

@@ -69,10 +69,10 @@ class Perch < Formula
   def caveats
     <<~EOS
       perch is a keyboard-driven UI navigator (LSUIElement, no Dock icon).
-      Press the global hotkey (default shift+space), every clickable
-      element in the frontmost native app gets a short letter label —
-      type the label to click. Native macOS apps only; Chrome / Electron
-      are out of scope for the MVP.
+      Press the global hotkey (default shift+space), and every clickable
+      element in the frontmost app gets a short letter label — type the
+      label to click. It works in native apps and in web content: Chromium
+      browsers, Electron apps and embedded web views.
 
       ── One-time signing setup (preserves Accessibility across upgrades) ──
 

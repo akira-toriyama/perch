@@ -66,12 +66,12 @@ public struct OverlayConfig: Sendable, Equatable {
     /// Pill label font size (pt). Clamped 8..32.
     public var fontSize: Double
 
-    /// `true` to layer a frosted-glass `NSVisualEffectView` under
-    /// the pills. `false` falls back to solid dark fill.
+    /// `true` to blur what is under the pills. `false` makes their
+    /// fill less transparent instead.
     public var blurEnabled: Bool
 
-    /// Global motion kill-switch — when `false`, every effect
-    /// driver collapses to its instant baseline.
+    /// Global motion kill-switch — when `false`, no effect
+    /// plays, the red flash of a miss included.
     public var animEnabled: Bool
 
     /// Show AX-bound keyboard shortcut annotations on `overlay --menu` pills.
@@ -172,11 +172,11 @@ public struct EffectConfig: Sendable, Equatable {
 /// `[overlay.border]` — neon-border preset around each pill.
 public struct BorderConfig: Sendable, Equatable {
     public var effect: BorderEffect
-    /// NSShadow bloom under the stroke.
+    /// Soft bloom around the border.
     public var glow: Bool
     /// Line width in points. Clamped 0.5..30.
     public var width: Double
-    /// Hue rotation period in seconds. Clamped 0..120 (0 locks color).
+    /// Seconds for one turn of the colors. Clamped 0..120 (0 holds one).
     public var cycleSeconds: Double
 
     public init(

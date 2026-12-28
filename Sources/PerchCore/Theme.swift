@@ -18,14 +18,12 @@
 //     `MatchEffect`, `UnmatchEffect`, `BorderEffect` and the
 //     modifier-badge style. The adapter maps them onto sill, whose
 //     `Effects` holds how each one moves or colours a pill.
-//     `EffectIntensity` is sill's own, typealiased below with a
-//     CGFloat `scale` shim.
+//     `EffectIntensity` is sill's own, typealiased below.
 //
 // Stays in Core (no AppKit / CoreGraphics colors): the parsed config
 // carries `ThemeSpec` + the enums across the seam; the Adapter
 // (`ResolvedPalette.overlay`) resolves them into NSColors.
 
-import CoreGraphics
 import Foundation
 import Palette
 
@@ -166,8 +164,8 @@ public enum ModifierBadgeStyle: String, CaseIterable, Sendable {
 /// where a filled pill reads as noise.
 ///
 /// `.circle` is best for single-character labels (the natural
-/// case at the top of perch's alphabet). The painter falls back
-/// to `.pill` for 2+ char labels so geometry never crops the text.
+/// case at the top of perch's alphabet). sill draws a longer label
+/// as `.pill`, so the geometry never crops the text.
 public enum PillShape: String, CaseIterable, Sendable {
     case pill                 // 10pt rounded rect — historical default
     case square               // sharp-corner rect (1pt corner)
@@ -179,8 +177,7 @@ public enum PillShape: String, CaseIterable, Sendable {
 /// What perch does to the resolving (winning) pill on hint match.
 /// Mirrors wand's `[gesture.effect] match` vocabulary verbatim,
 /// scoped to perch's single-pill resolve target. Only the WINNING
-/// pill animates — the rest dismiss immediately so the existing
-/// snappy UX is preserved.
+/// pill animates — the others stay in place until it ends.
 ///
 /// `intensity` (see `EffectIntensity`) multiplies the effect's
 /// magnitude (scale / shake distance / particle count) but does
@@ -194,9 +191,9 @@ public enum MatchEffect: String, RandomizableEffect {
     case fade
     /// Pill scales 1.0 → ~1.4 and fades simultaneously over 140ms.
     case explode
-    /// Pill translates downward off-screen while fading.
+    /// Pill translates 120pt downward while fading.
     case drop
-    /// Pill translates upward off-screen while fading.
+    /// Pill translates 120pt upward while fading.
     case rise
     /// Pill slides out to the left while fading.
     case slideLeft = "slide-left"
@@ -228,7 +225,7 @@ public enum UnmatchEffect: String, RandomizableEffect {
     case shake
     /// Pills fade out during the 200ms window.
     case fade
-    /// Pills drop downward off-screen while fading.
+    /// Pills drop 120pt while fading.
     case drop
     /// Pills float upward while fading.
     case rise
@@ -254,9 +251,9 @@ public enum UnmatchEffect: String, RandomizableEffect {
 /// can pair them ("rises in on entry, drops out on resolve").
 ///
 /// `intensity` (see `EffectIntensity`) multiplies spatial dimension.
-/// `effectDurationScale` lengthens the entrance window; cascade
-/// uses the duration as the PER-PILL window — total time is
-/// `duration + perPillDelay * pillCount`.
+/// `durationScale` lengthens the entrance window; cascade uses the
+/// duration as the PER-PILL window, and scales the delay between
+/// two pills too.
 public enum AppearEffect: String, RandomizableEffect {
     /// No appear animation — pills paint at full size, no delay.
     case off
@@ -264,8 +261,8 @@ public enum AppearEffect: String, RandomizableEffect {
     /// perch default. Stays as the new default because it's the
     /// subtle option that doesn't shock the user on every activate.
     case pop
-    /// Pills appear one after another with a small stagger,
-    /// painting from top-left to bottom-right.
+    /// Pills appear one after another with a small stagger, in the
+    /// order of the hints.
     case cascade
     /// Alpha 0 → 1 over the duration, no scale.
     case fadeIn = "fade-in"
@@ -299,13 +296,6 @@ public enum BorderEffect: String, RandomizableEffect {
 /// Palette's shared knob (subtle 0.6× / normal 1.0× / bold 1.6× /
 /// wild 2.5×, identical `parse`). The typealias keeps every PerchCore
 /// signature compiling without an `import Palette` in each adapter
-/// file; the `scale` shim preserves perch's CGFloat spelling of sill's
-/// `multiplier` (Double). Multiplies the effect's spatial dimension
-/// (explode scale, shake amplitude) but not its duration — the latency
-/// budget is fixed.
+/// file. Multiplies the effect's spatial dimension (explode scale,
+/// shake amplitude) but not its duration — the latency budget is fixed.
 public typealias EffectIntensity = Palette.EffectIntensity
-
-public extension EffectIntensity {
-    /// perch's CGFloat view of sill's `multiplier`.
-    var scale: CGFloat { CGFloat(multiplier) }
-}

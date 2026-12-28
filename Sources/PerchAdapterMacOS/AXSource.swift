@@ -413,9 +413,9 @@ public final class AXUIElementSource: UIElementSource, @unchecked Sendable {
     /// (skipping faceless background tools that have no user-
     /// switchable windows) and emits one `UIElement` per AX window:
     ///
-    ///   - `role`: `"Window"` — `act(id:as:)` uses this as its
-    ///     signal to dispatch `kAXRaiseAction` + activate the
-    ///     owning app, NOT the normal `kAXPressAction`.
+    ///   - `role`: `"Window"`. `act(id:as:)` reads the live AX role,
+    ///     `AXWindow`, as its signal to dispatch `kAXRaiseAction` +
+    ///     activate the owning app, NOT the normal `kAXPressAction`.
     ///   - `label`: `"<App> — <Window Title>"`, with `" (min)"`
     ///     appended for minimised windows so the user can see at a
     ///     glance which picks won't already be on-screen.

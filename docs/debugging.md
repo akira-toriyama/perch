@@ -30,7 +30,7 @@ perch doctor
   ·  macOS          Version 26.1 (Build 25B78)
   ✓  Accessibility  granted
   ✓  Config         /Users/…/.config/perch/config.toml
-  ·  Daemon         running
+  ·  Daemon         running (pid 4954)
   ·  Hotkey         shift+space
   ·  Cancel key     "esc"
   ·  Alphabet       "asdfjklghqweruiopzxcvbnm" (24 chars)
@@ -170,8 +170,8 @@ Both the agent and the standalone diagnostic commands write to
   start.
 - `log.debug` — written **only** when the process (daemon or a
   standalone command) is started with the `PERCH_DEBUG` env var
-  set; the line carries `DEBUG` after the time. Per-walk decisions,
-  scroll events, search-filter steps, etc.
+  set; the line carries `DEBUG` after the time. Per-walk decisions
+  and each step of a drag.
 
 The logger is sill LogKit's (`Sources/PerchCore/Logging.swift`). Each
 line is `<ISO-8601 time> message`; the file is held open in append
@@ -207,19 +207,21 @@ important one to know how to read:
 
 The five-stage AX filter chain (visible-children walk → role
 allow-list → `supportsPress` → `insideWindow` → `dedupNearOverlaps`)
-each leaves a trace:
+logs how many elements its last stage drops, and nothing about the
+drops of the other four. To find those, compare `perch ax --tree` with
+`perch ax --dump`. The lines to look for:
 
 - `ax: de-dup M → N` — dedup dropped `M − N` elements at the same
-  pixel.
-- `ax: front=<bundle>` — frontmost app at enumerate time.
+  pixel (only with `PERCH_DEBUG`).
+- `ax: front=<bundle>` — frontmost app at enumerate time (only with
+  `PERCH_DEBUG`).
 - `ax: no frontmost app` — perch saw nothing; usually loginwindow
-  during a transition.
-- `ax: enumerated 0 hint(s)` — every filter rejected. Most often:
-  AX returned no window, or every element was outside the
-  `filter=` rect, or none supported `kAXPressAction`.
-
-For the in-window decisions, run with `PERCH_DEBUG=1` and the per-walk
-trace shows up via `log.debug`.
+  during a transition (only with `PERCH_DEBUG`).
+- `ax: no focused window for <bundle>` — AX returned no window, so
+  there is no `bounds` or `enumerated` line (only with `PERCH_DEBUG`).
+- `ax: enumerated 0 hint(s)` — no element passed the filters. Most
+  often: every one was outside the `filter=` rect, or none supported
+  `kAXPressAction`.
 
 ## The dev script
 
@@ -238,8 +240,8 @@ optimising the bare invocation for the daily contributor flow:
 Both bundles hold the same release build. The dev bundle
 (`Perch-dev.app` / `com.perch.perch.dev`) keeps its own TCC grant
 alongside any brew-installed `Perch.app` — both can coexist. The
-launched app inherits `PERCH_DEBUG=1` so the per-walk filter-chain
-drop reasons land in the log.
+launched app inherits `PERCH_DEBUG=1`, so the `log.debug` lines land
+in the log too.
 
 ## See also
 
