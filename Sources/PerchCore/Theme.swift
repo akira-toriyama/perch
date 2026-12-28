@@ -18,14 +18,12 @@
 //     `MatchEffect`, `UnmatchEffect`, `BorderEffect` and the
 //     modifier-badge style. The adapter maps them onto sill, whose
 //     `Effects` holds how each one moves or colours a pill.
-//     `EffectIntensity` is sill's own, typealiased below with a
-//     CGFloat `scale` shim.
+//     `EffectIntensity` is sill's own, typealiased below.
 //
 // Stays in Core (no AppKit / CoreGraphics colors): the parsed config
 // carries `ThemeSpec` + the enums across the seam; the Adapter
 // (`ResolvedPalette.overlay`) resolves them into NSColors.
 
-import CoreGraphics
 import Foundation
 import Palette
 
@@ -299,13 +297,6 @@ public enum BorderEffect: String, RandomizableEffect {
 /// Palette's shared knob (subtle 0.6× / normal 1.0× / bold 1.6× /
 /// wild 2.5×, identical `parse`). The typealias keeps every PerchCore
 /// signature compiling without an `import Palette` in each adapter
-/// file; the `scale` shim preserves perch's CGFloat spelling of sill's
-/// `multiplier` (Double). Multiplies the effect's spatial dimension
-/// (explode scale, shake amplitude) but not its duration — the latency
-/// budget is fixed.
+/// file. Multiplies the effect's spatial dimension (explode scale,
+/// shake amplitude) but not its duration — the latency budget is fixed.
 public typealias EffectIntensity = Palette.EffectIntensity
-
-public extension EffectIntensity {
-    /// perch's CGFloat view of sill's `multiplier`.
-    var scale: CGFloat { CGFloat(multiplier) }
-}

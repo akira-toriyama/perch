@@ -292,7 +292,6 @@ struct OverlayScene {
         return part
     }
 
-    var isEmpty: Bool { pills.isEmpty }
     var count: Int { pills.count }
 }
 
