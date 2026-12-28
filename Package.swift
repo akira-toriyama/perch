@@ -49,7 +49,7 @@ let package = Package(
         // To edit sill and perch together, swap this line for
         // `.package(path: "../sill")`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "14.0.0")),
+                 revision: "f3be651ca398989877db5d9b8dddf26ed1ca30e5"),
     ],
     targets: [
         .target(
