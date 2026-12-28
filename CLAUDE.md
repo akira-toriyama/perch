@@ -39,10 +39,6 @@ swift test                   # tests
 commit の前に、`swift build` と `swift test` の両方を手元で通す。どの toolchain で動くかと、`no such module 'XCTest'`
 で落ちたときの直し方は、hub の [docs/swift-toolchain.md](https://github.com/akira-toriyama/.github/blob/main/docs/swift-toolchain.md) にある。
 
-`@main enum PerchApp` は [Sources/PerchApp/Main.swift](Sources/PerchApp/Main.swift) にある（`main.swift` の
-top-level code では **ない**）。`PerchAppTests` の `@testable import PerchApp` が、daemon を起動せずに動くように
-するため。**`main.swift` というファイルを再び作らない** — stroke / facet / ws-tabs と同じ罠。
-
 ## 自明でない制約 — 編集の前に読む
 
 ### 層の規則（プロジェクトの背骨）

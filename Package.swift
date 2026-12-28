@@ -126,9 +126,7 @@ let package = Package(
             ]),
         // The command line: every route of `PerchCLI.grammar` resolved
         // through CLIKit, the handlers that need no daemon dispatched, and
-        // the doctor report built from fixed facts. `@testable import
-        // PerchApp` works because the entry point is `@main enum PerchApp`,
-        // not a main.swift.
+        // the doctor report built from fixed facts.
         .testTarget(
             name: "PerchAppTests",
             dependencies: [
