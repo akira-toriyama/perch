@@ -2,11 +2,6 @@
 // every other argv is a yabai-style `perch <domain> --<verb> [VALUE]`
 // command, resolved against `PerchCLI.grammar` by sill CLIKit, whose
 // outcome `CLIKit.finish` writes before exiting — the CLI's one exit site.
-//
-// `@main enum PerchApp` — NOT top-level `main.swift`. The enum form keeps
-// `@testable import PerchApp` working for PerchAppTests without launching
-// the daemon (same trap as stroke / facet / ws-tabs — don't reintroduce
-// main.swift).
 
 import AppKit
 import CLIKit
