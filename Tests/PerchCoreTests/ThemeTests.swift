@@ -2,8 +2,8 @@ import XCTest
 import Palette
 @testable import PerchCore
 
-/// Regression net for the sill theme bridge (plan atelier, Phase V
-/// block-5: perch → sill 0.3.0). These pin:
+/// Regression net for the sill theme bridge (perch → sill 0.3.0). These
+/// pin:
 ///   * the sill bridge (`perchThemeSpec` / `ThemeSelection`),
 ///   * perch's one app-specific overlay — the frosted-pill translucency
 ///     (`perchPillAlpha`), now DERIVED from sill's `isLight` rather than
@@ -183,7 +183,7 @@ final class ThemeTests: XCTestCase {
         XCTAssertTrue(sys.usesSystemPrimary)                     // borrows OS control-accent
         XCTAssertEqual(sys.backgroundAlpha ?? -1, 0.30)
         XCTAssertEqual(sys.font, .system)
-        // Concrete background auto-derives .fixed (atelier Q6).
+        // Concrete background auto-derives .fixed.
         XCTAssertEqual(sys.backgroundMode, .fixed)
         XCTAssertFalse(sys.isLight)                              // black → dark pill
     }

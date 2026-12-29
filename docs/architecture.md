@@ -379,8 +379,8 @@ the focused window, so its height is the wrong one to pass.
 
 ## Roadmap
 
-All milestones below are **shipped**, except where one says so. Issue numbers link to the
-canonical PR(s) on the GitHub project board (`perch roadmap`).
+All milestones below are **shipped**, except where one says so. A `#` number is an issue or a
+pull request of this repo.
 
 - **M1** — native AppKit / SwiftUI apps, vim-style hint pills
   with frosted-glass styling, AXPress dispatch, CGEventTap key

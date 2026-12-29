@@ -9,9 +9,6 @@ import PerchCore
 /// If perch's case names and sill's catalog names ever drift apart the
 /// lookup silently returns nil and the border vanishes; these tests fail
 /// loudly instead. (Same spirit as `HotkeyMonitorTests` for key names.)
-///
-/// `swift test` needs full Xcode/XCTest, so this runs in CI — not on the
-/// maintainer's CommandLineTools-only box.
 final class BorderEffectMappingTests: XCTestCase {
 
     /// Every selectable preset (`.off` and `.random` aside) must map to a
