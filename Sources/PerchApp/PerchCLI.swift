@@ -223,8 +223,9 @@ enum PerchCLI {
 
     /// `ax --dump`: every AX element perch's filter chain would label in
     /// the frontmost app, one line each. If the missing element is listed,
-    /// the bug is in labelling / rendering; if not, in the AX walk (re-run
-    /// with `PERCH_DEBUG=1` for the per-stage drop reasons).
+    /// the bug is in labelling / rendering; if not, in the AX walk or the
+    /// filter chain (compare with `ax --tree`: the log does not name the
+    /// stage that dropped an element).
     @MainActor
     static func axDump(_: CLIKit.Invocation) -> CLIKit.Outcome {
         dump(label: "dump-ax") { $0.enumerate() }

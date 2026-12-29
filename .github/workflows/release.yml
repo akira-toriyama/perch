@@ -32,8 +32,8 @@ jobs:
     uses: akira-toriyama/glyph/.github/workflows/release.yml@v8.1.2
     with:
       app: Perch
-      # yabai-style CLI (atelier Phase 3 M3): the post-build smoke is
-      # `config --validate` (validate moved under the `config` domain).
+      # yabai-style CLI: the post-build smoke is `config --validate`
+      # (validate is under the `config` domain).
       # `smoke-cmd` takes precedence over the legacy boolean `smoke`.
       smoke-cmd: "config --validate"
       dry-run: ${{ github.event.inputs.dry_run == 'true' }}

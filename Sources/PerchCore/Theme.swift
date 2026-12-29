@@ -1,12 +1,13 @@
 // Theme bridge + pill/effect vocabulary.
 //
 // The STATIC palette catalog (the `terminal` / `dracula` / `gruvbox` /
-// … presets, their primary / foreground / background / font) now lives
-// in the shared `sill` library (plan atelier's north star: "imitate
-// facet's theme" never said twice). perch consumes only sill's pure,
-// AppKit-free `Palette` module — `ThemeSpec`, `paletteFor`, `FontKind`,
-// `canonicalThemeNames` — and is the family's "pure twin", proving the
-// pure layer is reusable by a non-facet Core.
+// … presets, their primary / foreground / background / font) lives in
+// the shared `sill` library ("imitate facet's theme" never said twice).
+// PerchCore's theme code takes only sill's pure, AppKit-free `Palette`
+// module — `ThemeSpec`, `paletteFor`, `FontKind`, `canonicalThemeNames`
+// — and is the family's "pure twin", proving the pure layer is reusable
+// by a non-facet Core. `PerchAdapterMacOS` also takes `PaletteKit`,
+// `Effects`, `Motion` and `ThemeKitUI`.
 //
 // What stays perch-side here:
 //   * the THEME-NAME bridge (`perchThemeSpec` / `ThemeSelection`)
@@ -38,7 +39,7 @@ import Palette
 /// `isLight` luminance test (background brightness) rather than a
 /// theme-name list, so new catalog light themes (`github-light`, …)
 /// are handled automatically — no perch-local
-/// theme-name list to drift out of sync with sill (atelier north star).
+/// theme-name list to drift out of sync with sill.
 public func perchPillAlpha(for spec: ThemeSpec) -> Double {
     spec.isLight ? 0.85 : 0.30
 }
@@ -57,7 +58,7 @@ public let perchSystemPillBgHex: UInt32 = 0x000000
 /// the OS appearance, so it keeps white text on a black fill and only
 /// borrows the OS control-accent via the `primary` sentinel (0). This is
 /// the legitimate "background is per-app" surface difference between facet's panel
-/// and perch's pill (atelier Q6: the dark pill stays a divergence; the
+/// and perch's pill (the dark pill stays a divergence; the
 /// concrete black `background` auto-derives `backgroundMode == .fixed`).
 /// `muted` is a placeholder — perch never reads it.
 public let perchSystemSpec = ThemeSpec(

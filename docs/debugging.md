@@ -67,13 +67,13 @@ label assignment or overlay rendering. Continue with `PERCH_DEBUG=1` +
 log inspection.
 
 **If the element doesn't appear:** the bug is in the AX walk or
-the filter chain. Re-run perch with `PERCH_DEBUG=1` and watch
-`/tmp/perch.log` for the per-stage drop reasons (`ax: de-dup M → N`,
-the `bounds … → filter=(…)` rect, etc.). When the missing element
-sits inside a web view (Chrome / Electron / a WKWebView host), the
-next command is the one to reach for — `ax --dump` only shows
-nodes that made it through the role + press-support filters, and
-a web area might not be exposing any clickable leaves at all yet.
+the filter chain. Compare with `perch ax --tree`, the next command:
+the log does not name the stage that dropped an element. The log has
+the rect that `insideWindow` checks against (`ax: bounds … → filter=…`)
+and, with `PERCH_DEBUG=1`, how many elements the last stage dropped
+(`ax: de-dup M → N`). When the missing element sits inside a web view
+(Chrome / Electron / a WKWebView host), the web area might not be
+exposing any clickable leaves at all yet.
 
 ### `perch ax --tree`
 

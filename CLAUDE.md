@@ -54,7 +54,7 @@ commit の前に、`swift build` と `swift test` の両方を手元で通す。
   （AX の列挙、Carbon RegisterEventHotKey、NSPanel のオーバーレイ、AXPress、NSSound）で、それらの型が現れるのは
   **ここだけ**。`PerchAdapterTest` は、ラベル付けを端から端までテストするための合成の対応物。層を
   またぎたくなったら、それは必ず protocol が欠けているということ。
-- **静的な theme のカタログは `sill` から来る**（計画 atelier の共有 theming ライブラリ）。perch の中にカタログは
+- **静的な theme のカタログは `sill` から来る**（family の共有 theming ライブラリ）。perch の中にカタログは
   持たない。`PerchCore` は、sill の純粋で AppKit を使わない `Palette` module（`ThemeSpec` / `paletteFor` /
   `FontKind` / `canonicalThemeNames`）に依存する — perch は family の「純粋な双子」であり、その module が facet の
   View の外でも再利用できることを証明している。`PerchAdapterMacOS` は、sill の AppKit 側の `PaletteKit` を link
@@ -676,14 +676,14 @@ perch の API とアーキテクチャの決定に影響した外部の資料。
   入れ替える）。AX に基づく Mac の経路には、vimac / Homerow のほうが近い参照になる — ここでの Surfingkeys の価値は、キーボード
   操作の UX にあり、要素を列挙する仕組みには無い。
 
-## 共有ライブラリ（atelier）
+## 共有ライブラリ
 
-このアプリは、swift のアプリ family の共有ライブラリの上に乗る（計画:
-[atelier](https://github.com/akira-toriyama/atelier)）。共有ライブラリが持つ責務は **ライブラリの側で拡張し、ここで再実装する
+このアプリは、swift のアプリ family の共有ライブラリの上に乗る。共有ライブラリが持つ責務は **ライブラリの側で拡張し、ここで再実装する
 ことは決してしない**（目指すところ: 「facet の theme を真似して」と二度と言わない）。module → target の正確なつなぎ方の正本は
 [Package.swift](Package.swift)。
 
-- **[sill](https://github.com/akira-toriyama/sill)** — 共有の theming / CLI の土台。設計 →
+- **[sill](https://github.com/akira-toriyama/sill)** — 共有の theming / CLI の土台。設計の正本は、sill の
+  [`README.md`](https://github.com/akira-toriyama/sill/blob/main/README.md) と
   [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)。perch が使うもの: `Palette`（theme の
   カタログ） / `PaletteKit`（spec → `NSColor` の resolver） / `ThemeKitUI`
   （オーバーレイの窓 `OverlayShell`、pill の `ThemedPillCanvasView`、blur の `ThemedBackdropView`） / `Effects`（pill の動きと
@@ -697,7 +697,8 @@ perch の API とアーキテクチャの決定に影響した外部の資料。
 **自己完結しない — 共有の候補は PR で sill に出す**: アプリの側で実装する前に、「これは 2+ のアプリで重複することになるか」と
 問う — なるなら、sill への PR を検討する（一般化のしすぎもしない。負債ゼロ ≠ 何でも共有する）。
 
-## roadmap の board（GitHub Projects）
+## ロードマップの board / task の管理
 
-issue の扱い（集約した Project「roadmap」#5、既定の lane である Inbox、Status の流れ、`Closes #N`）は、family 全体の方針。正本 →
-https://github.com/akira-toriyama/atelier/blob/main/docs/roadmap-board.md
+perch の task は、private repo [`akira-toriyama/projects`](https://github.com/akira-toriyama/projects) の
+furrow board にある。運用の規則は、その
+[CLAUDE.md](https://github.com/akira-toriyama/projects/blob/main/CLAUDE.md) である。
